@@ -56,3 +56,6 @@ local.properties
 *.onnx
 *.aar
 _local_backups/
+
+**/__pycache__/
+*.pyc
