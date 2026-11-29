@@ -70,7 +70,7 @@ object DeviceSecurityAudit {
             appsScanned = apps.size,
             findings = findings,
             accessibilityServices = enabledServices(context, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
-            notificationListeners = enabledServices(context, Settings.Secure.ENABLED_NOTIFICATION_LISTENERS)
+            notificationListeners = enabledServices(context, "enabled_notification_listeners")
         )
     }
 

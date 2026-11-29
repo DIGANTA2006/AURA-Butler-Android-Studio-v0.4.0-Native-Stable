@@ -146,6 +146,7 @@ data class ButlerSettings(
     val geminiApiKey: String = "",
     val geminiModel: String = "gemini-3.5-flash-lite",
     val groqApiKey: String = "",
+    val nvidiaApiKey: String = "",
     val aiModel: String = "openai/gpt-oss-20b",
     val localAiEnabled: Boolean = false,
     val localAiEndpoint: String =
@@ -204,7 +205,9 @@ data class ButlerReply(
 data class ConversationContext(
     val recentMessages: List<ChatMessage>,
     val memories: List<MemoryItem>,
-    val settings: ButlerSettings
+    val settings: ButlerSettings,
+    val webEvidence: String = "",
+    val deepThink: Boolean = false
 ) {
     companion object {
         fun empty(settings: ButlerSettings = ButlerSettings()): ConversationContext =
@@ -245,6 +248,7 @@ data class AuraUiState(
     val transientMessage: String? = null,
     val speechText: String? = null,
     val speechSequence: Long = 0,
+    val deepThink: Boolean = false,
     val chatThreads: List<ChatThread> = emptyList(),
     val chatProjects: List<ChatProject> = emptyList(),
     val activeThreadId: String = "",

@@ -121,6 +121,7 @@ class SecureStore(context: Context) {
                 ) ?: defaults.geminiModel
             ),
             groqApiKey = preferences.getString(KEY_GROQ_API_KEY, "") ?: "",
+            nvidiaApiKey = preferences.getString(KEY_NVIDIA_API_KEY, "") ?: "",
             aiModel = normalizeAiModel(
                 preferences.getString(KEY_AI_MODEL, defaults.aiModel)
                     ?: defaults.aiModel
@@ -316,6 +317,7 @@ class SecureStore(context: Context) {
                 normalizeGeminiModel(settings.geminiModel)
             )
             .putString(KEY_GROQ_API_KEY, settings.groqApiKey.trim())
+            .putString(KEY_NVIDIA_API_KEY, settings.nvidiaApiKey.trim())
             .putString(KEY_AI_MODEL, normalizeAiModel(settings.aiModel))
             .putBoolean(KEY_LOCAL_AI_ENABLED, settings.localAiEnabled)
             .putString(KEY_LOCAL_AI_ENDPOINT, settings.localAiEndpoint.trim())
@@ -771,6 +773,7 @@ class SecureStore(context: Context) {
         const val KEY_GEMINI_API_KEY = "gemini_api_key"
         const val KEY_GEMINI_MODEL = "gemini_model"
         const val KEY_GROQ_API_KEY = "groq_api_key"
+        const val KEY_NVIDIA_API_KEY = "nvidia_api_key"
         const val KEY_AI_MODEL = "ai_model"
         const val KEY_LOCAL_AI_ENABLED = "local_ai_enabled"
         const val KEY_LOCAL_AI_ENDPOINT = "local_ai_endpoint"

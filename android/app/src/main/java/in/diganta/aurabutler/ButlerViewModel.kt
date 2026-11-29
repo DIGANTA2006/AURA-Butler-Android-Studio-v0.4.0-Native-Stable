@@ -182,6 +182,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val requestContext = ConversationContext(
                     recentMessages = before.messages.takeLast(16),
+                    deepThink = before.deepThink,
                     memories = before.memories + chatRepo.projectMemory(before.activeThreadId),
                     settings = before.settings
                 )
@@ -1021,6 +1022,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 )
             } ?: GeminiAiProvider.MODEL_FAST,
             groqApiKey = settings.groqApiKey.trim().take(220),
+            nvidiaApiKey = settings.nvidiaApiKey.trim().take(220),
             aiModel = settings.aiModel.takeIf {
                 it in setOf(
                     GroqAiProvider.MODEL_FAST,
@@ -1220,6 +1222,18 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         sender = Sender.AURA,
         text = "A fresh conversation is ready. What may I take care of?"
     )
+
+    fun toggleDeepThink() {
+        val enabled = !_uiState.value.deepThink
+        _uiState.update { it.copy(deepThink = enabled) }
+        showMessage(
+            if (enabled) {
+                "Deep think is on. Questions are researched on the web first, and answers list their sources."
+            } else {
+                "Deep think is off."
+            }
+        )
+    }
 
     fun clearConversation() {
         val greeting = ChatMessage(

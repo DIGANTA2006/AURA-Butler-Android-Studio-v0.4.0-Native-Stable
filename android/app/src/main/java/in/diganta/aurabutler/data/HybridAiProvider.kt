@@ -20,7 +20,8 @@ import kotlinx.coroutines.withTimeout
 class HybridAiProvider(
     private val local: AiProvider = OpenAiCompatibleProvider(),
     private val gemini: AiProvider = GeminiAiProvider(),
-    private val groq: AiProvider = GroqAiProvider()
+    private val groq: AiProvider = GroqAiProvider(),
+    private val nvidia: AiProvider = NvidiaAiProvider()
 ) : AiProvider {
     private val circuitBreakers = mapOf(
         PROVIDER_LOCAL to ProviderCircuitBreaker(),
@@ -31,7 +32,7 @@ class HybridAiProvider(
     override suspend fun answer(
         message: String,
         context: ConversationContext
-    ): String? = runProviders(message, context) { provider ->
+    ): String? = tryNvidia(context) { provider -> provider.answer(message, context) } ?: runProviders(message, context) { provider ->
         provider.answer(message, context)
     }
 
@@ -39,7 +40,40 @@ class HybridAiProvider(
         message: String,
         context: ConversationContext,
         onDelta: (String) -> Unit
-    ): String? = runStreamingProviders(message, context, onDelta)
+    ): String? {
+        if (NvidiaAiProvider.isChatReady(context.settings)) {
+            var streamed = false
+            val text = try {
+                nvidia.answerStreaming(message, context) { delta ->
+                    streamed = true
+                    onDelta(delta)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            // Once text has reached the screen, a fallback would repeat it, so the NVIDIA result stands.
+            // A null after partial output means the reply was cut short.
+            if (text != null || streamed) return text
+        }
+        return runStreamingProviders(message, context, onDelta)
+    }
+
+    /** Tries NVIDIA first when it is set up. Any failure falls through to the existing providers. */
+    private suspend fun tryNvidia(
+        context: ConversationContext,
+        call: suspend (AiProvider) -> String?
+    ): String? {
+        if (!NvidiaAiProvider.isChatReady(context.settings)) return null
+        return try {
+            call(nvidia)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private suspend fun runProviders(
         message: String,

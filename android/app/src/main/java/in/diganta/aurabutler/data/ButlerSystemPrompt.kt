@@ -1,4 +1,4 @@
-﻿package `in`.diganta.aurabutler.data
+package `in`.diganta.aurabutler.data
 
 import `in`.diganta.aurabutler.model.ConversationContext
 import `in`.diganta.aurabutler.runtime.PromptInjectionGuard
@@ -44,6 +44,8 @@ object ButlerSystemPrompt {
 
         return """
             ${AuraIdentity.systemIdentity()}
+
+            ${context.webEvidence}
 
             You are AURA, a professional personal butler, software-engineering assistant,
             research assistant and device orchestrator for ${settings.preferredName}.

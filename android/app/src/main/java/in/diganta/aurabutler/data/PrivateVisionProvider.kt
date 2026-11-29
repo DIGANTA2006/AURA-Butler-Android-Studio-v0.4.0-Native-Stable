@@ -1,4 +1,4 @@
-﻿package `in`.diganta.aurabutler.data
+package `in`.diganta.aurabutler.data
 
 import android.util.Base64
 import `in`.diganta.aurabutler.model.ButlerSettings
@@ -22,6 +22,12 @@ class PrivateVisionProvider {
         prompt: String,
         settings: ButlerSettings
     ): String = withContext(Dispatchers.IO) {
+        val modalReady = settings.privateVisionEnabled &&
+            settings.localAiApiKey.isNotBlank() &&
+            settings.privateVisionEndpoint.isNotBlank()
+        if (!modalReady && NvidiaRules.hasKey(settings)) {
+            return@withContext NvidiaVisionClient.analyze(imageBytes, mimeType, prompt, settings)
+        }
         check(isConfigured(settings)) {
             "Enable private Gemma vision and add your AURA cloud token in Settings."
         }
@@ -140,7 +146,7 @@ class PrivateVisionProvider {
     }
 
     fun isConfigured(settings: ButlerSettings): Boolean =
-        settings.privateVisionEnabled &&
+        NvidiaRules.hasKey(settings) || settings.privateVisionEnabled &&
         settings.localAiApiKey.isNotBlank() &&
         settings.privateVisionEndpoint.isNotBlank()
 

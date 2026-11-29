@@ -195,17 +195,7 @@ class KeylessLiveInfoProvider(context: Context? = null) : LiveInfoProvider {
         titles
     }
 
-    override suspend fun knowledge(query: String): String? = withContext(Dispatchers.IO) {
-        val cleaned = query.trim().take(180)
-        if (cleaned.isBlank()) return@withContext null
-
-        runCatchingCancellable { wikipediaSummary(cleaned) }
-            .getOrNull()
-            ?.takeIf(String::isNotBlank)
-            ?: runCatchingCancellable { duckDuckGoAnswer(cleaned) }
-                .getOrNull()
-                ?.takeIf(String::isNotBlank)
-    }
+    override suspend fun knowledge(query: String): String? = `in`.diganta.aurabutler.web.WebSearch.answerText(query)
 
     override fun deviceStatus(): String {
         val context = appContext ?: return "Device status is unavailable in this session."
