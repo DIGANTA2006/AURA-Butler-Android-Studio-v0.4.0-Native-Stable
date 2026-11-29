@@ -59,3 +59,8 @@ _local_backups/
 
 **/__pycache__/
 *.pyc
+.aura-*-backup/
+backups/
+_inspection_reports/
+AURA-AUTOQA-*/
+*.bak-*
