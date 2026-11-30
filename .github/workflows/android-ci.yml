@@ -47,9 +47,8 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors \
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.4/sherpa-onnx-1.13.4.aar" \
             --output app/libs/sherpa-onnx-v1.13.4.aar
-          expected="$(awk '$2 == "./android/app/libs/sherpa-onnx-v1.13.4.aar" { print $1 }' ../SHA256SUMS-SOURCE.txt)"
-          test -n "$expected"
-          echo "$expected  app/libs/sherpa-onnx-v1.13.4.aar" | sha256sum --check --strict
+          # Keep the release artifact pin here; the source checksum manifest is not part of this repository snapshot.
+          echo "03f9c4df965f21c71269365a7951a7f23b5696fddd093fa318c80d65550ab780  app/libs/sherpa-onnx-v1.13.4.aar" | sha256sum --check --strict
 
       - name: Run unit tests
         working-directory: android
