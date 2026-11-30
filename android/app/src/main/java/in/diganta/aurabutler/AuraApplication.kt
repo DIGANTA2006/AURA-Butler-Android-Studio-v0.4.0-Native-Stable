@@ -7,6 +7,7 @@ import `in`.diganta.aurabutler.analyzer.ProactiveAlertManager
 import `in`.diganta.aurabutler.screen.ScreenCaptureService
 import `in`.diganta.aurabutler.background.WakeWordService
 import `in`.diganta.aurabutler.voice.AuraVoiceRuntime
+import `in`.diganta.aurabutler.runtime.AdaptiveResourceGovernor
 import `in`.diganta.aurabutler.runtime.AuraRuntimeStateMachine
 import `in`.diganta.aurabutler.runtime.LocalCrashJournal
 import `in`.diganta.aurabutler.runtime.StudentBudgetGuard
@@ -19,6 +20,7 @@ class AuraApplication : Application() {
         super.onCreate()
         LocalCrashJournal.install(this)
         StudentBudgetGuard.initialize(this)
+        AdaptiveResourceGovernor.initialize(this)
         AuraRuntimeStateMachine.startIfNeeded("application created")
         AuraVoiceRuntime.initialize(this)
         VoiceDiagnostics.recoverInterruptedNativeStage(this)
@@ -34,5 +36,10 @@ class AuraApplication : Application() {
         if (SecureStore(this).loadSettings().semanticMemoryEnabled) {
             EmbeddingModelFiles.enqueueIfMissing(this)
         }
+    }
+
+    override fun onTerminate() {
+        AdaptiveResourceGovernor.shutdown()
+        super.onTerminate()
     }
 }

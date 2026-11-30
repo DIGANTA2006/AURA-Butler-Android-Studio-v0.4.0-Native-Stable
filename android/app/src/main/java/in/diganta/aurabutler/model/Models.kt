@@ -3,6 +3,7 @@ package `in`.diganta.aurabutler.model
 import org.json.JSONObject
 import java.util.UUID
 import `in`.diganta.aurabutler.intelligence.ProactiveEngine
+import `in`.diganta.aurabutler.runtime.OperatingMode
 
 enum class Sender {
     USER,
@@ -189,7 +190,9 @@ data class ButlerSettings(
     val reasoningMode: String = "standard", // fast, standard, deep, reflective
     val maxReasoningSteps: Int = 8,
     val maxPlanSteps: Int = 12,
-    val proactiveAgentSchedule: String = "default" // default, minimal, aggressive
+    val proactiveAgentSchedule: String = "default", // default, minimal, aggressive
+    // Operating mode (v0.20+) — ADR-014
+    val operatingMode: OperatingMode = OperatingMode.AUTOMATIC
 )
 
 data class ButlerReply(

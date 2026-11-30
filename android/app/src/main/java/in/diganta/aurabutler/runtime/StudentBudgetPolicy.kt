@@ -70,6 +70,9 @@ data class BudgetSnapshot(
 /**
  * Student budget limits loaded from remote manifest (with hardcoded fallbacks).
  * Limits are fetched once at startup via StudentBudgetConfig.initialize().
+ *
+ * ADR-014: In DEVICE_ONLY mode, budget checks are bypassed entirely — local commands
+ * never consume quota and are never blocked by StudentBudgetGuard.
  */
 object StudentBudgetPolicy {
     /** Current daily text request limit (from remote manifest or fallback). */
@@ -108,10 +111,24 @@ object StudentBudgetPolicy {
         )
     }
 
+    /**
+     * Evaluate budget for a workload.
+     * Returns ALLOWED with unlimited remaining if operatingMode is DEVICE_ONLY.
+     */
     fun evaluate(
         workload: AiWorkload,
-        snapshot: BudgetSnapshot
+        snapshot: BudgetSnapshot,
+        operatingMode: OperatingMode = OperatingMode.AUTOMATIC
     ): BudgetDecision {
+        // ADR-014: DEVICE_ONLY mode bypasses all budget checks
+        if (operatingMode == OperatingMode.DEVICE_ONLY) {
+            return BudgetDecision(
+                allowed = true,
+                remainingToday = null,
+                message = "Local-only mode: no budget enforcement."
+            )
+        }
+
         val limit = limitFor(workload)
         if (limit == 0) {
             return BudgetDecision(true, null, "Unlimited by owner configuration.")
@@ -175,6 +192,8 @@ object StudentBudgetPolicy {
  * v0.17.2 uses a reservation/commit flow: selecting a provider does not burn a
  * local quota unit. A unit is committed only after that provider returns a
  * usable response. Failed fallbacks release their reservation.
+ *
+ * ADR-014: In DEVICE_ONLY mode, tryReserve always returns an unlimited non-metered lease.
  */
 object StudentBudgetGuard {
     private data class Reservation(
@@ -209,8 +228,20 @@ object StudentBudgetGuard {
 
     fun tryReserve(
         workload: AiWorkload,
-        endpoint: String
+        endpoint: String,
+        operatingMode: OperatingMode = OperatingMode.AUTOMATIC
     ): BudgetLease {
+        // ADR-014: DEVICE_ONLY mode — no metering, no quota consumption
+        if (operatingMode == OperatingMode.DEVICE_ONLY) {
+            return BudgetLease(
+                allowed = true,
+                remainingToday = null,
+                message = "Local-only mode: no budget enforcement.",
+                workload = workload,
+                metered = false
+            )
+        }
+
         if (!StudentBudgetPolicy.isMeteredEndpoint(endpoint)) {
             return BudgetLease(
                 allowed = true,
@@ -227,7 +258,8 @@ object StudentBudgetGuard {
             val reserved = reservations.values.count { it.workload == workload }
             val decision = StudentBudgetPolicy.evaluate(
                 workload,
-                current.add(workload, reserved)
+                current.add(workload, reserved),
+                operatingMode
             )
             if (!decision.allowed) {
                 return BudgetLease(
@@ -276,9 +308,10 @@ object StudentBudgetGuard {
     @Deprecated("Use tryReserve/commit/release")
     fun tryAcquire(
         workload: AiWorkload,
-        endpoint: String
+        endpoint: String,
+        operatingMode: OperatingMode = OperatingMode.AUTOMATIC
     ): BudgetDecision {
-        val lease = tryReserve(workload, endpoint)
+        val lease = tryReserve(workload, endpoint, operatingMode)
         if (lease.allowed) commit(lease)
         return BudgetDecision(lease.allowed, lease.remainingToday, lease.message)
     }

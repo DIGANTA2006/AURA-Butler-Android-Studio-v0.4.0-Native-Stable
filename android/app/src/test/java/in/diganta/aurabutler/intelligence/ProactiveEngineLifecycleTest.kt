@@ -40,6 +40,7 @@ class ProactiveEngineLifecycleTest {
             assertNotNull("A repeated software-development topic should be detected.", suggestion)
             assertEquals(ProactiveEngine.Trigger.USER_HABIT, suggestion?.context?.trigger)
             assertTrue(suggestion?.description.orEmpty().contains("AURA conversations"))
+            assertTrue(suggestion?.description.orEmpty().contains("messages you shared with AURA"))
             assertFalse(suggestion?.description.orEmpty().contains("other apps"))
         } finally {
             engine.stop()

@@ -1,5 +1,6 @@
 package `in`.diganta.aurabutler.files
 
+import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -314,6 +315,7 @@ object FileTools {
             saveToAppFolder(context, name, writer)
         }
 
+    @SuppressLint("NewApi")
     private fun saveWithMediaStore(
         context: Context,
         name: String,

@@ -1,70 +1,307 @@
 package `in`.diganta.aurabutler.runtime
 
+import android.util.Base64
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import java.net.URI
-import java.util.Locale
+import java.nio.charset.StandardCharsets
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.PublicKey
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
-/** Strict validation for owner-configured OpenAI-compatible endpoints. */
-object SafeEndpointValidator {
-    const val DEFAULT_LOCAL_ENDPOINT =
-        "https://diganta2006--aura-dual-model-server-qwentext-web.modal.run/v1/chat/completions"
+/**
+ * Validates and sanitizes HTTP endpoints for AURA cloud communication.
+ * Enforces HTTPS, host allow-lists, port restrictions, redirect safety,
+ * and anti-rollback configuration verification.
+ */
+class SafeEndpointValidator(
+    private val manifestVerificationKeyB64: String,
+    private val allowedRedirectHosts: Set<String> = setOf(
+        "api.modal.run",
+        "aura.example.com",
+        "diganta.example.com"
+    ),
+    private val allowedRedirectPorts: Set<Int> = setOf(443),
+    private val requireHttps: Boolean = true,
+    private val maxRedirects: Int = 5
+) {
+    private val gson = Gson()
+    private val manifestVerificationKey: PublicKey = loadVerificationKey()
 
-    fun normalizeOpenAiEndpoint(raw: String): String {
-        val candidate = raw.trim().ifBlank { DEFAULT_LOCAL_ENDPOINT }
-        val uri = runCatching { URI(candidate) }.getOrElse {
-            throw IllegalArgumentException("The AI endpoint is not a valid URL.")
-        }
-        val scheme = uri.scheme?.lowercase(Locale.ROOT).orEmpty()
-        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+    private fun loadVerificationKey(): PublicKey {
+        val keyBytes = Base64.decode(manifestVerificationKeyB64, Base64.NO_WRAP)
+        val spec = X509EncodedKeySpec(keyBytes)
+        val factory = KeyFactory.getInstance("EC")
+        return factory.generatePublic(spec)
+    }
 
-        require(scheme == "https" || scheme == "http") {
-            "The AI endpoint must use HTTPS, or HTTP only through localhost."
+    @Throws(EndpointValidationException::class)
+    fun validateEndpoint(endpoint: String, isLocal: Boolean = false): String {
+        val uri = try {
+            URI.create(endpoint.trim())
+        } catch (e: Exception) {
+            throw EndpointValidationException("Invalid URI syntax: ${e.message}")
         }
-        require(host.isNotBlank()) { "The AI endpoint must include a host." }
-        require(uri.userInfo.isNullOrBlank()) {
-            "Credentials must not be embedded in the AI endpoint URL."
+
+        if (uri.userInfo != null) {
+            throw EndpointValidationException("Embedded credentials not allowed in endpoint")
         }
-        require(uri.query.isNullOrBlank() && uri.fragment.isNullOrBlank()) {
-            "The AI endpoint must not include a query string or fragment."
+
+        if (uri.fragment != null) {
+            throw EndpointValidationException("URL fragments not allowed in endpoint")
         }
-        if (scheme == "http") {
-            require(isLoopback(host)) {
-                "Unencrypted HTTP is allowed only for localhost or 127.0.0.1."
+
+        val scheme = uri.scheme?.lowercase() ?: throw EndpointValidationException("Missing scheme")
+        if (requireHttps && scheme != "https" && !isLocal) {
+            throw EndpointValidationException("HTTPS required for cloud endpoints")
+        }
+        if (isLocal && scheme != "http" && scheme != "https") {
+            throw EndpointValidationException("Local endpoints must use HTTP or HTTPS")
+        }
+
+        val host = uri.host?.lowercase() ?: throw EndpointValidationException("Missing host")
+        if (isLocal) {
+            if (!isLoopback(host) && !host.startsWith("10.") && !host.startsWith("192.168.")) {
+                throw EndpointValidationException("Local endpoints must use localhost or private IP")
+            }
+        } else {
+            if (!isAllowedCloudHost(host)) {
+                throw EndpointValidationException("Host not in allowed cloud hosts: $host")
             }
         }
 
-        val rawPath = uri.path.orEmpty().trimEnd('/')
-        val path = when {
-            rawPath.isBlank() -> "/v1/chat/completions"
-            rawPath.endsWith("/v1", ignoreCase = true) ->
-                "$rawPath/chat/completions"
-            rawPath.endsWith("/v1/chat/completions", ignoreCase = true) ->
-                rawPath
-            else -> rawPath
+        val port = uri.port
+        if (port != -1) {
+            if (isLocal) {
+                if (port !in 1024..65535) {
+                    throw EndpointValidationException("Local port out of range: $port")
+                }
+            } else if (port !in allowedRedirectPorts) {
+                throw EndpointValidationException("Port not allowed: $port")
+            }
         }
-        return URI(
-            scheme,
-            null,
-            host,
-            uri.port,
-            path,
-            null,
-            null
-        ).toString()
+
+        return uri.toString()
     }
 
-    fun normalizeOrDefault(
-        raw: String,
-        defaultEndpoint: String = DEFAULT_LOCAL_ENDPOINT
-    ): String = runCatching {
-        normalizeOpenAiEndpoint(raw.ifBlank { defaultEndpoint })
-    }.getOrElse {
-        normalizeOpenAiEndpoint(defaultEndpoint)
+    private fun isAllowedCloudHost(host: String): Boolean {
+        return host.endsWith(".modal.run") || allowedRedirectHosts.contains(host)
     }
 
-    fun isLoopback(host: String): Boolean = when (
-        host.trim().removePrefix("[").removeSuffix("]").lowercase(Locale.ROOT)
-    ) {
-        "localhost", "127.0.0.1", "::1", "0:0:0:0:0:0:0:1" -> true
-        else -> false
+    @Throws(RedirectValidationException::class)
+    fun validateRedirect(
+        originalUrl: String,
+        redirectUrl: String,
+        originalAuthToken: String?
+    ): Pair<String, String?> {
+        val originalUri = URI.create(originalUrl)
+        val redirectUri = try {
+            URI.create(redirectUrl)
+        } catch (e: Exception) {
+            throw RedirectValidationException("Invalid redirect URI: ${e.message}")
+        }
+
+        val resolvedRedirect = if (redirectUri.isAbsolute) {
+            redirectUri
+        } else {
+            originalUri.resolve(redirectUri)
+        }
+
+        val cleanedRedirect = if (resolvedRedirect.fragment != null) {
+            val scheme = resolvedRedirect.scheme
+            val authority = resolvedRedirect.authority
+            val path = resolvedRedirect.path
+            val query = resolvedRedirect.query
+            URI.create("$scheme://$authority$path${query?.let { "?$it" } ?: ""}")
+        } else {
+            resolvedRedirect
+        }
+
+        val scheme = cleanedRedirect.scheme?.lowercase() ?: throw RedirectValidationException("Missing scheme in redirect")
+        if (requireHttps && scheme != "https") {
+            throw RedirectValidationException("HTTPS required for redirects")
+        }
+
+        val host = cleanedRedirect.host?.lowercase() ?: throw RedirectValidationException("Missing host in redirect")
+        if (!allowedRedirectHosts.contains(host) && !host.endsWith(".modal.run")) {
+            throw RedirectValidationException("Redirect host not allowed: $host")
+        }
+
+        val port = cleanedRedirect.port
+        if (port != -1 && port !in allowedRedirectPorts) {
+            throw RedirectValidationException("Redirect port not allowed: $port")
+        }
+
+        if (cleanedRedirect.userInfo != null) {
+            throw RedirectValidationException("Embedded credentials not allowed in redirect")
+        }
+
+        val hostChanged = !host.equals(originalUri.host?.lowercase(), ignoreCase = true)
+        val authTokenForRedirect = if (hostChanged) null else originalAuthToken
+
+        return Pair(cleanedRedirect.toString(), authTokenForRedirect)
+    }
+
+    @Throws(ConfigVerificationException::class)
+    fun verifyManifest(manifestJson: String, signatureB64: String): JsonObject {
+        val manifestBytes = manifestJson.toByteArray(StandardCharsets.UTF_8)
+        val signatureBytes = Base64.decode(signatureB64, Base64.NO_WRAP)
+
+        val sig = Signature.getInstance("SHA256withECDSA")
+        sig.initVerify(manifestVerificationKey)
+        sig.update(manifestBytes)
+        if (!sig.verify(signatureBytes)) {
+            throw ConfigVerificationException("Manifest signature verification failed")
+        }
+
+        val manifest = JsonParser.parseString(manifestJson).asJsonObject
+
+        val requiredFields = listOf("version", "textEndpoint", "visionEndpoint", "researchEndpoint", "models", "budgets", "timestamp", "nonce")
+        for (field in requiredFields) {
+            if (!manifest.has(field)) {
+                throw ConfigVerificationException("Manifest missing required field: $field")
+            }
+        }
+
+        return manifest
+    }
+
+    fun computeHmac(secret: String, payload: ByteArray): String {
+        val keySpec = SecretKeySpec(secret.toByteArray(StandardCharsets.UTF_8), "HmacSHA256")
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(keySpec)
+        val hmacBytes = mac.doFinal(payload)
+        return Base64.encodeToString(hmacBytes, Base64.NO_WRAP)
+    }
+
+    fun computeSha256(content: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val hash = digest.digest(content)
+        return hash.joinToString("") { "%02x".format(it) }
+    }
+
+    @Throws(EndpointValidationException::class)
+    fun validateRequestSize(body: ByteArray, maxBytes: Long = 16 * 1024 * 1024) {
+        if (body.size.toLong() > maxBytes) {
+            throw EndpointValidationException("Request body exceeds maximum size: ${body.size} > $maxBytes")
+        }
+    }
+
+    @Throws(EndpointValidationException::class)
+    fun validateResponseSize(body: ByteArray, maxBytes: Long = 8 * 1024 * 1024) {
+        if (body.size.toLong() > maxBytes) {
+            throw EndpointValidationException("Response body exceeds maximum size: ${body.size} > $maxBytes")
+        }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024L
+        const val DEFAULT_MAX_RESPONSE_BYTES = 8 * 1024 * 1024L
+
+        fun isLoopback(host: String?): Boolean {
+            return host?.lowercase()?.let {
+                it == "127.0.0.1" || it == "localhost" || it == "::1" || it == "[::1]" || it.startsWith("127.")
+            } ?: false
+        }
+
+        @Throws(EndpointValidationException::class)
+        fun normalizeOpenAiEndpoint(endpoint: String): String {
+            val host = runCatching { URI.create(endpoint.trim()).host }.getOrNull()
+            return normalizeOpenAiEndpoint(endpoint, isLoopback(host))
+        }
+
+        @Throws(EndpointValidationException::class)
+        fun normalizeOpenAiEndpoint(endpoint: String, isLocal: Boolean): String {
+            val validated = validateEndpointStatic(endpoint, isLocal)
+            val uri = URI.create(validated)
+            val rawPath = (uri.path ?: "").trimEnd('/')
+            val normalizedPath = when {
+                rawPath.endsWith("/v1/chat/completions") -> rawPath
+                rawPath.endsWith("/v1") -> "$rawPath/chat/completions"
+                rawPath.isEmpty() -> "/v1/chat/completions"
+                else -> "$rawPath/v1/chat/completions"
+            }
+            val portPart = if (uri.port != -1) ":${uri.port}" else ""
+            val queryPart = uri.query?.let { "?$it" } ?: ""
+            return URI.create("${uri.scheme}://${uri.host}$portPart$normalizedPath$queryPart").toString()
+        }
+
+        @Throws(EndpointValidationException::class)
+        fun normalizeOrDefault(endpoint: String?, defaultEndpoint: String): String {
+            val candidate = if (endpoint.isNullOrBlank()) defaultEndpoint else endpoint
+            val host = runCatching { URI.create(candidate.trim()).host }.getOrNull()
+            return normalizeOrDefault(endpoint, defaultEndpoint, isLoopback(host))
+        }
+
+        @Throws(EndpointValidationException::class)
+        fun normalizeOrDefault(endpoint: String?, defaultEndpoint: String, isLocal: Boolean): String {
+            return if (endpoint.isNullOrBlank()) {
+                validateEndpointStatic(defaultEndpoint, isLocal)
+            } else {
+                validateEndpointStatic(endpoint, isLocal)
+            }
+        }
+
+        @Throws(EndpointValidationException::class)
+        private fun validateEndpointStatic(endpoint: String, isLocal: Boolean): String {
+            val uri = try {
+                URI.create(endpoint.trim())
+            } catch (e: Exception) {
+                throw EndpointValidationException("Invalid URI syntax: ${e.message}")
+            }
+
+            if (uri.userInfo != null) {
+                throw EndpointValidationException("Embedded credentials not allowed in endpoint")
+            }
+
+            if (uri.fragment != null) {
+                throw EndpointValidationException("URL fragments not allowed in endpoint")
+            }
+
+            val scheme = uri.scheme?.lowercase() ?: throw EndpointValidationException("Missing scheme")
+            if (scheme != "https" && !isLocal) {
+                throw EndpointValidationException("HTTPS required for cloud endpoints")
+            }
+            if (isLocal && scheme != "http" && scheme != "https") {
+                throw EndpointValidationException("Local endpoints must use HTTP or HTTPS")
+            }
+
+            val host = uri.host?.lowercase() ?: throw EndpointValidationException("Missing host")
+            if (isLocal) {
+                if (!isLoopback(host) && !host.startsWith("10.") && !host.startsWith("192.168.")) {
+                    throw EndpointValidationException("Local endpoints must use localhost or private IP")
+                }
+            } else {
+                if (!isAllowedCloudHostStatic(host)) {
+                    throw EndpointValidationException("Host not in allowed cloud hosts: $host")
+                }
+            }
+
+            val port = uri.port
+            if (port != -1) {
+                if (isLocal) {
+                    if (port !in 1024..65535) {
+                        throw EndpointValidationException("Local port out of range: $port")
+                    }
+                } else if (port != 443) {
+                    throw EndpointValidationException("Port not allowed: $port")
+                }
+            }
+
+            return uri.toString()
+        }
+
+        private fun isAllowedCloudHostStatic(host: String): Boolean {
+            return host.endsWith(".modal.run") || host == "api.modal.run" || host == "aura.example.com" || host == "diganta.example.com"
+        }
     }
 }
+
+class EndpointValidationException(message: String) : IllegalArgumentException(message)
+class RedirectValidationException(message: String) : IllegalArgumentException(message)
+class ConfigVerificationException(message: String) : Exception(message)

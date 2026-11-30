@@ -1,21 +1,35 @@
 package `in`.diganta.aurabutler.data
 
 import `in`.diganta.aurabutler.runtime.SafeEndpointValidator
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
-/** Small hardened HTTP boundary with bounded response bodies and Modal 303 polling support. */
+/** Small hardened HTTP boundary with bounded response bodies, cancellation hooks, and Modal 303 polling support. */
 object SafeHttpClient {
     data class TextResponse(
         val status: Int,
         val body: String,
         val finalUrl: String
     )
+
+    private val ioExecutor = Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "aura-http-io").apply { isDaemon = true }
+    }
 
     fun open(
         endpoint: String,
@@ -36,10 +50,133 @@ object SafeHttpClient {
         }
     }
 
-    /**
-     * Bounded JSON POST used by the Gemini and analyzer provider paths.
-     * Redirects remain subject to the same strict HTTPS host validation.
-     */
+    suspend fun <T> executeCancellable(
+        connection: HttpURLConnection,
+        block: (HttpURLConnection) -> T
+    ): T {
+        currentCoroutineContext().ensureActive()
+        return suspendCancellableCoroutine { cont ->
+            val cancelled = AtomicBoolean(false)
+            val active = AtomicReference<HttpURLConnection?>(connection)
+            val workerThread = AtomicReference<Thread?>(null)
+            val futureRef = AtomicReference<Future<*>?>(null)
+
+            cont.invokeOnCancellation {
+                cancelled.set(true)
+                workerThread.get()?.interrupt()
+                futureRef.get()?.cancel(true)
+                val connToClose = active.getAndSet(null)
+                if (connToClose != null) {
+                    ioExecutor.execute { runCatching { connToClose.disconnect() } }
+                }
+            }
+
+            val future = ioExecutor.submit {
+                workerThread.set(Thread.currentThread())
+                try {
+                    if (cancelled.get()) return@submit
+                    val result = block(connection)
+                    if (!cancelled.get() && cont.isActive) {
+                        cont.resume(result)
+                    }
+                } catch (t: Throwable) {
+                    if (!cancelled.get() && cont.isActive) {
+                        cont.resumeWithException(t)
+                    }
+                } finally {
+                    workerThread.set(null)
+                    runCatching { active.getAndSet(null)?.disconnect() }
+                    Thread.interrupted()
+                }
+            }
+            futureRef.set(future)
+            if (cancelled.get()) {
+                future.cancel(true)
+            }
+        }
+    }
+
+    suspend fun postJsonCancellable(
+        endpoint: String,
+        body: String,
+        bearerToken: String = "",
+        userAgent: String,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES
+    ): TextResponse = postJsonFollowingTrustedRedirectsCancellable(
+        endpoint = endpoint,
+        body = body,
+        bearerToken = bearerToken,
+        userAgent = userAgent,
+        connectTimeoutMs = connectTimeoutMs,
+        readTimeoutMs = readTimeoutMs,
+        maxResponseBytes = maxResponseBytes
+    )
+
+    suspend fun postJsonFollowingTrustedRedirectsCancellable(
+        endpoint: String,
+        body: String,
+        bearerToken: String = "",
+        userAgent: String,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
+        maxRedirects: Int = 10
+    ): TextResponse {
+        currentCoroutineContext().ensureActive()
+        return suspendCancellableCoroutine { cont ->
+            val cancelled = AtomicBoolean(false)
+            val activeConnection = AtomicReference<HttpURLConnection?>(null)
+            val workerThread = AtomicReference<Thread?>(null)
+            val futureRef = AtomicReference<Future<*>?>(null)
+
+            cont.invokeOnCancellation {
+                cancelled.set(true)
+                workerThread.get()?.interrupt()
+                futureRef.get()?.cancel(true)
+                val connToClose = activeConnection.getAndSet(null)
+                if (connToClose != null) {
+                    ioExecutor.execute { runCatching { connToClose.disconnect() } }
+                }
+            }
+
+            val future = ioExecutor.submit {
+                workerThread.set(Thread.currentThread())
+                try {
+                    if (cancelled.get()) return@submit
+                    val response = postJsonFollowingTrustedRedirectsInternal(
+                        endpoint = endpoint,
+                        body = body,
+                        bearerToken = bearerToken,
+                        userAgent = userAgent,
+                        connectTimeoutMs = connectTimeoutMs,
+                        readTimeoutMs = readTimeoutMs,
+                        maxResponseBytes = maxResponseBytes,
+                        maxRedirects = maxRedirects,
+                        activeConnection = activeConnection,
+                        isCancelled = { cancelled.get() || Thread.currentThread().isInterrupted }
+                    )
+                    if (!cancelled.get() && cont.isActive) {
+                        cont.resume(response)
+                    }
+                } catch (t: Throwable) {
+                    if (!cancelled.get() && cont.isActive) {
+                        cont.resumeWithException(t)
+                    }
+                } finally {
+                    workerThread.set(null)
+                    runCatching { activeConnection.getAndSet(null)?.disconnect() }
+                    Thread.interrupted()
+                }
+            }
+            futureRef.set(future)
+            if (cancelled.get()) {
+                future.cancel(true)
+            }
+        }
+    }
+
     fun postJson(
         endpoint: String,
         body: String,
@@ -58,15 +195,6 @@ object SafeHttpClient {
         maxResponseBytes = maxResponseBytes
     )
 
-    /**
-     * Sends JSON and follows Modal's long-running Web Function result redirects.
-     *
-     * Modal may answer a request that crosses its HTTP execution window with a
-     * 303 result URL. We follow only HTTPS redirects on the original host, or
-     * another *.modal.run host when the original endpoint is itself on Modal.
-     * This keeps long cold starts/research jobs functional without opening an
-     * arbitrary redirect/SSRF boundary.
-     */
     fun postJsonFollowingTrustedRedirects(
         endpoint: String,
         body: String,
@@ -76,6 +204,30 @@ object SafeHttpClient {
         readTimeoutMs: Int,
         maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
         maxRedirects: Int = 10
+    ): TextResponse = postJsonFollowingTrustedRedirectsInternal(
+        endpoint = endpoint,
+        body = body,
+        bearerToken = bearerToken,
+        userAgent = userAgent,
+        connectTimeoutMs = connectTimeoutMs,
+        readTimeoutMs = readTimeoutMs,
+        maxResponseBytes = maxResponseBytes,
+        maxRedirects = maxRedirects,
+        activeConnection = null,
+        isCancelled = { Thread.currentThread().isInterrupted }
+    )
+
+    private fun postJsonFollowingTrustedRedirectsInternal(
+        endpoint: String,
+        body: String,
+        bearerToken: String,
+        userAgent: String,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        maxResponseBytes: Int,
+        maxRedirects: Int,
+        activeConnection: AtomicReference<HttpURLConnection?>?,
+        isCancelled: () -> Boolean
     ): TextResponse {
         require(maxRedirects in 0..20)
         require(connectTimeoutMs in 1..MAX_TIMEOUT_MS) {
@@ -107,6 +259,9 @@ object SafeHttpClient {
         var redirects = 0
 
         while (true) {
+            if (isCancelled()) {
+                throw InterruptedIOException("The HTTP request was cancelled.")
+            }
             val currentHost = URI(current).host?.lowercase().orEmpty()
             val connection = open(current).apply {
                 requestMethod = method
@@ -115,9 +270,6 @@ object SafeHttpClient {
                 doOutput = method == "POST"
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", userAgent)
-                // A Modal 303 may move to a sibling result host. The hostname
-                // remains within the Modal trust policy, but the original
-                // endpoint's bearer credential must never follow it.
                 if (currentHost == originalHost) {
                     bearerToken.trim().takeIf(String::isNotBlank)?.let {
                         setRequestProperty("Authorization", "Bearer $it")
@@ -127,8 +279,12 @@ object SafeHttpClient {
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 }
             }
+            activeConnection?.set(connection)
 
             try {
+                if (isCancelled()) {
+                    throw InterruptedIOException("The HTTP request was cancelled.")
+                }
                 if (method == "POST") {
                     connection.outputStream.use { output ->
                         output.write(bodyBytes)
@@ -158,11 +314,13 @@ object SafeHttpClient {
 
                 val responseBody = readUtf8(
                     if (status in 200..299) connection.inputStream else connection.errorStream,
-                    maxResponseBytes
+                    maxResponseBytes,
+                    isCancelled
                 )
                 return TextResponse(status, responseBody, current)
             } finally {
-                connection.disconnect()
+                activeConnection?.compareAndSet(connection, null)
+                runCatching { connection.disconnect() }
             }
         }
     }
@@ -191,6 +349,12 @@ object SafeHttpClient {
     fun readUtf8(
         stream: InputStream?,
         maxBytes: Int = DEFAULT_MAX_RESPONSE_BYTES
+    ): String = readUtf8(stream, maxBytes) { Thread.currentThread().isInterrupted }
+
+    private fun readUtf8(
+        stream: InputStream?,
+        maxBytes: Int,
+        isCancelled: () -> Boolean
     ): String {
         if (stream == null) return ""
         require(maxBytes in 1..MAX_ALLOWED_RESPONSE_BYTES)
@@ -199,6 +363,9 @@ object SafeHttpClient {
             val buffer = ByteArray(8 * 1024)
             var total = 0
             while (true) {
+                if (isCancelled()) {
+                    throw InterruptedIOException("HTTP response read was cancelled.")
+                }
                 val count = input.read(buffer)
                 if (count < 0) break
                 total += count

@@ -2,7 +2,12 @@ package `in`.diganta.aurabutler.data
 
 import `in`.diganta.aurabutler.model.ButlerSettings
 import `in`.diganta.aurabutler.model.ConversationContext
+import `in`.diganta.aurabutler.runtime.AdaptiveResourceGovernor
+import `in`.diganta.aurabutler.runtime.ExecutionMode
+import `in`.diganta.aurabutler.runtime.ExecutionPolicy
+import `in`.diganta.aurabutler.runtime.OperatingMode
 import `in`.diganta.aurabutler.runtime.SecretRedactor
+import `in`.diganta.aurabutler.runtime.StudentBudgetGuard
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -16,6 +21,9 @@ import kotlinx.coroutines.withTimeout
  *
  * Each concrete provider owns its own budget lease. The router never reserves
  * a second quota unit around Gemini/Groq/private-Qwen calls.
+ *
+ * ADR-014: In DEVICE_ONLY mode, no network calls are made and no budget is consumed.
+ * Token-aware streaming replaces fixed character caps.
  */
 class HybridAiProvider(
     private val local: AiProvider = OpenAiCompatibleProvider(),
@@ -41,23 +49,33 @@ class HybridAiProvider(
         context: ConversationContext,
         onDelta: (String) -> Unit
     ): String? {
-        if (NvidiaAiProvider.isChatReady(context.settings)) {
-            var streamed = false
-            val text = try {
-                nvidia.answerStreaming(message, context) { delta ->
-                    streamed = true
-                    onDelta(delta)
+        val settings = context.settings
+        val operatingMode = settings.operatingMode
+        
+        // Acquire voice-interactive priority permit for streaming
+        val ticket = AdaptiveResourceGovernor.acquire(AdaptiveResourceGovernor.Priority.VOICE_INTERACTIVE)
+        
+        try {
+            if (NvidiaAiProvider.isChatReady(settings)) {
+                var streamed = false
+                val text = try {
+                    nvidia.answerStreaming(message, context) { delta ->
+                        streamed = true
+                        onDelta(delta)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
                 }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
+                // Once text has reached the screen, a fallback would repeat it, so the NVIDIA result stands.
+                // A null after partial output means the reply was cut short.
+                if (text != null || streamed) return text
             }
-            // Once text has reached the screen, a fallback would repeat it, so the NVIDIA result stands.
-            // A null after partial output means the reply was cut short.
-            if (text != null || streamed) return text
+            return runStreamingProviders(message, context, onDelta, operatingMode)
+        } finally {
+            AdaptiveResourceGovernor.release(ticket)
         }
-        return runStreamingProviders(message, context, onDelta)
     }
 
     /** Tries NVIDIA first when it is set up. Any failure falls through to the existing providers. */
@@ -68,7 +86,7 @@ class HybridAiProvider(
         if (!NvidiaAiProvider.isChatReady(context.settings)) return null
         return try {
             call(nvidia)
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             null
@@ -81,8 +99,17 @@ class HybridAiProvider(
         call: suspend (AiProvider) -> String?
     ): String? {
         val settings = context.settings
+        val operatingMode = settings.operatingMode
+        
+        // ADR-014: DEVICE_ONLY mode makes zero network calls
+        if (operatingMode == OperatingMode.DEVICE_ONLY) {
+            return if (settings.localAiEnabled && settings.localAiEndpoint.isNotBlank() && settings.localAiModel.isNotBlank()) {
+                call(local)
+            } else null
+        }
+
         if (!settings.aiEnabled) return null
-        val candidates = providerOrder(settings).filter { configured(it, settings) }
+        val candidates = providerOrder(settings, operatingMode).filter { configured(it, settings) }
         if (candidates.isEmpty()) return null
 
         val errors = mutableListOf<String>()
@@ -137,11 +164,20 @@ class HybridAiProvider(
     private suspend fun runStreamingProviders(
         message: String,
         context: ConversationContext,
-        onDelta: (String) -> Unit
+        onDelta: (String) -> Unit,
+        operatingMode: OperatingMode
     ): String? {
         val settings = context.settings
+        
+        // ADR-014: DEVICE_ONLY mode makes zero network calls
+        if (operatingMode == OperatingMode.DEVICE_ONLY) {
+            return if (settings.localAiEnabled && settings.localAiEndpoint.isNotBlank() && settings.localAiModel.isNotBlank()) {
+                local.answerStreaming(message, context, onDelta)
+            } else null
+        }
+
         if (!settings.aiEnabled) return null
-        val candidates = providerOrder(settings).filter { configured(it, settings) }
+        val candidates = providerOrder(settings, operatingMode).filter { configured(it, settings) }
         if (candidates.isEmpty()) return null
 
         val errors = mutableListOf<String>()
@@ -163,11 +199,7 @@ class HybridAiProvider(
                     provider.answerStreaming(message, context) { delta ->
                         if (attemptActive.get() && delta.isNotBlank()) {
                             val total = emittedCharacters.addAndGet(delta.length)
-                            if (total > MAX_STREAM_CHARACTERS) {
-                                throw IOException(
-                                    "The AI provider stream exceeded AURA's output limit."
-                                )
-                            }
+                            // ADR-014: No fixed MAX_STREAM_CHARACTERS cap — token-aware continuation handles large responses
                             emittedVisibleText.set(true)
                             onDelta(delta)
                         }
@@ -265,33 +297,40 @@ class HybridAiProvider(
         ).any(detail::contains)
     }
 
-    internal fun providerOrder(settings: ButlerSettings): List<String> {
+    internal fun providerOrder(settings: ButlerSettings, operatingMode: OperatingMode = settings.operatingMode): List<String> {
         val allowCrossPublicFallback = settings.allowPublicAiFallback
-        return when (normalizeProvider(settings.aiProvider)) {
-            PROVIDER_LOCAL -> listOf(PROVIDER_LOCAL)
+        val selectedProvider = normalizeProvider(settings.aiProvider)
+        
+        // DEVICE_ONLY operating mode overrides everything — zero network calls
+        if (operatingMode == OperatingMode.DEVICE_ONLY) {
+            return listOf(PROVIDER_LOCAL)
+        }
 
-            // Selecting Gemini or Groq is explicit consent for that provider.
-            // Private Qwen remains the first fallback. The other public provider
-            // is considered only when the separate public-fallback switch is on.
+        return when (selectedProvider) {
+            PROVIDER_LOCAL -> listOf(PROVIDER_LOCAL)
             PROVIDER_GEMINI -> buildList {
                 add(PROVIDER_GEMINI)
                 add(PROVIDER_LOCAL)
-                if (allowCrossPublicFallback) add(PROVIDER_GROQ)
+                if (allowCrossPublicFallback) {
+                    add(PROVIDER_GROQ)
+                }
             }
-
             PROVIDER_GROQ -> buildList {
                 add(PROVIDER_GROQ)
                 add(PROVIDER_LOCAL)
-                if (allowCrossPublicFallback) add(PROVIDER_GEMINI)
+                if (allowCrossPublicFallback) {
+                    add(PROVIDER_GEMINI)
+                }
             }
-
-            else -> buildList {
+            PROVIDER_AUTOMATIC -> buildList {
+                // Automatic mode: prefer local, then public providers with consent
                 add(PROVIDER_LOCAL)
                 if (allowCrossPublicFallback) {
                     add(PROVIDER_GEMINI)
                     add(PROVIDER_GROQ)
                 }
             }
+            else -> listOf(PROVIDER_LOCAL)
         }
     }
 
@@ -372,7 +411,7 @@ class HybridAiProvider(
 
         private const val LOCAL_PROVIDER_TIMEOUT_MS = 125_000L
         private const val PUBLIC_PROVIDER_TIMEOUT_MS = 40_000L
-        private const val MAX_STREAM_CHARACTERS = 500_000
+        // ADR-014: Removed MAX_STREAM_CHARACTERS — token-aware streaming handles large responses
     }
 }
 

@@ -1030,7 +1030,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 )
             } ?: GroqAiProvider.MODEL_FAST,
             localAiEndpoint = SafeEndpointValidator.normalizeOrDefault(
-                settings.localAiEndpoint
+                settings.localAiEndpoint,
+                "https://diganta2006--aura-dual-model-server-qwentext-web.modal.run/v1/chat/completions"
             ),
             localAiModel = settings.localAiModel.trim()
                 .ifBlank { OpenAiCompatibleProvider.DEFAULT_MODEL }
