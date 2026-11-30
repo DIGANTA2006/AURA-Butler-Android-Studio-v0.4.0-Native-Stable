@@ -52,7 +52,7 @@ class VoiceManager(private val context: Context) {
                     return@execute
                 }
 
-                val settings = store.loadSettings()
+                val settings = store.loadSettingsBlocking()
                 if (settings.ownerVoiceLockEnabled) {
                     post { onStatusMessage("Verifying owner voice locally…") }
                     val verification = OwnerVoiceGuard.verify(

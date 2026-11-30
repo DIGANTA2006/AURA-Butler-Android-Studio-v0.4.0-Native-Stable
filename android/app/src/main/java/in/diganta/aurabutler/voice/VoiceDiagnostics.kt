@@ -107,9 +107,9 @@ object VoiceDiagnostics {
         if (unsafeStage && age in 0L..RECENT_STAGE_WINDOW_MS) {
             runCatching {
                 val store = SecureStore(app)
-                val settings = store.loadSettings()
+                val settings = store.loadSettingsBlocking()
                 if (settings.wakeWordEnabled) {
-                    store.saveSettings(settings.copy(wakeWordEnabled = false))
+                    store.saveSettingsBlocking(settings.copy(wakeWordEnabled = false))
                 }
             }
             prefs.edit()

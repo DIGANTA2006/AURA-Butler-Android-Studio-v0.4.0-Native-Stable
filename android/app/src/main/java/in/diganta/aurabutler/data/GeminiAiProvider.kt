@@ -385,7 +385,7 @@ class GeminiAiProvider : AiProvider {
         private const val ENDPOINT_PREFIX =
             "https://generativelanguage.googleapis.com/v1beta/models/"
         private const val CONNECT_TIMEOUT_MS = 8_000
-        private const val READ_TIMEOUT_MS = 35_000
+        private const val READ_TIMEOUT_MS = 120_000
         private const val RESEARCH_READ_TIMEOUT_MS = 90_000
         private const val MAX_ATTEMPTS_PER_MODEL = 2
         private const val DEFAULT_RETRY_DELAY_MS = 1_200L
@@ -405,14 +405,19 @@ class GeminiAiProvider : AiProvider {
             "code", "program", "debug", "compile", "build error", "stack trace",
             "exception", "kotlin", "java", "python", "powershell", "javascript",
             "typescript", "android", "gradle", "docker", "sql", "api",
-            "architecture", "repository", "project", "source file", "script"
+            "architecture", "repository", "project", "source file", "script",
+            "algorithm", "bubble sort", "selection sort", "insertion sort",
+            "merge sort", "quick sort", "c language", "c++", "c#", "complete program"
         )
 
         private val COMPLEX_ENGINEERING_TERMS = setOf(
             "architecture", "production", "full project", "complete code",
             "audit", "loophole", "root cause", "refactor", "multi file",
             "multiple files", "entire project", "fix this project", "analyze this project",
-            "implement", "migration", "security review", "performance"
+            "implement", "migration", "security review", "performance",
+            "complete program", "full program", "complete implementation",
+            "full implementation", "bubble sort", "selection sort", "insertion sort",
+            "merge sort", "quick sort", "binary search"
         )
     }
 }

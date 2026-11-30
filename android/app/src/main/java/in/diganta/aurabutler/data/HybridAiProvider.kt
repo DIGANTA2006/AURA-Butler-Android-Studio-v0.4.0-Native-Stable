@@ -322,6 +322,7 @@ class HybridAiProvider(
                     add(PROVIDER_GEMINI)
                 }
             }
+            PROVIDER_NVIDIA -> listOf(PROVIDER_LOCAL)
             PROVIDER_AUTOMATIC -> buildList {
                 // Automatic mode: prefer local, then public providers with consent
                 add(PROVIDER_LOCAL)
@@ -356,6 +357,7 @@ class HybridAiProvider(
         const val PROVIDER_LOCAL = "local"
         const val PROVIDER_GEMINI = "gemini"
         const val PROVIDER_GROQ = "groq"
+        const val PROVIDER_NVIDIA = "nvidia"
 
         fun normalizeProvider(value: String): String = when (
             value.trim().lowercase(Locale.ROOT)
@@ -363,6 +365,7 @@ class HybridAiProvider(
             PROVIDER_LOCAL -> PROVIDER_LOCAL
             PROVIDER_GEMINI -> PROVIDER_GEMINI
             PROVIDER_GROQ -> PROVIDER_GROQ
+            PROVIDER_NVIDIA -> PROVIDER_NVIDIA
             else -> PROVIDER_AUTOMATIC
         }
 
@@ -400,11 +403,13 @@ class HybridAiProvider(
                     settings.groqApiKey.isNotBlank() &&
                     publicProviderAllowed(settings, PROVIDER_GROQ)
                 ) add("groq")
+                if (settings.nvidiaApiKey.isNotBlank()) add("nvidia-nemotron")
             }
             return when (normalizeProvider(settings.aiProvider)) {
                 PROVIDER_LOCAL -> configured.firstOrNull { it == "private-qwen" }
                 PROVIDER_GEMINI -> configured.firstOrNull { it == "gemini" }
                 PROVIDER_GROQ -> configured.firstOrNull { it == "groq" }
+                PROVIDER_NVIDIA -> if (settings.nvidiaApiKey.isNotBlank()) "nvidia-nemotron" else null
                 else -> configured.joinToString("→").takeIf(String::isNotBlank)
             } ?: "local-only"
         }

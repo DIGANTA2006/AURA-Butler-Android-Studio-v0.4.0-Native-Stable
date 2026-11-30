@@ -33,7 +33,7 @@ class AuraApplication : Application() {
 
         // The quantized MiniLM model is fetched only on unmetered Wi-Fi
         // while battery is not low; no model bytes are bundled into the APK.
-        if (SecureStore(this).loadSettings().semanticMemoryEnabled) {
+        if (SecureStore(this).loadSettingsBlocking().semanticMemoryEnabled) {
             EmbeddingModelFiles.enqueueIfMissing(this)
         }
     }

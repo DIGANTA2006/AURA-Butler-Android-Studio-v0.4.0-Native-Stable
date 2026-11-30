@@ -1,6 +1,9 @@
 package `in`.diganta.aurabutler.runtime
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -16,6 +19,62 @@ class AdaptiveResourceGovernorTest {
     @After
     fun tearDown() {
         AdaptiveResourceGovernor.disableTestMode()
+    }
+
+    @Test
+    fun changingCapacityAndReleasingSameTicketTwiceNeverOverfillsSemaphore() = runBlocking {
+        val lanes = AdaptiveResourceGovernor.PriorityLanes(
+            AdaptiveResourceGovernor.Priority.UI_INTERACTIVE,
+            cpuCores = 4,
+            totalRamMb = 4096
+        )
+        val first = lanes.acquire()
+        val second = lanes.acquire()
+
+        lanes.setAvailablePermits(1)
+        val waiting = async { lanes.acquire() }
+        yield()
+
+        lanes.release(first)
+        lanes.release(second)
+        lanes.release(first) // Duplicate release must be ignored.
+
+        val third = withTimeout(1_000L) { waiting.await() }
+        lanes.setAvailablePermits(2)
+        val fourth = lanes.tryAcquire()
+            ?: throw AssertionError("The raised target should admit a second active ticket.")
+
+        lanes.release(third)
+        lanes.release(fourth)
+        lanes.release(fourth) // Must not return a second permit.
+        val finalTicket = lanes.tryAcquire()
+        assertNotNull(finalTicket)
+        if (finalTicket != null) lanes.release(finalTicket)
+    }
+
+
+    @Test
+    fun increasingCapacityWakesOneWaiterPerNewSlot() = runBlocking {
+        val lanes = AdaptiveResourceGovernor.PriorityLanes(
+            AdaptiveResourceGovernor.Priority.UI_INTERACTIVE,
+            cpuCores = 4,
+            totalRamMb = 4096
+        )
+        lanes.setAvailablePermits(0)
+        val firstWaiter = async { lanes.acquire() }
+        val secondWaiter = async { lanes.acquire() }
+        yield()
+
+        lanes.setAvailablePermits(2)
+        val first = withTimeout(1_000L) { firstWaiter.await() }
+        val second = withTimeout(1_000L) { secondWaiter.await() }
+        try {
+            assertNotNull(first)
+            assertNotNull(second)
+        } finally {
+            lanes.release(first)
+            lanes.release(second)
+        }
     }
 
     @Test

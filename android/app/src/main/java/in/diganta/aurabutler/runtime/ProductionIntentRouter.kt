@@ -79,7 +79,7 @@ class ProductionIntentRouter(context: Context) {
             "cancel" to Regex("""(?:no[,.]?\s*)?(?:cancel|don't do it|do not do it|no)"""),
             "get_time" to Regex("""(?:(?:what(?:'s| is)?\s+)?(?:the\s+)?time(?:\s+is\s+it|\s+now)?|what time is it)"""),
             "get_date" to Regex("""(?:what(?:'s| is)?\s+(?:the\s+)?date(?:\s+today)?|what date is it|what day is it|today'?s date|date(?: today)?)"""),
-            "system_vitals" to Regex("""(?:show|check|tell me|run)?\s*(?:my\s+)?(?:aura\s+|system\s+)?(?:doctor|diagnostics|vitals|status|health|cpu and ram)"""),
+            "system_vitals" to Regex("""(?:show|check|tell me|run)?\s*(?:my\s+)?(?:aura\s+|system\s+)?(?:doctor|diagnostics|vitals|status|health|cpu and ram|self[- ]repair|auto[- ]repair|repair aura|aura repair|repair yourself|repair errors|fix aura)"""),
             "take_screenshot" to Regex("""(?:take|capture|grab|save)?\s*(?:a\s+)?screenshot(?:\s+now)?"""),
             "set_volume" to Regex("""(?:set\s+)?volume\s+.*"""),
             "set_brightness" to Regex("""(?:set\s+)?brightness\s+.*"""),
@@ -90,7 +90,7 @@ class ProductionIntentRouter(context: Context) {
             "get_weather" to Regex(""".*\b(?:weather|temperature|forecast)\b.*"""),
             "get_news" to Regex(""".*\b(?:news|headlines)\b.*"""),
             "set_alarm" to Regex("""set(?:\s+an)?\s+alarm.*"""),
-            "generate_code" to Regex(""".*\b(?:write|generate|create|debug|fix)\b.*\b(?:code|program|python|java|kotlin|c\+\+|javascript|typescript|sql)\b.*""")
+            "generate_code" to Regex(""".*\b(?:write|generate|create|debug|fix|implement|show|give)\b.*\b(?:code|program|algorithm|bubble\s+sort|selection\s+sort|insertion\s+sort|merge\s+sort|quick\s+sort|binary\s+search|function|python|java|kotlin|c\+\+|javascript|typescript|sql|c\s+language|language\s+c)\b.*""")
         )
 
         val matched = rules.firstOrNull { (_, pattern) ->

@@ -62,10 +62,10 @@ object OwnerVoiceGuard {
 
     fun isEnrolled(context: Context): Boolean =
         profileSchemaReady(context) &&
-            SecureStore(context).loadOwnerVoiceEmbedding()?.isNotEmpty() == true
+            SecureStore(context).loadOwnerVoiceEmbeddingBlocking()?.isNotEmpty() == true
 
     fun clearEnrollment(context: Context) {
-        SecureStore(context).clearOwnerVoiceEmbedding()
+        SecureStore(context).clearOwnerVoiceEmbeddingBlocking()
         context.applicationContext
             .getSharedPreferences(PROFILE_META_PREFS, Context.MODE_PRIVATE)
             .edit()
@@ -85,7 +85,7 @@ object OwnerVoiceGuard {
                 "Owner voice profile needs to be registered again after the voice-reliability update."
             )
         }
-        val reference = SecureStore(context).loadOwnerVoiceEmbedding()
+        val reference = SecureStore(context).loadOwnerVoiceEmbeddingBlocking()
             ?: return VerificationResult(false, 0f, "Owner voice is not enrolled.")
         return verifyAgainst(reference, context, samples, threshold)
     }
@@ -195,7 +195,7 @@ object OwnerVoiceGuard {
         }
         for (index in averaged.indices) averaged[index] /= embeddings.size.toFloat()
         val profile = normalize(averaged)
-        SecureStore(context).saveOwnerVoiceEmbedding(profile)
+        SecureStore(context).saveOwnerVoiceEmbeddingBlocking(profile)
         context.applicationContext
             .getSharedPreferences(PROFILE_META_PREFS, Context.MODE_PRIVATE)
             .edit()

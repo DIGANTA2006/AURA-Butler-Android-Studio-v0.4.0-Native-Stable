@@ -1,6 +1,8 @@
 package `in`.diganta.aurabutler.planning
 
+import `in`.diganta.aurabutler.data.HybridAiProvider
 import `in`.diganta.aurabutler.intelligence.ReasoningEngine
+import `in`.diganta.aurabutler.model.ButlerReply
 import `in`.diganta.aurabutler.model.ConversationContext
 import `in`.diganta.aurabutler.model.ButlerAction
 import `in`.diganta.aurabutler.model.ActionKind
@@ -13,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Multi-step planning with dependency validation, checkpoints, and progress tracking.
@@ -32,20 +33,29 @@ class TaskPlanner(
         planStore.close()
     }
 
+    /** High-level plan commands from the conversational layer. */
+    sealed interface PlanCommand {
+        data class Create(val goal: String) : PlanCommand
+        data class Cancel(val planId: String) : PlanCommand
+        data class Resume(val planId: String) : PlanCommand
+        object List : PlanCommand
+        object Show : PlanCommand
+    }
+
     data class TaskNode(
         val id: String = UUID.randomUUID().toString(),
         val title: String,
         val description: String,
         val type: TaskType,
-        val dependencies: List<String> = emptyList(),  // Task IDs that must complete first
-        val tool: String? = null,                      // Tool to use for this task
+        val dependencies: List<String> = emptyList(),
+        val tool: String? = null,
         val toolArguments: Map<String, Any> = emptyMap(),
         val status: TaskStatus = TaskStatus.PENDING,
         val result: String? = null,
         val error: String? = null,
         val retryCount: Int = 0,
         val maxRetries: Int = 2,
-        val checkpoint: Boolean = false,               // Save state after this task
+        val checkpoint: Boolean = false,
         val estimatedDurationMs: Long = 5000,
         val createdAt: Long = System.currentTimeMillis(),
         val startedAt: Long? = null,
@@ -53,25 +63,11 @@ class TaskPlanner(
     )
 
     enum class TaskType {
-        RESEARCH,       // Information gathering
-        ANALYSIS,       // Processing/synthesizing information
-        EXECUTION,      // Running code, commands, actions
-        CREATION,       // Writing files, generating content
-        VERIFICATION,   // Checking results, testing
-        COMMUNICATION,  // User interaction, notifications
-        DECISION        // Branching based on conditions
+        RESEARCH, ANALYSIS, EXECUTION, CREATION, VERIFICATION, COMMUNICATION, DECISION
     }
 
     enum class TaskStatus {
-        PENDING,
-        READY,          // Dependencies met, ready to execute
-        RUNNING,
-        COMPLETED,
-        FAILED,
-        SKIPPED,
-        BLOCKED,
-        AWAITING_APPROVAL,
-        CANCELLED
+        PENDING, READY, RUNNING, COMPLETED, FAILED, SKIPPED, BLOCKED, AWAITING_APPROVAL, CANCELLED
     }
 
     data class Plan(
@@ -83,17 +79,12 @@ class TaskPlanner(
         val createdAt: Long = System.currentTimeMillis(),
         val updatedAt: Long = System.currentTimeMillis(),
         val completedAt: Long? = null,
-        val contextSnapshot: String? = null,  // Serialized context for resumption
+        val contextSnapshot: String? = null,
         val metadata: Map<String, String> = emptyMap()
     )
 
     enum class PlanStatus {
-        DRAFT,
-        ACTIVE,
-        PAUSED,
-        COMPLETED,
-        FAILED,
-        CANCELLED
+        DRAFT, ACTIVE, PAUSED, COMPLETED, FAILED, CANCELLED
     }
 
     data class ExecutionResult(
@@ -108,6 +99,132 @@ class TaskPlanner(
     )
 
     /**
+     * Execute a high-level plan command (create/cancel/resume/list/show).
+     */
+    suspend fun execute(
+        command: PlanCommand,
+        context: ConversationContext
+    ): ButlerReply = withContext(Dispatchers.IO) {
+        when (command) {
+            is PlanCommand.Create -> {
+                val plan = createPlanFromGoal(command.goal, context)
+                ButlerReply(
+                    assistantMessage = "Created plan **${plan.title}** with ${plan.tasks.size} task(s). Say \"execute plan ${plan.id}\" to start.",
+                    speechText = "Created plan ${plan.title} with ${plan.tasks.size} tasks.",
+                    intent = "plan_created",
+                    provider = "planner",
+                    latencyMs = 0,
+                    pendingActions = emptyList(),
+                    memoryWrites = emptyList()
+                )
+            }
+            is PlanCommand.Cancel -> {
+                val plan = planStore.get(command.planId)
+                    ?: return@withContext ButlerReply(
+                        assistantMessage = "Plan not found: ${command.planId}",
+                        speechText = "Plan not found.",
+                        intent = "plan_not_found",
+                        provider = "planner",
+                        latencyMs = 0,
+                        pendingActions = emptyList(),
+                        memoryWrites = emptyList()
+                    )
+                planStore.save(plan.copy(status = PlanStatus.CANCELLED, completedAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
+                ButlerReply(
+                    assistantMessage = "Plan **${plan.title}** has been cancelled.",
+                    speechText = "Plan cancelled.",
+                    intent = "plan_cancelled",
+                    provider = "planner",
+                    latencyMs = 0,
+                    pendingActions = emptyList(),
+                    memoryWrites = emptyList()
+                )
+            }
+            is PlanCommand.Resume -> {
+                val plan = planStore.get(command.planId)
+                    ?: return@withContext ButlerReply(
+                        assistantMessage = "Plan not found: ${command.planId}",
+                        speechText = "Plan not found.",
+                        intent = "plan_not_found",
+                        provider = "planner",
+                        latencyMs = 0,
+                        pendingActions = emptyList(),
+                        memoryWrites = emptyList()
+                    )
+                if (plan.status != PlanStatus.PAUSED) {
+                    return@withContext ButlerReply(
+                        assistantMessage = "Plan **${plan.title}** is not paused (status: ${plan.status}).",
+                        speechText = "Plan is not paused.",
+                        intent = "plan_not_paused",
+                        provider = "planner",
+                        latencyMs = 0,
+                        pendingActions = emptyList(),
+                        memoryWrites = emptyList()
+                    )
+                }
+                val result = executePlan(command.planId, context)
+                ButlerReply(
+                    assistantMessage = result.finalOutput ?: "Plan execution completed.",
+                    speechText = if (result.success) "Plan completed successfully." else "Plan execution failed: ${result.errorSummary}",
+                    intent = if (result.success) "plan_completed" else "plan_failed",
+                    provider = "planner",
+                    latencyMs = result.totalDurationMs,
+                    pendingActions = result.pendingApproval?.let { listOf(it) } ?: emptyList(),
+                    memoryWrites = emptyList()
+                )
+            }
+            PlanCommand.List -> {
+                val plans = planStore.getAll()
+                if (plans.isEmpty()) {
+                    ButlerReply(
+                        assistantMessage = "No plans stored yet. Say \"plan <goal>\" to create one.",
+                        speechText = "No plans stored.",
+                        intent = "plan_list_empty",
+                        provider = "planner",
+                        latencyMs = 0,
+                        pendingActions = emptyList(),
+                        memoryWrites = emptyList()
+                    )
+                } else {
+                    val lines = plans.map { "• **${it.title}** (${it.id.take(8)}) — ${it.status}, ${it.tasks.size} task(s)" }.joinToString("\n")
+                    ButlerReply(
+                        assistantMessage = "Stored plans:\n$lines",
+                        speechText = "You have ${plans.size} stored plan(s).",
+                        intent = "plan_list",
+                        provider = "planner",
+                        latencyMs = 0,
+                        pendingActions = emptyList(),
+                        memoryWrites = emptyList()
+                    )
+                }
+            }
+            PlanCommand.Show -> {
+                val active = planStore.getActivePlans()
+                val plan = active.firstOrNull()
+                    ?: return@withContext ButlerReply(
+                        assistantMessage = "No active or paused plan to show. Use \"list plans\" to see all plans.",
+                        speechText = "No active plan.",
+                        intent = "plan_show_none",
+                        provider = "planner",
+                        latencyMs = 0,
+                        pendingActions = emptyList(),
+                        memoryWrites = emptyList()
+                    )
+                val taskLines = plan.tasks.map { "  ${if (it.status == TaskStatus.COMPLETED) "✓" else if (it.status == TaskStatus.FAILED) "✗" else if (it.status == TaskStatus.RUNNING) "▶" else "○"} ${it.title} [${it.status}]" }.joinToString("\n")
+                ButlerReply(
+                    assistantMessage = "**${plan.title}** (${plan.id})\nStatus: ${plan.status}\nTasks:\n$taskLines",
+                    speechText = "Plan ${plan.title} has ${plan.tasks.size} tasks, status ${plan.status}.",
+                    intent = "plan_show",
+                    provider = "planner",
+                    latencyMs = 0,
+                    pendingActions = emptyList(),
+                    memoryWrites = emptyList()
+                )
+            }
+        }
+    }
+
+    /**
      * Create a plan from a high-level goal using AI reasoning.
      */
     suspend fun createPlanFromGoal(
@@ -115,7 +232,6 @@ class TaskPlanner(
         context: ConversationContext,
         options: PlanOptions = PlanOptions()
     ): Plan = withContext(Dispatchers.IO) {
-        // Use reasoning engine to break down the goal
         val reasoningResult = reasoningEngine.reason(
             task = """
                 Break down this goal into a detailed execution plan with specific, actionable tasks.
@@ -417,8 +533,6 @@ class TaskPlanner(
         approved: Boolean,
         executionDetail: String
     ): Boolean {
-        // A WorkManager instance may have committed this plan in another process.
-        // Refresh before resolving its approval from the foreground ActionExecutor.
         planStore.reload()
         val plan = planStore.get(planId) ?: return false
         val task = plan.tasks.firstOrNull { it.id == taskId } ?: return false
@@ -837,7 +951,6 @@ class TaskPlanner(
     }
 
     private fun serializeContext(context: ConversationContext): String {
-        // Simplified - in production, use proper serialization
         return "context:${context.settings.preferredName}:${context.settings.formOfAddress}"
     }
 
@@ -888,11 +1001,6 @@ class PlanStore(
         reload()
     }
 
-    /**
-     * Refresh committed state written by another Android runtime/WorkManager worker.
-     * SQLite is the source of truth; unsaved changes are never present because save()
-     * commits the durable state before publishing it to the in-memory maps.
-     */
     @Synchronized
     fun reload() {
         val repository = persistence ?: return
@@ -907,10 +1015,6 @@ class PlanStore(
         }
     }
 
-    /**
-     * Persist the new checkpoint before publishing it in memory. An I/O or
-     * encryption failure is visible to the caller and cannot look like a save.
-     */
     @Synchronized
     fun save(plan: TaskPlanner.Plan) {
         val updated = plan.copy(updatedAt = System.currentTimeMillis())

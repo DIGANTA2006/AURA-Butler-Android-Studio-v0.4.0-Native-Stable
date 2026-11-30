@@ -250,6 +250,17 @@ class NvidiaAiProvider : AiProvider {
             .put("stream", stream)
             .put("max_tokens", maxTokens)
             .put("top_p", 0.95)
+            .apply {
+                if (model.contains("nemotron-3", ignoreCase = true)) {
+                    put(
+                        "chat_template_kwargs",
+                        JSONObject().put(
+                            "enable_thinking",
+                            context.settings.reasoningMode in setOf("deep", "reflective")
+                        )
+                    )
+                }
+            }
     }
 
     private fun isEngineeringRequest(message: String): Boolean {
@@ -276,7 +287,7 @@ class NvidiaAiProvider : AiProvider {
         private const val DEFAULT_ENDPOINT =
             "https://integrate.api.nvidia.com/v1/chat/completions"
         private const val CONNECT_TIMEOUT_MS = 8_000
-        private const val READ_TIMEOUT_MS = 28_000
+        private const val READ_TIMEOUT_MS = 120_000
         private const val MAX_ATTEMPTS_PER_MODEL = 2
         private const val DEFAULT_RETRY_DELAY_MS = 1_200L
         private const val MAX_RETRY_DELAY_MS = 5_000L
@@ -295,14 +306,19 @@ class NvidiaAiProvider : AiProvider {
             "code", "program", "debug", "compile", "build error", "stack trace",
             "exception", "kotlin", "java", "python", "powershell", "javascript",
             "typescript", "android", "gradle", "docker", "sql", "api",
-            "architecture", "repository", "project", "source file", "script"
+            "architecture", "repository", "project", "source file", "script",
+            "algorithm", "bubble sort", "selection sort", "insertion sort",
+            "merge sort", "quick sort", "c language", "c++", "c#", "complete program"
         )
 
         private val COMPLEX_ENGINEERING_TERMS = setOf(
             "architecture", "production", "full project", "complete code",
             "audit", "loophole", "root cause", "refactor", "multi file",
             "multiple files", "entire project", "fix this project", "analyze this project",
-            "implement", "migration", "security review", "performance"
+            "implement", "migration", "security review", "performance",
+            "complete program", "full program", "complete implementation",
+            "full implementation", "bubble sort", "selection sort", "insertion sort",
+            "merge sort", "quick sort", "binary search"
         )
     }
 }

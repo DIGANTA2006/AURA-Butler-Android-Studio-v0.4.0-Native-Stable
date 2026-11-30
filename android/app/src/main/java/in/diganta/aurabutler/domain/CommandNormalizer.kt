@@ -63,7 +63,7 @@ object CommandNormalizer {
 
     fun isLikelyCommand(raw: String): Boolean {
         val value = raw.trim()
-        if (value.isBlank() || value.length > 220) return false
+        if (value.isBlank() || value.length > 220 || isAiCompositionRequest(value)) return false
         if (
             value.contains("http://", true) ||
             value.contains("https://", true)
@@ -89,7 +89,15 @@ object CommandNormalizer {
 
     fun normalize(raw: String, enabled: Boolean): CommandNormalization {
         val original = raw.trim()
-        if (!enabled || original.isBlank() || !isCandidate(original)) {
+        if (
+            !enabled ||
+            original.isBlank() ||
+            isTechnicalOrCodeRequest(original) ||
+            isAiCompositionRequest(original) ||
+            !isCandidate(original)
+        ) {
+            // Never fuzzy-correct source code, programming instructions, algorithms or
+            // technical prose. Preserve the exact user request for the selected AI model.
             return CommandNormalization(original, original, emptyList())
         }
 
@@ -131,6 +139,109 @@ object CommandNormalizer {
             corrected = working,
             corrections = corrections.distinct().take(8)
         )
+    }
+
+    /**
+     * True when a request asks AURA to write, generate, implement or explain code.
+     * This is intentionally separate from the device-command classifier.
+     */
+    fun isCodeWritingRequest(value: String): Boolean {
+        val text = value.lowercase(Locale.ROOT).trim()
+        if (text.isBlank()) return false
+
+        val asksForWork = Regex(
+            """\b(?:write|generate|create|implement|build|develop|show|give|provide|make|need|want|fix|debug|explain|review|refactor|optimize|optimise|test|trace|inspect|convert|translate)\b""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(text)
+        val codeTarget = Regex(
+            """\b(?:code|source\s+code|program|algorithm|function|class|method|snippet|script|sql\s+query|regular\s+expression|regex|unit\s+test|test\s+case|api\s+endpoint|rest\s+api|website|web\s+page|web\s+app|android\s+app|mobile\s+app|application|frontend|backend|component|database|schema|api|android|gradle|react|nextjs|nodejs|firebase|supabase|flutter|jetpack\s+compose|linked\s+list|binary\s+tree|data\s+structure|bubble\s+sort|selection\s+sort|insertion\s+sort|merge\s+sort|quick\s+sort|binary\s+search|python|java|kotlin|javascript|typescript|html|css|sql|bash|powershell|rust|swift|php|ruby|dart|scala|c\s+language|language\s+c|in\s+c\b|using\s+c\b)\b""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(text)
+
+        return asksForWork && codeTarget
+    }
+
+    /**
+     * Natural-language work belongs to the selected reasoning model, not the
+     * Android action parser. Short, explicit device actions and small built-in
+     * lookups are deliberately left on AURA's deterministic path.
+     */
+    fun isAiCompositionRequest(value: String): Boolean {
+        val text = value.trim()
+        if (text.isBlank()) return false
+        if (isSimpleDeviceAction(text)) return false
+        if (isCodeWritingRequest(text)) return true
+
+        val lower = text.lowercase(Locale.ROOT)
+        val wordCount = Regex("""[\p{L}\p{N}]+""").findAll(lower).count()
+        if (isActionSequence(text)) return false
+        val longPrompt = text.length >= 180 || wordCount >= 28 || text.contains('\n')
+        if (longPrompt) return true
+
+        val questionOrTaskStarter = Regex(
+            """^(?:please\s+)?(?:what|why|how|when|where|who|which|whose|can\s+you|could\s+you|would\s+you|help\s+me|teach\s+me|explain|describe|compare|analy[sz]e|summari[sz]e|draft|write|compose|design|solve|calculate|derive|implement|debug|show\s+me\s+how|tell\s+me\s+(?:how|why|what|whether|if)|কীভাবে|কেন|কী|ব্যাখ্যা|বোঝাও|বুঝিয়ে|লিখে|কী\s+করে|कैसे|क्यों|क्या|समझाओ|समझाइए|लिखो|बताओ)\b""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(lower)
+
+        val explanationRequest = Regex(
+            """\b(?:explain\s+in\s+detail|step\s+by\s+step|walk\s+me\s+through|how\s+does|how\s+can\s+i|how\s+do\s+i|why\s+does|what\s+does|what\s+is\s+the\s+best\s+way|ব্যাখ্যা\s+করো|ধাপে\s+ধাপে|कैसे\s+काम|क्यों\s+होता)\b""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(lower)
+
+        val questionWithContext = text.contains('?') && wordCount >= 8
+        return questionOrTaskStarter || explanationRequest || questionWithContext
+    }
+
+    private fun isActionSequence(value: String): Boolean {
+        val text = value.lowercase(Locale.ROOT).trim()
+        val wordCount = Regex("""[\p{L}\p{N}]+""").findAll(text).count()
+        if (wordCount !in 15..60 || text.contains('?')) return false
+        val startsWithAction = Regex(
+            """^(?:please\s+)?(?:open|launch|start|run|play|pause|stop|resume|turn\s+on|turn\s+off|enable|disable|set|increase|decrease|raise|lower|take|capture|save|remind\s+me)\b"""
+        ).containsMatchIn(text)
+        val hasSequenceConnector = Regex("""\s+(?:and\s+then|then)\s+|;""")
+            .containsMatchIn(text)
+        val hasExplanation = Regex(
+            """\b(?:explain|describe|compare|analy[sz]e|why|how|what\s+is|teach\s+me)\b"""
+        ).containsMatchIn(text)
+        return startsWithAction && hasSequenceConnector && !hasExplanation
+    }
+
+    private fun isSimpleDeviceAction(value: String): Boolean {
+        val text = value.lowercase(Locale.ROOT)
+            .replace(Regex("""^(?:(?:please|can you|could you|would you|will you)\s+)+"""), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+            .trimEnd('.', '?', '!')
+            .trim()
+        val words = TOKEN_PATTERN.findAll(text).count()
+        if (text.length > 120 || words > 14) return false
+        if (Regex("""\b(?:explain|describe|compare|analy[sz]e|why|how|step by step)\b""")
+                .containsMatchIn(text)
+        ) return false
+
+        val action = Regex(
+            """^(?:open|launch|start|run|play|pause|stop|resume|turn\s+on|turn\s+off|enable|disable|set\s+(?:the\s+)?(?:volume|brightness)|(?:increase|decrease|raise|lower)\s+(?:the\s+)?(?:volume|brightness)|volume\s+(?:up|down)|brightness\s+(?:up|down)|take\s+(?:a\s+)?screenshot|capture\s+(?:a\s+)?screenshot|save\s+(?:a\s+)?screenshot|remind\s+me|set\s+(?:an\s+)?alarm|remember(?:\s+that)?|forget(?:\s+that)?)\b.*$""",
+            RegexOption.IGNORE_CASE
+        )
+        if (action.matches(text)) return true
+
+        return Regex(
+            """^(?:what(?:'s|\s+is)?\s+(?:the\s+)?(?:time(?:\s+is\s+it|\s+now)?|date(?:\s+today)?|weather|temperature)|what\s+day\s+is\s+it|tell\s+me\s+(?:the\s+)?(?:weather|headlines|news)|news\s+today|weather\s+today|recall(?:\s+about\s+.+)?|what\s+do\s+you\s+remember(?:\s+about\s+.+)?|who\s+created\s+you|who\s+are\s+you|what\s+is\s+your\s+(?:name|full\s+name)|tell\s+me\s+about\s+me)$""",
+            RegexOption.IGNORE_CASE
+        ).matches(text)
+    }
+
+    fun isTechnicalOrCodeRequest(value: String): Boolean {
+        if (isAiCompositionRequest(value) || isCodeWritingRequest(value)) return true
+        val text = value.lowercase(Locale.ROOT)
+        val technicalMarkers = Regex(
+            """\b(?:code|program|programming|algorithm|self[- ]repair|auto[- ]repair|bubble\s+sort|selection\s+sort|insertion\s+sort|merge\s+sort|quick\s+sort|binary\s+search|function|class|debug|debugging|compile|compiler|stack\s+trace|source\s+file|source\s+code|script|sql|python|java|kotlin|javascript|typescript|c\+\+|c#|gradle|api|repository|exception|syntax|variable|loop|recursion|data\s+structure)\b""",
+            RegexOption.IGNORE_CASE
+        )
+        return technicalMarkers.containsMatchIn(text) ||
+            Regex("""\b(?:in|using|language)\s+c\b""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(text)
     }
 
     private fun isCandidate(value: String): Boolean {

@@ -60,8 +60,9 @@ class OpenAiCompatibleProvider : AiProvider {
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
 
         val detailed = ButlerSystemPrompt.normalizeStyle(settings.responseStyle) == "detailed"
-        // Complex engineering turns use Qwen's hidden thinking mode and a larger
-        // completion budget. Simple chat keeps low-latency SSE streaming.
+        val deepReasoning = settings.reasoningMode in setOf("deep", "reflective")
+        // Deep/Reflective and detailed requests use Qwen3 thinking in a normal
+        // completion. Fast/Standard keep low-latency SSE streaming.
         try {
             val result = if (
                 detailed ||
@@ -267,7 +268,11 @@ class OpenAiCompatibleProvider : AiProvider {
             .put("stream", stream)
             .put(
                 "enable_thinking",
-                !stream && (complexEngineering || style == "detailed")
+                !stream && (
+                    complexEngineering ||
+                        style == "detailed" ||
+                        context.settings.reasoningMode in setOf("deep", "reflective")
+                    )
             )
             .put("max_tokens", maxTokens)
             .put(
@@ -309,14 +314,19 @@ class OpenAiCompatibleProvider : AiProvider {
             "stack trace", "exception", "kotlin", "java", "python", "powershell",
             "javascript", "typescript", "android", "gradle", "docker", "sql",
             "html", "css", "api", "function", "class", "algorithm", "data structure",
-            "repository", "project", "source file", "script"
+            "repository", "project", "source file", "script", "bubble sort",
+            "selection sort", "insertion sort", "merge sort", "quick sort",
+            "c language", "c++", "c#", "complete program"
         )
 
         private val COMPLEX_ENGINEERING_TERMS = setOf(
             "architecture", "production", "full project", "complete code",
             "audit", "loophole", "root cause", "refactor", "multi file",
             "multiple files", "entire project", "fix this project", "analyze this project",
-            "implement", "migration", "security review", "performance"
+            "implement", "migration", "security review", "performance",
+            "complete program", "full program", "complete implementation",
+            "full implementation", "bubble sort", "selection sort", "insertion sort",
+            "merge sort", "quick sort", "binary search"
         )
     }
 }

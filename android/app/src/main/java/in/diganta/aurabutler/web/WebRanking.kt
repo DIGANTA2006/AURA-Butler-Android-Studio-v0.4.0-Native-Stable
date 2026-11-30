@@ -1,5 +1,6 @@
 package `in`.diganta.aurabutler.web
 
+import `in`.diganta.aurabutler.domain.CommandNormalizer
 import java.net.URI
 
 /** Pure ranking, de-duplication and question rules for web search. No Android or network code, so tests can run on the JVM. */
@@ -69,6 +70,11 @@ object DeepThinkRules {
     fun isQuestion(message: String): Boolean {
         val text = message.trim().lowercase()
         if (text.length < 4) return false
+        // Deep web research is only for actual natural-language prompts. A
+        // polite question-form device command or code-generation request must
+        // stay with AURA's deterministic action or selected code model path.
+        if (!CommandNormalizer.isAiCompositionRequest(text)) return false
+        if (CommandNormalizer.isCodeWritingRequest(text)) return false
         if (actionStart.containsMatchIn(text)) return false
         if (deviceOrPersonal.containsMatchIn(text)) return false
         return text.endsWith("?") || questionStart.containsMatchIn(text)

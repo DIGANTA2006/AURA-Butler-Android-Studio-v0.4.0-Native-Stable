@@ -179,12 +179,25 @@ class ProductionButlerEngine(
         var commandRepairMs = 0L
         var agentMs = 0L
         var delegatedAiMs = 0L
-        val bridgedMessage = MultilingualCommandBridge.normalizeKnownCommand(message)
-        val normalization = CommandNormalizer.normalize(
-            bridgedMessage,
-            context.settings.smartCommandCorrection
-        )
-        var effectiveMessage = normalization.corrected
+        // Natural-language questions, writing tasks and code requests must reach
+        // the selected AI model as-authored. Never transliterate, fuzzy-correct,
+        // repair, execute or decompose these prompts as Android actions.
+        val preserveForAiPrompt = CommandNormalizer.isAiCompositionRequest(message)
+        val codeWritingRequest = CommandNormalizer.isCodeWritingRequest(message)
+        val bridgedMessage = if (preserveForAiPrompt) {
+            message
+        } else {
+            MultilingualCommandBridge.normalizeKnownCommand(message)
+        }
+        val normalization = if (preserveForAiPrompt) {
+            CommandNormalization(message, message, emptyList())
+        } else {
+            CommandNormalizer.normalize(
+                bridgedMessage,
+                context.settings.smartCommandCorrection
+            )
+        }
+        var effectiveMessage = if (preserveForAiPrompt) message else normalization.corrected
         var repairApplied = false
         AuraRuntimeStateMachine.startIfNeeded()
         AuraRuntimeStateMachine.safeTransition(
@@ -192,26 +205,41 @@ class ProductionButlerEngine(
             "processing user request"
         )
 
-        var route = withContext(Dispatchers.Default) {
-            router.route(effectiveMessage)
+        var route = if (preserveForAiPrompt) {
+            IntentRoute(
+                intent = if (codeWritingRequest) "generate_code" else "general_query",
+                confidence = 1.0,
+                source = "preserved_ai_prompt",
+                normalizedText = effectiveMessage
+            )
+        } else {
+            withContext(Dispatchers.Default) {
+                router.route(effectiveMessage)
+            }
         }
 
         return try {
             val deterministicStartedAt = SystemClock.elapsedRealtime()
-            var direct = withTimeoutOrNull(
-                remainingTurnMs(turnDeadlineAt, deterministicTimeoutMs(effectiveMessage))
-            ) {
-                deterministicReply(
-                    message = effectiveMessage,
-                    route = route,
-                    context = context
-                )
+            var direct = if (preserveForAiPrompt) {
+                null
+            } else {
+                withTimeoutOrNull(
+                    remainingTurnMs(turnDeadlineAt, deterministicTimeoutMs(effectiveMessage))
+                ) {
+                    deterministicReply(
+                        message = effectiveMessage,
+                        route = route,
+                        context = context
+                    )
+                }
             }
             deterministicMs += SystemClock.elapsedRealtime() - deterministicStartedAt
 
             if (
                 direct == null &&
+                !preserveForAiPrompt &&
                 context.settings.aiCommandRepairEnabled &&
+                !CommandNormalizer.isTechnicalOrCodeRequest(effectiveMessage) &&
                 HybridAiProvider.publicProviderAllowed(
                     context.settings,
                     HybridAiProvider.PROVIDER_GEMINI
@@ -271,7 +299,11 @@ class ProductionButlerEngine(
                 context
             }
 
-            if (direct == null && shouldUseStructuredAgent(effectiveMessage, intelligenceContext)) {
+            if (
+                direct == null &&
+                !preserveForAiPrompt &&
+                shouldUseStructuredAgent(effectiveMessage, intelligenceContext)
+            ) {
                 val agentStartedAt = SystemClock.elapsedRealtime()
                 direct = try {
                     withTimeoutOrNull(remainingTurnMs(turnDeadlineAt, AGENT_TIMEOUT_MS)) {
@@ -323,17 +355,10 @@ class ProductionButlerEngine(
                 )
             }
 
-            val resolvedReply = if (
-                normalization.changed || repairApplied
-            ) {
-                reply.copy(
-                    assistantMessage =
-                        "I understood your command as “${effectiveMessage.take(220)}”.\n\n" +
-                            reply.assistantMessage
-                )
-            } else {
-                reply
-            }
+            // Keep the model's answer verbatim. Normalization and repair remain
+            // in the audit event; a rewritten-command preamble corrupted programming
+            // answers and made ordinary questions look like device commands.
+            val resolvedReply = reply
 
             if (
                 context.settings.semanticMemoryEnabled &&
@@ -514,7 +539,7 @@ class ProductionButlerEngine(
         )
     }
 
-    private fun handleProductionCommand(
+    private suspend fun handleProductionCommand(
         message: String,
         route: IntentRoute,
         context: ConversationContext
@@ -528,7 +553,14 @@ class ProductionButlerEngine(
                 "voice diagnostics",
                 "wake status",
                 "aura diagnostics",
-                "system health"
+                "system health",
+                "self repair",
+                "auto repair",
+                "repair errors",
+                "repair aura",
+                "aura repair",
+                "repair yourself",
+                "fix aura"
             )
         if (doctorRequested) {
             return localReply(
@@ -558,7 +590,7 @@ class ProductionButlerEngine(
                 text = if (removed > 0) {
                     "I removed $removed matching private memory ${if (removed == 1) "item" else "items"}."
                 } else {
-                    "I could not find a saved memory matching “$target”."
+                    "I could not find a saved memory matching \u201c$target\u201d."
                 },
                 intent = "forget_memory"
             )
@@ -687,6 +719,8 @@ class ProductionButlerEngine(
     ): Long {
         val normalized = message.trim().lowercase(Locale.ROOT)
         return when {
+            CommandNormalizer.isAiCompositionRequest(message) && context.settings.aiEnabled ->
+                AI_COMPOSITION_TURN_TIMEOUT_MS
             normalized.startsWith("exhaustive research ") -> 125_000L
             normalized.startsWith("deep research ") ||
                 normalized.startsWith("research ") ||
@@ -722,6 +756,7 @@ class ProductionButlerEngine(
     ): Long {
         val normalized = message.trim().lowercase(Locale.ROOT)
         return when {
+            CommandNormalizer.isAiCompositionRequest(message) -> AI_COMPOSITION_TURN_TIMEOUT_MS
             normalized.startsWith("exhaustive research ") -> EXHAUSTIVE_RESEARCH_TURN_TIMEOUT_MS
             normalized.startsWith("deep research ") -> RESEARCH_TURN_TIMEOUT_MS
             context.settings.aiEnabled && context.settings.localAiEnabled -> PRIVATE_AI_TURN_TIMEOUT_MS
@@ -748,6 +783,7 @@ class ProductionButlerEngine(
         const val DETERMINISTIC_TURN_TIMEOUT_MS = 20_000L
         const val DETAILED_NEWS_TIMEOUT_MS = 45_000L
         const val PRIVATE_AI_TURN_TIMEOUT_MS = 90_000L
+        const val AI_COMPOSITION_TURN_TIMEOUT_MS = 120_000L
         const val RESEARCH_TURN_TIMEOUT_MS = 90_000L
         const val EXHAUSTIVE_RESEARCH_TURN_TIMEOUT_MS = 120_000L
         const val AGENT_TIMEOUT_MS = 45_000L

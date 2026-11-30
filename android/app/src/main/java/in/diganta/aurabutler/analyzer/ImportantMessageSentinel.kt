@@ -49,7 +49,7 @@ object ImportantMessageSentinel {
     ) {
         if (!settings.importantMessageVoiceAlerts) return
         if (item.priority.weight < NotificationPriority.IMPORTANT.weight) return
-        if (!isSpeakableSource(item)) return
+        if (!isSpeakableSource(item, settings)) return
 
         val audioManager = context.getSystemService(AudioManager::class.java)
         if (audioManager.mode != AudioManager.MODE_NORMAL) {
@@ -214,7 +214,17 @@ object ImportantMessageSentinel {
      * Other apps (SMS, Slack, Jira, Telegram, shopping, banks) stay on screen,
      * even when the classifier marks them CRITICAL.
      */
-    internal fun isSpeakableSource(item: CapturedNotification): Boolean {
+    internal fun isSpeakableSource(item: CapturedNotification): Boolean =
+        isSpeakableSource(item, ButlerSettings())
+
+    internal fun isSpeakableSource(
+        item: CapturedNotification,
+        settings: ButlerSettings
+    ): Boolean {
+        if (
+            settings.notificationAppFilterEnabled &&
+            item.packageName in settings.notificationAllowedPackages
+        ) return true
         if (item.channel in SPEAKABLE_CHANNELS) return true
         return isCollegeRelated(item)
     }

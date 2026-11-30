@@ -2,7 +2,7 @@ package `in`.diganta.aurabutler.data
 
 import `in`.diganta.aurabutler.model.ButlerSettings
 
-/** NVIDIA one-key rules. Pure, so they can be unit tested on the JVM. */
+/** NVIDIA Nemotron one-key rules. Pure, so they can be unit tested on the JVM. */
 object NvidiaRules {
     const val CHAT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
 
@@ -10,10 +10,12 @@ object NvidiaRules {
 
     fun hasKey(settings: ButlerSettings): Boolean = settings.nvidiaApiKey.isNotBlank()
 
-    /** Chat uses Nemotron when the key is set, cloud AI is on, and the provider choice is automatic. */
+    /** Chat uses Nemotron when keyed and enabled in Automatic or explicit NVIDIA mode. */
     fun isChatReady(settings: ButlerSettings): Boolean =
-        settings.aiEnabled && hasKey(settings) &&
-            settings.aiProvider.trim().lowercase() in setOf("", "automatic")
+        settings.aiEnabled &&
+            settings.operatingMode != `in`.diganta.aurabutler.runtime.OperatingMode.DEVICE_ONLY &&
+            hasKey(settings) &&
+            settings.aiProvider.trim().lowercase() in setOf("", "automatic", "nvidia")
 
     /** Only NVIDIA model IDs are sent to NVIDIA, so a Groq or Gemini model setting is never reused here. */
     fun chatModel(configuredModel: String): String =

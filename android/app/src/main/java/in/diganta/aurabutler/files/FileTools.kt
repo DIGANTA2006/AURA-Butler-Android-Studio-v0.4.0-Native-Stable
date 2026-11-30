@@ -14,6 +14,7 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
@@ -21,6 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicLong
 
 /** The four tools on the File tools screen. */
 enum class FileToolKind(val label: String, val actionLabel: String) {
@@ -41,10 +43,12 @@ object FileTools {
     private const val PDF_IMAGE_MAX_SIDE = 2480
     private const val PDF_RENDER_SCALE = 2f
     private const val PDF_MAX_PAGES = 60
+    private const val MAX_PDF_SOURCE_BYTES = 100L * 1024L * 1024L
     private const val MAX_SHRINK_STEPS = 6
     private const val A4_WIDTH_PT = 595
     private const val A4_HEIGHT_PT = 842
     private const val PAGE_MARGIN_PT = 24f
+    private val outputSequence = AtomicLong(0L)
 
     sealed class Request {
         data class Compress(val uris: List<Uri>, val targetBytes: Long) : Request()
@@ -114,12 +118,23 @@ object FileTools {
     /** Finds the highest JPEG quality that fits. If nothing fits, shrinks the image and tries again. */
     private fun fitIntoTarget(start: Bitmap, targetBytes: Long): ByteArray? {
         var current = start
-        repeat(MAX_SHRINK_STEPS) {
-            val fitted = encodeWithinTarget(current, targetBytes)
-            if (fitted != null) return fitted
-            current = Bitmap.createScaledBitmap(current, shrink(current.width), shrink(current.height), true)
+        try {
+            repeat(MAX_SHRINK_STEPS) {
+                val fitted = encodeWithinTarget(current, targetBytes)
+                if (fitted != null) return fitted
+                val smaller = Bitmap.createScaledBitmap(
+                    current,
+                    shrink(current.width),
+                    shrink(current.height),
+                    true
+                )
+                if (smaller !== current) current.recycle()
+                current = smaller
+            }
+            return null
+        } finally {
+            if (!current.isRecycled) current.recycle()
         }
-        return null
     }
 
     private fun encodeWithinTarget(bitmap: Bitmap, targetBytes: Long): ByteArray? {
@@ -153,8 +168,13 @@ object FileTools {
         val height = (source.height * percent / 100).coerceAtLeast(1)
         val scaled = Bitmap.createScaledBitmap(source, width, height, true)
         val name = "${baseName(context, uri)}_${percent}pct.jpg"
-        return save(context, name, "image/jpeg") { out ->
-            scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        return try {
+            save(context, name, "image/jpeg") { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            }
+        } finally {
+            if (scaled !== source && !scaled.isRecycled) scaled.recycle()
+            if (!source.isRecycled) source.recycle()
         }
     }
 
@@ -164,38 +184,78 @@ object FileTools {
         png: Boolean,
         problems: MutableList<String>
     ): List<Output> {
-        val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-            ?: throw IOException("could not open this PDF")
-        val base = baseName(context, uri)
-        val results = mutableListOf<Output>()
-        descriptor.use { pfd ->
-            PdfRenderer(pfd).use { renderer ->
-                val total = renderer.pageCount
-                if (total == 0) throw IOException("this PDF has no pages")
-                val pageCount = minOf(total, PDF_MAX_PAGES)
-                if (total > pageCount) {
-                    problems += "Only the first $pageCount of $total pages were converted."
-                }
-                for (index in 0 until pageCount) {
-                    renderer.openPage(index).use { page ->
-                        val bitmap = renderPage(page)
-                        val name = "${base}_page${index + 1}." + if (png) "png" else "jpg"
-                        val output = if (png) {
-                            save(context, name, "image/png") { out ->
-                                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                            }
-                        } else {
-                            save(context, name, "image/jpeg") { out ->
-                                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
-                            }
+        // PdfRenderer requires a seekable file descriptor. Many cloud/document providers
+        // return pipes or non-seekable descriptors, so stage a bounded local copy first.
+        val temporaryPdf = File.createTempFile("aura_pdf_", ".pdf", context.cacheDir)
+        try {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IOException("could not open this PDF")
+            input.use { source ->
+                temporaryPdf.outputStream().buffered().use { destination ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_PDF_SOURCE_BYTES) {
+                            throw IOException("PDF is larger than the 100 MB on-device conversion limit.")
                         }
-                        results += output
-                        bitmap.recycle()
+                        destination.write(buffer, 0, count)
                     }
                 }
             }
+            if (temporaryPdf.length() < 5L) {
+                throw IOException("this PDF is empty or incomplete")
+            }
+            val header = ByteArray(5)
+            temporaryPdf.inputStream().use { inputStream ->
+                if (inputStream.read(header) != header.size ||
+                    String(header, Charsets.US_ASCII) != "%PDF-"
+                ) {
+                    throw IOException("the selected file is not a valid PDF")
+                }
+            }
+
+            val base = baseName(context, uri)
+            val results = mutableListOf<Output>()
+            ParcelFileDescriptor.open(
+                temporaryPdf,
+                ParcelFileDescriptor.MODE_READ_ONLY
+            ).use { descriptor ->
+                PdfRenderer(descriptor).use { renderer ->
+                    val total = renderer.pageCount
+                    if (total == 0) throw IOException("this PDF has no pages")
+                    val pageCount = minOf(total, PDF_MAX_PAGES)
+                    if (total > pageCount) {
+                        problems += "Only the first $pageCount of $total pages were converted."
+                    }
+                    for (index in 0 until pageCount) {
+                        renderer.openPage(index).use { page ->
+                            val bitmap = renderPage(page)
+                            try {
+                                val name = "${base}_page${index + 1}." + if (png) "png" else "jpg"
+                                val output = if (png) {
+                                    save(context, name, "image/png") { out ->
+                                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                    }
+                                } else {
+                                    save(context, name, "image/jpeg") { out ->
+                                        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                                    }
+                                }
+                                results += output
+                            } finally {
+                                bitmap.recycle()
+                            }
+                        }
+                    }
+                }
+            }
+            return results
+        } finally {
+            temporaryPdf.delete()
         }
-        return results
     }
 
     private fun renderPage(page: PdfRenderer.Page): Bitmap {
@@ -213,17 +273,27 @@ object FileTools {
     }
 
     private fun imagesToPdf(context: Context, uris: List<Uri>, fitA4: Boolean): Output {
+        if (uris.isEmpty()) throw IOException("Select at least one image.")
+        if (uris.size > PDF_MAX_PAGES) {
+            throw IOException("Select up to $PDF_MAX_PAGES images for one PDF.")
+        }
         val document = PdfDocument()
         try {
             uris.forEachIndexed { index, uri ->
                 val bitmap = decodeOriented(context, uri, PDF_IMAGE_MAX_SIDE)
-                val pageWidth = if (fitA4) A4_WIDTH_PT else bitmap.width
-                val pageHeight = if (fitA4) A4_HEIGHT_PT else bitmap.height
-                val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create()
-                val page = document.startPage(info)
-                drawOnPage(page.canvas, bitmap, pageWidth, pageHeight, fitA4)
-                document.finishPage(page)
-                bitmap.recycle()
+                try {
+                    val pageWidth = if (fitA4) A4_WIDTH_PT else bitmap.width
+                    val pageHeight = if (fitA4) A4_HEIGHT_PT else bitmap.height
+                    val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create()
+                    val page = document.startPage(info)
+                    try {
+                        drawOnPage(page.canvas, bitmap, pageWidth, pageHeight, fitA4)
+                    } finally {
+                        document.finishPage(page)
+                    }
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
             }
             val name = "${baseName(context, uris.first())}_${uris.size}pages.pdf"
             return save(context, name, "application/pdf") { out -> document.writeTo(out) }
@@ -281,16 +351,25 @@ object FileTools {
         }
         if (degrees == 0f) return bitmap
         val matrix = Matrix().apply { postRotate(degrees) }
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (rotated !== bitmap && !bitmap.isRecycled) bitmap.recycle()
+        return rotated
     }
 
     /** JPEG has no transparency, so transparent pixels become white. */
     private fun flattenOnWhite(source: Bitmap): Bitmap {
         val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        canvas.drawColor(Color.WHITE)
-        canvas.drawBitmap(source, 0f, 0f, null)
-        return out
+        try {
+            val canvas = Canvas(out)
+            canvas.drawColor(Color.WHITE)
+            canvas.drawBitmap(source, 0f, 0f, null)
+            return out
+        } catch (error: Exception) {
+            out.recycle()
+            throw error
+        } finally {
+            if (!source.isRecycled) source.recycle()
+        }
     }
 
     private fun baseName(context: Context, uri: Uri): String {
@@ -308,12 +387,20 @@ object FileTools {
             .ifBlank { "file" }
     }
 
-    private fun save(context: Context, name: String, mime: String, writer: (OutputStream) -> Unit): Output =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveWithMediaStore(context, name, mime, writer)
+    private fun save(context: Context, name: String, mime: String, writer: (OutputStream) -> Unit): Output {
+        val dot = name.lastIndexOf('.')
+        val suffix = "_${System.currentTimeMillis()}_${outputSequence.incrementAndGet()}"
+        val uniqueName = if (dot > 0) {
+            name.substring(0, dot) + suffix + name.substring(dot)
         } else {
-            saveToAppFolder(context, name, writer)
+            name + suffix
         }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveWithMediaStore(context, uniqueName, mime, writer)
+        } else {
+            saveToAppFolder(context, uniqueName, writer)
+        }
+    }
 
     @SuppressLint("NewApi")
     private fun saveWithMediaStore(

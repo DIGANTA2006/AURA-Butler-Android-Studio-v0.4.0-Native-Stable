@@ -23,7 +23,6 @@ import kotlinx.coroutines.sync.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Adaptive Resource Governor — protects interactive voice/UI latency by preempting
@@ -37,7 +36,7 @@ import java.util.concurrent.locks.ReentrantLock
  *  5. BACKGROUND_SYNC — remote config, model downloads, research jobs
  *  6. IDLE_MAINTENANCE — cache cleanup, compaction, diagnostics
  *
- * Pressure signals (sampled every 2s, smoothed over 10s):
+ * Pressure signals (sampled every 15s; 30s on battery saver, smoothed over 60s):
  *  - CPU load (process + system)
  *  - JVM heap pressure (used / max)
  *  - System RAM available (via ActivityManager)
@@ -52,8 +51,8 @@ import java.util.concurrent.locks.ReentrantLock
  *  - Emit backpressure signals to callers via {@link ResourceTicket}
  */
 object AdaptiveResourceGovernor {
-    private const val SAMPLE_INTERVAL_MS = 2_000L
-    private const val SMOOTHING_WINDOW_MS = 10_000L
+    private const val SAMPLE_INTERVAL_MS = 15_000L
+    private const val SMOOTHING_WINDOW_MS = 60_000L
     private const val THERMAL_THROTTLE_THRESHOLD = PowerManager.THERMAL_STATUS_MODERATE
     private const val BATTERY_CRITICAL_PERCENT = 15
     private const val STORAGE_CRITICAL_MB = 200
@@ -118,7 +117,8 @@ object AdaptiveResourceGovernor {
         samplingJob = scope.launch {
             while (true) {
                 samplePressure(context.applicationContext)
-                delay(SAMPLE_INTERVAL_MS)
+                // Sample less often on battery saver; the voice service remains independent.
+                delay(if (batterySaverActive.value) 30_000L else SAMPLE_INTERVAL_MS)
             }
         }
     }
@@ -365,16 +365,20 @@ object AdaptiveResourceGovernor {
     data class ResourceTicket(
         val priority: Priority,
         val acquiredAtMs: Long = System.currentTimeMillis(),
-        private val permitId: Long
+        internal val permitId: Long
     )
 
-    /** Per-priority semaphore with dynamic permit count. */
-    private class PriorityLanes(
+    /**
+     * Capacity-aware lane. The semaphore is permanently bounded at maxPermits;
+     * pressure changes only the logical target. This avoids injecting semaphore
+     * permits while tickets are still in use (which previously caused
+     * "The number of released permits cannot be greater than N").
+     */
+    internal class PriorityLanes(
         val priority: Priority,
         cpuCores: Int,
         totalRamMb: Long
     ) {
-        // Base permits scaled by device class and priority weight
         val maxPermits: Int = when (priority) {
             Priority.VOICE_INTERACTIVE -> 2
             Priority.UI_INTERACTIVE -> 2
@@ -384,41 +388,86 @@ object AdaptiveResourceGovernor {
             Priority.IDLE_MAINTENANCE -> 1
         }
 
-        private val semaphore: Semaphore = Semaphore(maxPermits)
-        private val lock = ReentrantLock()
+        private val semaphore = Semaphore(maxPermits)
+        private val lock = Any()
+        private val capacityChanged = Channel<Unit>(Channel.UNLIMITED)
         private val permitCounter = AtomicLong(0)
+        private val activeTicketIds = HashSet<Long>()
+        private var activePermits = 0
+        private var waitingAcquirers = 0
+        private var targetPermits = maxPermits
 
         suspend fun acquire(): ResourceTicket {
-            semaphore.acquire()
-            return ResourceTicket(priority, permitId = permitCounter.incrementAndGet())
+            while (true) {
+                semaphore.acquire()
+                val ticket = synchronized(lock) {
+                    if (activePermits < targetPermits) {
+                        val id = permitCounter.incrementAndGet()
+                        activePermits += 1
+                        activeTicketIds.add(id)
+                        ResourceTicket(priority, permitId = id)
+                    } else {
+                        waitingAcquirers += 1
+                        null
+                    }
+                }
+                if (ticket != null) return ticket
+
+                // A slot was reserved in the fixed semaphore but the current
+                // pressure target is full. Return it before waiting for change.
+                try {
+                    semaphore.release()
+                    capacityChanged.receive()
+                } finally {
+                    synchronized(lock) {
+                        waitingAcquirers = (waitingAcquirers - 1).coerceAtLeast(0)
+                    }
+                }
+            }
         }
 
         fun tryAcquire(): ResourceTicket? {
-            if (semaphore.tryAcquire()) {
-                return ResourceTicket(priority, permitId = permitCounter.incrementAndGet())
+            if (!semaphore.tryAcquire()) return null
+            val ticket = synchronized(lock) {
+                if (activePermits < targetPermits) {
+                    val id = permitCounter.incrementAndGet()
+                    activePermits += 1
+                    activeTicketIds.add(id)
+                    ResourceTicket(priority, permitId = id)
+                } else {
+                    null
+                }
             }
-            return null
+            if (ticket == null) semaphore.release()
+            return ticket
         }
 
         fun release(ticket: ResourceTicket) {
-            semaphore.release()
+            val result = synchronized(lock) {
+                if (activeTicketIds.remove(ticket.permitId)) {
+                    activePermits = (activePermits - 1).coerceAtLeast(0)
+                    true to (waitingAcquirers > 0)
+                } else {
+                    false to false
+                }
+            }
+            if (result.first) {
+                semaphore.release()
+                if (result.second) capacityChanged.trySend(Unit)
+            }
         }
 
         fun setAvailablePermits(newPermits: Int) {
-            lock.lock()
-            try {
+            val wakeCount = synchronized(lock) {
                 val target = newPermits.coerceIn(0, maxPermits)
-                val currentAvailable = semaphore.availablePermits
-                if (target > currentAvailable) {
-                    // Release additional permits
-                    repeat(target - currentAvailable) { semaphore.release() }
-                } else if (target < currentAvailable) {
-                    // Cannot easily reduce permits in Semaphore, but we can track logically
-                    // For now, we allow extra permits but they won't be granted beyond maxPermits
-                }
-            } finally {
-                lock.unlock()
+                val previouslyAvailable = (targetPermits - activePermits).coerceAtLeast(0)
+                targetPermits = target
+                val nowAvailable = (targetPermits - activePermits).coerceAtLeast(0)
+                val newlyAvailable = (nowAvailable - previouslyAvailable).coerceAtLeast(0)
+                minOf(newlyAvailable, waitingAcquirers)
             }
+            // Wake only callers already waiting; no stale wake tokens accumulate.
+            repeat(wakeCount) { capacityChanged.trySend(Unit) }
         }
     }
 }

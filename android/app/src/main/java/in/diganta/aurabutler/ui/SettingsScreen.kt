@@ -13,6 +13,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,11 +24,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -82,6 +86,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ElevatedCard
@@ -175,6 +180,21 @@ internal fun SettingsScreen(
 ) {
     var draft by remember(settings) { mutableStateOf(settings) }
     val context = LocalContext.current
+    var showNotificationAppPicker by remember { mutableStateOf(false) }
+    val notificationApps = remember(context) {
+        runCatching {
+            context.packageManager
+                .getInstalledApplications(PackageManager.MATCH_ALL)
+                .filter { it.packageName != context.packageName }
+                .map { app ->
+                    app.packageName to runCatching {
+                        context.packageManager.getApplicationLabel(app).toString()
+                    }.getOrDefault(app.packageName)
+                }
+                .distinctBy { it.first }
+                .sortedBy { it.second.lowercase(Locale.ROOT) }
+        }.getOrDefault(emptyList())
+    }
     var lastVoiceTiming by remember {
         mutableStateOf(VoiceTimingDiagnostics.lastSummary(context))
     }
@@ -368,7 +388,8 @@ internal fun SettingsScreen(
                             "automatic" to "Automatic",
                             "local" to "Private Qwen",
                             "gemini" to "Gemini",
-                            "groq" to "Groq"
+                            "groq" to "Groq",
+                            "nvidia" to "NVIDIA Nemotron"
                         )
                     ) { (provider, label) ->
                         AssistChip(
@@ -387,8 +408,36 @@ internal fun SettingsScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Automatic uses private Qwen first. Gemini/Groq are used only when you explicitly select them or enable the public-fallback switch below.",
+                    "Automatic tries configured NVIDIA Nemotron first, then private Qwen. Gemini/Groq are used only when you explicitly select them or enable the public-fallback switch below.",
                     style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        item {
+            Column {
+                Text("Model reasoning depth", fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(
+                        listOf(
+                            "fast" to "Fast",
+                            "standard" to "Standard",
+                            "deep" to "Deep",
+                            "reflective" to "Reflective"
+                        )
+                    ) { (mode, label) ->
+                        AssistChip(
+                            onClick = { draft = draft.copy(reasoningMode = mode) },
+                            label = {
+                                Text(if (draft.reasoningMode == mode) "✓ $label" else label)
+                            }
+                        )
+                    }
+                }
+                Text(
+                    "Deep and Reflective activate supported thinking mode on configured Nemotron and Qwen3 providers. Deep Research is a separate source-gathering workflow.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -647,6 +696,22 @@ internal fun SettingsScreen(
                     draft = draft.copy(notificationCaptureEnabled = it)
                 }
             )
+        }
+        item {
+            SwitchRow(
+                title = "Only monitor selected apps",
+                subtitle = "When enabled, AURA captures notifications only from apps you select below. Your selection is stored in encrypted settings.",
+                checked = draft.notificationAppFilterEnabled,
+                onChecked = {
+                    draft = draft.copy(notificationAppFilterEnabled = it)
+                }
+            )
+            OutlinedButton(
+                onClick = { showNotificationAppPicker = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Choose apps (${draft.notificationAllowedPackages.size} selected)")
+            }
         }
         item {
             SwitchRow(
@@ -1061,6 +1126,69 @@ internal fun SettingsScreen(
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
+    }
+
+    if (showNotificationAppPicker) {
+        AlertDialog(
+            onDismissRequest = { showNotificationAppPicker = false },
+            title = { Text("Apps AURA may monitor") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (notificationApps.isEmpty()) {
+                        Text(
+                            "No installed apps are visible. Check package visibility in the Android build.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    notificationApps.forEach { (packageName, appLabel) ->
+                        val selected = packageName in draft.notificationAllowedPackages
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val updated = draft.notificationAllowedPackages.toMutableSet()
+                                    if (selected) updated.remove(packageName) else updated.add(packageName)
+                                    draft = draft.copy(notificationAllowedPackages = updated)
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(appLabel, fontWeight = FontWeight.Medium)
+                                Text(
+                                    packageName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Checkbox(
+                                checked = selected,
+                                onCheckedChange = { checked ->
+                                    val updated = draft.notificationAllowedPackages.toMutableSet()
+                                    if (checked) updated.add(packageName) else updated.remove(packageName)
+                                    draft = draft.copy(notificationAllowedPackages = updated)
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNotificationAppPicker = false }) {
+                    Text("Done")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotificationAppPicker = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 

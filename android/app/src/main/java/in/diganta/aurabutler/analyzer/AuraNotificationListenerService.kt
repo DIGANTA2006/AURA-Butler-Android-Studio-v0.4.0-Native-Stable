@@ -24,8 +24,12 @@ class AuraNotificationListenerService : NotificationListenerService() {
         val posted = sbn ?: return
         if (posted.packageName == packageName) return
 
-        val settings = store.loadSettings()
+        val settings = store.loadSettingsBlocking()
         if (!settings.analyzerEnabled || !settings.notificationCaptureEnabled) return
+        if (
+            settings.notificationAppFilterEnabled &&
+            posted.packageName !in settings.notificationAllowedPackages
+        ) return
 
         val notification = posted.notification ?: return
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return

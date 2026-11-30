@@ -5,6 +5,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("kotlin-kapt")
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -114,6 +115,21 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.4.0")
     implementation("com.google.code.gson:gson:2.11.0")
     implementation(files("libs/sherpa-onnx-v1.13.4.aar"))
+
+    // Room database - 2.7.0-beta01 with explicit kotlinx-metadata-jvm for Kotlin 2.2+ compatibility
+    val roomVersion = "2.7.0-beta01"
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    kapt("androidx.room:room-compiler:$roomVersion")
+    // Fix: Room bundles old kotlinx-metadata-jvm incompatible with Kotlin 2.2+ metadata version 2.2.0
+    // Explicitly declare newer kotlinx-metadata-jvm for kapt to override bundled version
+    kapt("org.jetbrains.kotlinx:kotlinx-metadata-jvm:0.8.0")
+
+    // DataStore Preferences (coroutines) - use 1.1.1
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    // DataStore Preferences RxJava3
+    implementation("androidx.datastore:datastore-preferences-rxjava3:1.1.1")
+    implementation("io.reactivex.rxjava3:rxjava:3.1.8")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")

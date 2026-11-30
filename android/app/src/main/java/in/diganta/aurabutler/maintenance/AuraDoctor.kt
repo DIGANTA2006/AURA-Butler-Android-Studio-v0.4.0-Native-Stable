@@ -18,8 +18,17 @@ object AuraDoctor {
     fun run(context: Context): String {
         val app = context.applicationContext
         val store = SecureStore(app)
-        val settings = store.loadSettings()
+        val settings = store.loadSettingsBlocking()
         val checks = mutableListOf<String>()
+
+        // Safe automatic recovery: remove only abandoned AURA PDF staging files from
+        // the app cache. User documents and Downloads are never touched.
+        val staleTempsRemoved = repairStalePdfTemps(app)
+        checks += if (staleTempsRemoved > 0) {
+            "REPAIRED: Removed $staleTempsRemoved abandoned temporary PDF file(s) from AURA cache."
+        } else {
+            "INFO: No abandoned temporary PDF files needed cleanup."
+        }
 
         checks += checkAsset(app, "voice/kws/encoder.int8.onnx", "Wake model")
         checks += checkAsset(app, "voice/whisper/encoder.int8.onnx", "Whisper model")
@@ -74,7 +83,13 @@ object AuraDoctor {
         checks += if (crash.isNullOrBlank()) {
             "PASS: No locally journaled uncaught crash"
         } else {
-            "WARN: A previous crash was journaled locally; inspect AURA doctor details"
+            "WARN: A previous uncaught crash was recorded locally."
+        }
+        if (!crash.isNullOrBlank()) {
+            // LocalCrashJournal already redacts likely secrets; retain the actual
+            // exception and first stack frames so the owner can identify the failure.
+            checks += "LAST CRASH DETAIL (redacted): " +
+                crash.replace(Regex("""\s+"""), " ").take(1_600)
         }
 
         val optionalAi = HybridAiProvider.configuredProviderLabel(settings)
@@ -117,6 +132,19 @@ object AuraDoctor {
             checks.forEach(::appendLine)
             append("State data is local. This report does not include microphone audio or API keys.")
         }
+    }
+
+    private fun repairStalePdfTemps(context: Context): Int {
+        val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1_000L
+        return context.cacheDir.listFiles()
+            .orEmpty()
+            .filter { file ->
+                file.isFile &&
+                    file.name.startsWith("aura_pdf_") &&
+                    file.name.endsWith(".pdf") &&
+                    file.lastModified() < cutoff
+            }
+            .count { file -> runCatching { file.delete() }.getOrDefault(false) }
     }
 
     private fun checkAsset(

@@ -169,6 +169,14 @@ class SecureStore(context: Context) {
                 KEY_NOTIFICATION_CAPTURE,
                 defaults.notificationCaptureEnabled
             ),
+            notificationAppFilterEnabled = preferences.getBoolean(
+                KEY_NOTIFICATION_APP_FILTER_ENABLED,
+                defaults.notificationAppFilterEnabled
+            ),
+            notificationAllowedPackages = preferences.getStringSet(
+                KEY_NOTIFICATION_ALLOWED_PACKAGES,
+                defaults.notificationAllowedPackages
+            )?.toSet() ?: emptySet(),
             cloudAnalyzerSummaries = preferences.getBoolean(
                 KEY_CLOUD_ANALYZER_SUMMARIES,
                 defaults.cloudAnalyzerSummaries
@@ -335,6 +343,14 @@ class SecureStore(context: Context) {
             .putBoolean(
                 KEY_NOTIFICATION_CAPTURE,
                 settings.notificationCaptureEnabled
+            )
+            .putBoolean(
+                KEY_NOTIFICATION_APP_FILTER_ENABLED,
+                settings.notificationAppFilterEnabled
+            )
+            .putStringSet(
+                KEY_NOTIFICATION_ALLOWED_PACKAGES,
+                settings.notificationAllowedPackages.toSet()
             )
             .putBoolean(
                 KEY_CLOUD_ANALYZER_SUMMARIES,
@@ -636,6 +652,24 @@ class SecureStore(context: Context) {
         preferences.edit().remove(KEY_MESSAGES).apply()
     }
 
+    // Synchronous compatibility aliases for existing AURA services and ViewModel callers.
+    fun loadSettingsBlocking(): ButlerSettings = loadSettings()
+    fun saveSettingsBlocking(settings: ButlerSettings) = saveSettings(settings)
+    fun saveOwnerVoiceEmbeddingBlocking(embedding: FloatArray) = saveOwnerVoiceEmbedding(embedding)
+    fun loadOwnerVoiceEmbeddingBlocking(): FloatArray? = loadOwnerVoiceEmbedding()
+    fun clearOwnerVoiceEmbeddingBlocking() = clearOwnerVoiceEmbedding()
+    fun loadMessagesBlocking(): List<ChatMessage> = loadMessages()
+    fun saveMessagesBlocking(messages: List<ChatMessage>) = saveMessages(messages)
+    fun loadMemoriesBlocking(): List<MemoryItem> = loadMemories()
+    fun saveMemoriesBlocking(memories: List<MemoryItem>) = saveMemories(memories)
+    fun loadRemindersBlocking(): List<ReminderItem> = loadReminders()
+    fun saveRemindersBlocking(reminders: List<ReminderItem>) = saveReminders(reminders)
+    fun loadHistoryBlocking(): List<ActionHistoryItem> = loadHistory()
+    fun saveHistoryBlocking(history: List<ActionHistoryItem>) = saveHistory(history)
+    fun loadPendingActionsBlocking(): List<ButlerAction> = loadPendingActions()
+    fun savePendingActionsBlocking(actions: List<ButlerAction>) = savePendingActions(actions)
+    fun clearConversationBlocking() = clearConversation()
+
     private fun migrateDualCloudDefaultsIfNeeded() {
         if (preferences.getBoolean(KEY_DUAL_CLOUD_DEFAULTS_MIGRATED, false)) return
 
@@ -788,6 +822,8 @@ class SecureStore(context: Context) {
         const val KEY_RESPONSE_STYLE = "response_style"
         const val KEY_ANALYZER_ENABLED = "analyzer_enabled"
         const val KEY_NOTIFICATION_CAPTURE = "notification_capture_enabled"
+        const val KEY_NOTIFICATION_APP_FILTER_ENABLED = "notification_app_filter_enabled"
+        const val KEY_NOTIFICATION_ALLOWED_PACKAGES = "notification_allowed_packages"
         const val KEY_CLOUD_ANALYZER_SUMMARIES = "cloud_analyzer_summaries"
         const val KEY_PROACTIVE_ANALYZER_ALERTS = "proactive_analyzer_alerts"
         const val KEY_IMPORTANT_MESSAGE_VOICE_ALERTS = "important_message_voice_alerts"

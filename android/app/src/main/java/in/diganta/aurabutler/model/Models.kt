@@ -112,6 +112,20 @@ data class ActionHistoryItem(
 )
 
 /**
+ * News story for encrypted local storage and display.
+ */
+data class NewsStory(
+    val title: String,
+    val description: String,
+    val content: String,
+    val url: String,
+    val imageUrl: String,
+    val sourceName: String,
+    val sourceUrl: String,
+    val publishedAtEpochMs: Long?
+)
+
+/**
  * Intelligence mode for the AI system.
  * MINIMAL: Local commands only, no AI reasoning
  * BALANCED: AI reasoning for complex queries, on-demand planning
@@ -162,6 +176,9 @@ data class ButlerSettings(
     val responseStyle: String = "professional",
     val analyzerEnabled: Boolean = true,
     val notificationCaptureEnabled: Boolean = true,
+    // App allowlist filtering is opt-in so existing installs keep their current capture behaviour.
+    val notificationAppFilterEnabled: Boolean = false,
+    val notificationAllowedPackages: Set<String> = emptySet(),
     val cloudAnalyzerSummaries: Boolean = false,
     val proactiveAnalyzerAlerts: Boolean = true,
     val importantMessageVoiceAlerts: Boolean = true,

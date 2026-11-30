@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <cloud-backup disableIfNoEncryptionCapabilities="true">
-        <exclude domain="sharedpref" path="." />
+    <!-- Exclude sensitive databases from backup/transfer -->
+    <cloud-backup>
+        <exclude domain="database" path="aura_secure.db"/>
+        <exclude domain="sharedpref" path="aura_settings_v2.xml"/>
+        <exclude domain="sharedpref" path="aura_secrets_v2.xml"/>
+        <exclude domain="sharedpref" path="aura_private_store.xml"/>
+        <exclude domain="file" path="attachments/"/>
+        <exclude domain="file" path="aura_cache/"/>
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="." />
+        <exclude domain="database" path="aura_secure.db"/>
+        <exclude domain="sharedpref" path="aura_settings_v2.xml"/>
+        <exclude domain="sharedpref" path="aura_secrets_v2.xml"/>
+        <exclude domain="sharedpref" path="aura_private_store.xml"/>
+        <exclude domain="file" path="attachments/"/>
+        <exclude domain="file" path="aura_cache/"/>
     </device-transfer>
 </data-extraction-rules>
-

@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,6 +90,7 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
                         selected = tool == kind,
                         onClick = {
                             tool = kind
+                            files = emptyList() // A selection is specific to one tool's MIME type.
                             result = emptyList()
                         },
                         label = { Text(kind.label) }
@@ -96,9 +98,28 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
                 }
             }
 
-            OutlinedButton(onClick = { picker.launch(arrayOf("image/*", "application/pdf")) }) {
+            OutlinedButton(
+                onClick = {
+                    picker.launch(
+                        when (tool) {
+                            FileToolKind.PDF_TO_IMAGES -> arrayOf("application/pdf")
+                            FileToolKind.COMPRESS,
+                            FileToolKind.RESIZE,
+                            FileToolKind.IMAGES_TO_PDF -> arrayOf("image/*")
+                        }
+                    )
+                }
+            ) {
                 Text(if (files.isEmpty()) "Choose files" else "${files.size} selected: choose again")
             }
+            Text(
+                when (tool) {
+                    FileToolKind.PDF_TO_IMAGES -> "Select PDF files only."
+                    FileToolKind.IMAGES_TO_PDF -> "Select multiple image files only; each image becomes one PDF page."
+                    FileToolKind.COMPRESS, FileToolKind.RESIZE -> "Select one or more image files."
+                },
+                style = MaterialTheme.typography.bodySmall
+            )
 
             when (tool) {
                 FileToolKind.COMPRESS -> {
@@ -170,11 +191,25 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
                         busy = true
                         result = emptyList()
                         scope.launch {
-                            val report = withContext(Dispatchers.IO) { FileTools.run(context, request) }
-                            result = report.outputs.map {
-                                "Saved ${it.name} (${FileMath.sizeLabel(it.sizeBytes)}) to ${it.location}"
-                            } + report.problems.map { "Problem: $it" }
-                            busy = false
+                            try {
+                                val report = withContext(Dispatchers.IO) {
+                                    FileTools.run(context, request)
+                                }
+                                result = report.outputs.map {
+                                    "Saved ${it.name} (${FileMath.sizeLabel(it.sizeBytes)}) to ${it.location}"
+                                } + report.problems.map { "Problem: $it" }
+                                if (result.isEmpty()) {
+                                    result = listOf("No output was created. Check the selected file type and try again.")
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                result = listOf(
+                                    "File operation failed: ${error.message ?: error.javaClass.simpleName}"
+                                )
+                            } finally {
+                                busy = false
+                            }
                         }
                     }
                 }

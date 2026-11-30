@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
  * Always-visible foreground microphone service for local wake-word detection.
  *
  * Native KWS and Whisper remain serialized. Android system TTS may run beside
- * a lightweight wake detector so the owner can say “Aura”, “Hey Aura”, or “OK Aura” to
+ * a lightweight wake detector so the owner can say "Aura", "Hey Aura", or "OK Aura" to
  * interrupt a reply. Piper remains a serialized fallback, preserving the
  * native use-after-free protection from the original Android build.
  */
@@ -112,7 +112,7 @@ class WakeWordService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                store.saveSettings(store.loadSettings().copy(wakeWordEnabled = false))
+                store.saveSettingsBlocking(store.loadSettingsBlocking().copy(wakeWordEnabled = false))
                 stopListening()
                 stopSelf()
                 return START_NOT_STICKY
@@ -128,7 +128,7 @@ class WakeWordService : Service() {
             }
         }
 
-        val settings = store.loadSettings()
+        val settings = store.loadSettingsBlocking()
         val wakeEnabled = settings.wakeWordEnabled
         val hasManualTask = manualCaptureRequested || pendingSpeech.get() != null
 
@@ -216,7 +216,7 @@ class WakeWordService : Service() {
 
                     if (!running) break
 
-                    val wakeEnabled = store.loadSettings().wakeWordEnabled
+                    val wakeEnabled = store.loadSettingsBlocking().wakeWordEnabled
                     if (!wakeEnabled && !manualCaptureRequested) {
                         running = false
                         break
@@ -243,7 +243,7 @@ class WakeWordService : Service() {
                         AuraRuntimeState.LISTENING,
                         "capturing command"
                     )
-                    val speechSettings = store.loadSettings()
+                    val speechSettings = store.loadSettingsBlocking()
 
                     // The KWS native object is already released. Load Whisper
                     // while the user is speaking to reduce perceived latency.
@@ -302,7 +302,7 @@ class WakeWordService : Service() {
                             speechContinuations.clear()
                             speechPaused = false
                             awaitingCommandCompletion = false
-                            store.saveSettings(store.loadSettings().copy(wakeWordEnabled = false))
+                            store.saveSettingsBlocking(store.loadSettingsBlocking().copy(wakeWordEnabled = false))
                             speakIfEnabled("Wake listening is now off.")
                             sendBroadcast(
                                 Intent(ACTION_STATE_CHANGED).setPackage(packageName)
@@ -364,12 +364,12 @@ class WakeWordService : Service() {
                     }
 
                     AuraRuntimeStateMachine.forceIdleUnlessListening("wake turn complete")
-                    if (running && store.loadSettings().wakeWordEnabled) {
+                    if (running && store.loadSettingsBlocking().wakeWordEnabled) {
                         markServiceState(true, "listening")
                     }
                 } catch (error: SecurityException) {
                     Log.e(TAG, "Wake listener lost microphone permission", error)
-                    store.saveSettings(store.loadSettings().copy(wakeWordEnabled = false))
+                    store.saveSettingsBlocking(store.loadSettingsBlocking().copy(wakeWordEnabled = false))
                     updateRecoveryNotice(
                         "AURA lost microphone permission. Open AURA and enable wake listening again."
                     )
@@ -686,14 +686,14 @@ class WakeWordService : Service() {
         running && (
             manualCaptureRequested ||
                 pendingSpeech.get() != null ||
-                store.loadSettings().wakeWordEnabled
+                store.loadSettingsBlocking().wakeWordEnabled
             )
 
     private suspend fun speakFast(
         text: String,
         bargeInDepth: Int = 0
     ) {
-        val speechSettings = store.loadSettings()
+        val speechSettings = store.loadSettingsBlocking()
         val clean = SpeechTextSanitizer.clean(
             text,
             speechSettings.speechLanguage
@@ -770,8 +770,8 @@ class WakeWordService : Service() {
                 speechContinuations.clear()
                 speechPaused = false
                 awaitingCommandCompletion = false
-                store.saveSettings(
-                    store.loadSettings().copy(wakeWordEnabled = false)
+                store.saveSettingsBlocking(
+                    store.loadSettingsBlocking().copy(wakeWordEnabled = false)
                 )
                 sendBroadcast(
                     Intent(ACTION_STATE_CHANGED).setPackage(packageName)
@@ -852,7 +852,7 @@ class WakeWordService : Service() {
                     Log.e(TAG, "Interrupted command processing failed", error)
                     BackgroundCommandResult(
                         speech = "I could not complete that command. I will continue the previous response.",
-                        shouldSpeak = store.loadSettings().spokenReplies
+                        shouldSpeak = store.loadSettingsBlocking().spokenReplies
                     )
                 }
 
@@ -896,7 +896,7 @@ class WakeWordService : Service() {
     }
 
     private fun speakWithoutBargeIn(text: String) {
-        val languageTag = store.loadSettings().speechLanguage
+        val languageTag = store.loadSettingsBlocking().speechLanguage
         val clean = SpeechTextSanitizer.clean(text, languageTag)
             .take(MAX_SPEECH_CHARS)
 
@@ -1118,7 +1118,7 @@ class WakeWordService : Service() {
             "capturing barge-in command"
         )
 
-        val settings = store.loadSettings()
+        val settings = store.loadSettingsBlocking()
         AuraVoiceRuntime.prepareWhisper(settings.speechLanguage)
 
         val samples = preCapturedSamples ?: captureCommand()
@@ -1168,7 +1168,7 @@ class WakeWordService : Service() {
 
     private suspend fun speakIfEnabled(text: String) {
         if (
-            store.loadSettings().spokenReplies
+            store.loadSettingsBlocking().spokenReplies
         ) {
             speakFast(text)
         }

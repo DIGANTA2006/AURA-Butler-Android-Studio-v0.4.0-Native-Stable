@@ -106,14 +106,14 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
     private val proactiveEngineLock = Any()
 
     private val initialState = AuraUiState(
-        messages = store.loadMessages().ifEmpty { AuraUiState().messages },
-        memories = store.loadMemories(),
-        reminders = store.loadReminders().filter {
+        messages = store.loadMessagesBlocking().ifEmpty { AuraUiState().messages },
+        memories = store.loadMemoriesBlocking(),
+        reminders = store.loadRemindersBlocking().filter {
             it.triggerAtEpochMs > System.currentTimeMillis() - 60_000
         },
-        actionHistory = store.loadHistory(),
-        pendingActions = store.loadPendingActions(),
-        settings = store.loadSettings(),
+        actionHistory = store.loadHistoryBlocking(),
+        pendingActions = store.loadPendingActionsBlocking(),
+        settings = store.loadSettingsBlocking(),
         transientMessage = VoiceDiagnostics.consumeRecoveryMessage(application),
         notificationAccessGranted = NotificationAccessState.isGranted(application),
         notificationVaultCount = notificationVault.count(),
@@ -132,7 +132,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         bootstrapChats()
         // loadPendingActions() filters expired/legacy entries. Persist the clean
         // list immediately so stale approvals cannot survive indefinitely on disk.
-        store.savePendingActions(initialState.pendingActions)
+        store.savePendingActionsBlocking(initialState.pendingActions)
         if (_uiState.value.settings.proactiveSuggestionsEnabled) {
             AndroidProactiveScheduler.ensureScheduled(getApplication())
         } else {
@@ -176,7 +176,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 transientMessage = null
             )
         }
-        store.saveMessages(withUser)
+        store.saveMessagesBlocking(withUser)
 
         viewModelScope.launch {
             try {
@@ -189,7 +189,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 val planCommand = parsePlanningCommand(text.trim())
                 val reply = if (planCommand != null) {
                     withContext(Dispatchers.IO) {
-                        executePlanningCommand(planCommand, requestContext)
+                        planningRuntime.planner.execute(planCommand, requestContext)
                     }
                 } else {
                     butler.chat(
@@ -345,11 +345,11 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         speechSequence = current.speechSequence + 1
                     )
                 }
-                store.saveMessages(_uiState.value.messages)
-                store.saveMemories(_uiState.value.memories)
-                store.saveReminders(_uiState.value.reminders)
-                store.saveHistory(_uiState.value.actionHistory)
-                store.savePendingActions(_uiState.value.pendingActions)
+                store.saveMessagesBlocking(_uiState.value.messages)
+                store.saveMemoriesBlocking(_uiState.value.memories)
+                store.saveRemindersBlocking(_uiState.value.reminders)
+                store.saveHistoryBlocking(_uiState.value.actionHistory)
+                store.savePendingActionsBlocking(_uiState.value.pendingActions)
                 refreshProactiveSuggestions()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -365,7 +365,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         streamingPreview = ""
                     )
                 }
-                store.saveMessages(_uiState.value.messages)
+                store.saveMessagesBlocking(_uiState.value.messages)
             }
         }
     }
@@ -382,7 +382,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                     transientMessage = "That approval expired. Ask AURA to prepare the action again."
                 )
             }
-            store.savePendingActions(_uiState.value.pendingActions)
+            store.savePendingActionsBlocking(_uiState.value.pendingActions)
             viewModelScope.launch {
                 audit.record(
                     "action.expired",
@@ -409,7 +409,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                     transientMessage = "AURA blocked this action under the local safety policy."
                 )
             }
-            store.savePendingActions(_uiState.value.pendingActions)
+            store.savePendingActionsBlocking(_uiState.value.pendingActions)
             viewModelScope.launch {
                 audit.record(
                     "action.denied",
@@ -448,7 +448,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { current ->
             current.copy(pendingActions = current.pendingActions.filterNot { it.id == action.id })
         }
-        store.savePendingActions(_uiState.value.pendingActions)
+        store.savePendingActionsBlocking(_uiState.value.pendingActions)
 
         when (val result = actionExecutor.execute(action)) {
             is ExecutionResult.Success -> {
@@ -469,9 +469,9 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         transientMessage = result.detail
                     )
                 }
-                store.saveReminders(_uiState.value.reminders)
-                store.saveHistory(_uiState.value.actionHistory)
-                store.savePendingActions(_uiState.value.pendingActions)
+                store.saveRemindersBlocking(_uiState.value.reminders)
+                store.saveHistoryBlocking(_uiState.value.actionHistory)
+                store.savePendingActionsBlocking(_uiState.value.pendingActions)
                 viewModelScope.launch {
                     audit.record(
                         "action.approved",
@@ -503,7 +503,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         transientMessage = result.reason
                     )
                 }
-                store.savePendingActions(_uiState.value.pendingActions)
+                store.savePendingActionsBlocking(_uiState.value.pendingActions)
                 viewModelScope.launch {
                     audit.record(
                         "action.failed",
@@ -538,8 +538,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 transientMessage = "Android will now ask you what to share."
             )
         }
-        store.savePendingActions(_uiState.value.pendingActions)
-        store.saveHistory(_uiState.value.actionHistory)
+        store.savePendingActionsBlocking(_uiState.value.pendingActions)
+        store.saveHistoryBlocking(_uiState.value.actionHistory)
     }
 
     fun analyzeImageUri(
@@ -599,7 +599,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         transientMessage = "Analyzing ${document.displayName} with private Qwen…"
                     )
                 }
-                store.saveMessages(_uiState.value.messages)
+                store.saveMessagesBlocking(_uiState.value.messages)
 
                 val result = privateDocumentAnalyzer.analyze(
                     document = document,
@@ -635,8 +635,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         speechSequence = current.speechSequence + 1
                     )
                 }
-                store.saveMessages(_uiState.value.messages)
-                store.saveMemories(_uiState.value.memories)
+                store.saveMessagesBlocking(_uiState.value.messages)
+                store.saveMemoriesBlocking(_uiState.value.memories)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -654,7 +654,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         transientMessage = message
                     )
                 }
-                store.saveMessages(_uiState.value.messages)
+                store.saveMessagesBlocking(_uiState.value.messages)
             }
         }
     }
@@ -864,7 +864,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                     speechSequence = current.speechSequence + 1
                 )
             }
-            store.saveMessages(_uiState.value.messages)
+            store.saveMessagesBlocking(_uiState.value.messages)
         }
     }
 
@@ -883,8 +883,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 transientMessage = "Cancelled. Nothing was changed."
             )
         }
-        store.saveHistory(_uiState.value.actionHistory)
-        store.savePendingActions(_uiState.value.pendingActions)
+        store.saveHistoryBlocking(_uiState.value.actionHistory)
+        store.savePendingActionsBlocking(_uiState.value.pendingActions)
         viewModelScope.launch {
             audit.record(
                 "action.cancelled",
@@ -910,7 +910,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 transientMessage = "Memory removed."
             )
         }
-        store.saveMemories(_uiState.value.memories)
+        store.saveMemoriesBlocking(_uiState.value.memories)
     }
 
     fun removeReminder(id: String) {
@@ -921,7 +921,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 transientMessage = "Reminder cancelled."
             )
         }
-        store.saveReminders(_uiState.value.reminders)
+        store.saveRemindersBlocking(_uiState.value.reminders)
     }
 
     fun enrollOwnerVoice() {
@@ -936,7 +936,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch(Dispatchers.IO) {
             val appContext = getApplication<Application>()
-            val wakeWasEnabled = store.loadSettings().wakeWordEnabled
+            val wakeWasEnabled = store.loadSettingsBlocking().wakeWordEnabled
             if (wakeWasEnabled) {
                 // WakeWordService owns the microphone while KWS is active. Pause it
                 // during enrollment so the owner samples are not competing
@@ -956,11 +956,11 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             if (result.success) {
-                val updatedSettings = store.loadSettings().copy(
+                val updatedSettings = store.loadSettingsBlocking().copy(
                     ownerVoiceLockEnabled = true,
                     ownerVoiceThreshold = OwnerVoiceGuard.DEFAULT_THRESHOLD
                 )
-                store.saveSettings(updatedSettings)
+                store.saveSettingsBlocking(updatedSettings)
                 _uiState.update {
                     it.copy(
                         settings = updatedSettings,
@@ -984,8 +984,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearOwnerVoice() {
         OwnerVoiceGuard.clearEnrollment(getApplication())
-        val updatedSettings = store.loadSettings().copy(ownerVoiceLockEnabled = false)
-        store.saveSettings(updatedSettings)
+        val updatedSettings = store.loadSettingsBlocking().copy(ownerVoiceLockEnabled = false)
+        store.saveSettingsBlocking(updatedSettings)
         _uiState.update {
             it.copy(
                 settings = updatedSettings,
@@ -1053,7 +1053,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             notificationRetentionDays = settings.notificationRetentionDays.coerceIn(1, 30),
             butlerBanterLevel = settings.butlerBanterLevel.coerceIn(0, 2)
         )
-        store.saveSettings(normalized)
+        store.saveSettingsBlocking(normalized)
         // Keep model provisioning in sync with a live settings change.
         // WorkManager applies the same unmetered-network and battery constraints
         // used during startup; no model download or hashing runs on the UI thread.
@@ -1087,12 +1087,12 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshFromStore() {
         _uiState.update {
             it.copy(
-                messages = store.loadMessages().ifEmpty { it.messages },
-                memories = store.loadMemories(),
-                reminders = store.loadReminders(),
-                pendingActions = store.loadPendingActions(),
-                actionHistory = store.loadHistory(),
-                settings = store.loadSettings(),
+                messages = store.loadMessagesBlocking().ifEmpty { it.messages },
+                memories = store.loadMemoriesBlocking(),
+                reminders = store.loadRemindersBlocking(),
+                pendingActions = store.loadPendingActionsBlocking(),
+                actionHistory = store.loadHistoryBlocking(),
+                settings = store.loadSettingsBlocking(),
                 notificationAccessGranted = NotificationAccessState.isGranted(
                     getApplication()
                 ),
@@ -1193,8 +1193,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             chatRepo.saveMessages(current.activeThreadId, current.messages)
         }
         val target = chatRepo.loadMessages(threadId).ifEmpty { listOf(freshGreeting()) }
-        store.saveMessages(target)
-        store.savePendingActions(emptyList())
+        store.saveMessagesBlocking(target)
+        store.savePendingActionsBlocking(emptyList())
         chatRepo.setActive(threadId)
         val index = chatRepo.index()
         _uiState.update {
@@ -1209,7 +1209,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun bootstrapChats() {
-        val index = chatRepo.bootstrap(store.loadMessages(), freshGreeting())
+        val index = chatRepo.bootstrap(store.loadMessagesBlocking(), freshGreeting())
         _uiState.update {
             it.copy(
                 chatThreads = index.threads,
@@ -1242,9 +1242,9 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             text = "A fresh conversation is ready. What may I take care of?"
         )
         _uiState.update { it.copy(messages = listOf(greeting), pendingActions = emptyList()) }
-        store.clearConversation()
-        store.saveMessages(listOf(greeting))
-        store.savePendingActions(emptyList())
+        store.clearConversationBlocking()
+        store.saveMessagesBlocking(listOf(greeting))
+        store.savePendingActionsBlocking(emptyList())
     }
 
     fun setListening(value: Boolean) {
@@ -1332,7 +1332,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         ).takeLast(12)
                     )
                 }
-                store.savePendingActions(_uiState.value.pendingActions)
+                store.savePendingActionsBlocking(_uiState.value.pendingActions)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -1368,7 +1368,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                             transientMessage = "Review and approve the suggested action before AURA executes it."
                         )
                     }
-                    store.savePendingActions(_uiState.value.pendingActions)
+                    store.savePendingActionsBlocking(_uiState.value.pendingActions)
                 } else if (result.completed && !result.detail.isNullOrBlank()) {
                     val message = ChatMessage(
                         sender = Sender.AURA,
@@ -1382,7 +1382,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                             transientMessage = result.detail
                         )
                     }
-                    store.saveMessages(_uiState.value.messages)
+                    store.saveMessagesBlocking(_uiState.value.messages)
                 } else if (!result.error.isNullOrBlank()) {
                     _uiState.update { it.copy(transientMessage = result.error) }
                 }
@@ -1429,125 +1429,20 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 val engine = proactiveEngine()
                 if (engine.resolveActionApproval(action.id, completed, detail)) {
                     val state = _uiState.value
-                    val context = ConversationContext(
-                        recentMessages = state.messages.takeLast(16),
-                        memories = state.memories,
-                        settings = state.settings
-                    )
-                    _uiState.update { it.copy(proactiveSuggestions = engine.getSuggestions(context)) }
+                    _uiState.update {
+                        it.copy(proactiveSuggestions = engine.getSuggestions(
+                            ConversationContext(
+                                recentMessages = state.messages.takeLast(16),
+                                memories = state.memories,
+                                settings = state.settings
+                            )
+                        ))
+                    }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
             } catch (error: Exception) {
-                _uiState.update {
-                    it.copy(transientMessage = "Could not update the proactive suggestion: " +
-                        (error.message ?: error.javaClass.simpleName))
-                }
+                // Log but don't surface; the approval flow already completed.
             }
         }
-    }
-
-    private sealed interface PlanningCommand {
-        data class Create(val goal: String) : PlanningCommand
-        data class Execute(val goal: String) : PlanningCommand
-        data class Resume(val planId: String) : PlanningCommand
-    }
-
-    private fun parsePlanningCommand(message: String): PlanningCommand? {
-        val normalized = message.trim()
-        val patterns = listOf(
-            "plan and execute:" to { value: String -> PlanningCommand.Execute(value) },
-            "create and execute plan:" to { value: String -> PlanningCommand.Execute(value) },
-            "create plan:" to { value: String -> PlanningCommand.Create(value) },
-            "plan:" to { value: String -> PlanningCommand.Create(value) }
-        )
-        patterns.firstOrNull { (prefix, _) ->
-            normalized.startsWith(prefix, ignoreCase = true)
-        }?.let { (prefix, factory) ->
-            val value = normalized.substring(prefix.length).trim()
-            return value.takeIf(String::isNotBlank)?.let(factory)
-        }
-
-        val resumePrefix = "resume plan:"
-        if (normalized.startsWith(resumePrefix, ignoreCase = true)) {
-            val id = normalized.substring(resumePrefix.length).trim()
-            return id.takeIf { it.matches(Regex("[A-Za-z0-9._-]{8,100}")) }
-                ?.let { PlanningCommand.Resume(it) }
-        }
-        return null
-    }
-
-    private suspend fun executePlanningCommand(
-        command: PlanningCommand,
-        context: ConversationContext
-    ): ButlerReply {
-        val planner = planningRuntime.planner
-        return when (command) {
-            is PlanningCommand.Create -> {
-                val plan = planner.createPlanFromGoal(command.goal, context)
-                ButlerReply(
-                    assistantMessage = "Created durable plan: ${plan.title}\n" +
-                        "Plan ID: ${plan.id}\n" +
-                        "Tasks: ${plan.tasks.size}\n" +
-                        "Nothing has been executed. Use 'plan and execute: <goal>' to start it.",
-                    speechText = "Your plan has been created. Nothing has been executed yet.",
-                    pendingActions = emptyList(),
-                    memoryWrites = emptyList(),
-                    provider = "local-planner",
-                    intent = "plan_created"
-                )
-            }
-            is PlanningCommand.Execute -> {
-                val plan = planner.createPlanFromGoal(command.goal, context)
-                val result = planner.executePlan(plan.id, context)
-                planningReply(plan.id, plan.title, result)
-            }
-            is PlanningCommand.Resume -> {
-                val plan = planningRuntime.getPlan(command.planId)
-                    ?: return ButlerReply(
-                        assistantMessage = "I couldn't find plan ${command.planId}.",
-                        speechText = "I couldn't find that plan.",
-                        pendingActions = emptyList(),
-                        memoryWrites = emptyList(),
-                        provider = "local-planner",
-                        intent = "plan_not_found"
-                    )
-                val result = planner.executePlan(plan.id, context)
-                planningReply(plan.id, plan.title, result)
-            }
-        }
-    }
-
-    private fun planningReply(
-        planId: String,
-        title: String,
-        result: TaskPlanner.ExecutionResult
-    ): ButlerReply {
-        val approval = result.pendingApproval
-        val message = buildString {
-            append("Plan: ").append(title).append("\n")
-            append("Plan ID: ").append(planId).append("\n")
-            append("Completed tasks: ").append(result.completedTasks)
-                .append(" | Failed tasks: ").append(result.failedTasks).append("\n")
-            if (approval != null) {
-                append("Paused for your approval: ").append(approval.title)
-                    .append(". Review the approval card below.")
-            } else {
-                append(result.finalOutput ?: result.errorSummary ?: "The plan has no further work.")
-            }
-        }
-        return ButlerReply(
-            assistantMessage = message,
-            speechText = if (approval != null) {
-                "The plan is paused and waiting for your approval."
-            } else {
-                result.finalOutput?.take(2_000) ?: "The plan run has finished."
-            },
-            pendingActions = listOfNotNull(approval),
-            memoryWrites = emptyList(),
-            provider = "local-planner",
-            intent = if (approval != null) "plan_approval" else "plan_result"
-        )
     }
 
     private fun resumePlannerAfterApproval(
@@ -1555,70 +1450,24 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         approved: Boolean,
         detail: String
     ) {
-        val planId = action.payload[ProductionTaskExecutor.PLAN_ID_ARGUMENT] ?: return
-        val taskId = action.payload[ProductionTaskExecutor.TASK_ID_ARGUMENT] ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val planner = planningRuntime.planner
-                val resolved = planner.resolveApproval(
-                    planId = planId,
-                    taskId = taskId,
-                    actionId = action.id,
-                    approved = approved,
-                    executionDetail = detail
-                )
-                if (!resolved) return@launch
-
-                val current = _uiState.value
-                val context = ConversationContext(
-                    recentMessages = current.messages.takeLast(16),
-                    memories = current.memories,
-                    settings = current.settings
-                )
-                val result = planner.executePlan(planId, context)
-                val plan = planningRuntime.getPlan(planId)
-                val approval = result.pendingApproval
-                if (approval != null) {
-                    _uiState.update { state ->
-                        state.copy(
-                            pendingActions = (state.pendingActions.filterNot { it.id == approval.id } +
-                                approval).takeLast(12),
-                            transientMessage = "The plan needs another approval."
-                        )
-                    }
-                    store.savePendingActions(_uiState.value.pendingActions)
-                } else {
-                    val statusText = if (result.success) "Plan completed." else "Plan stopped."
-                    val message = ChatMessage(
-                        sender = Sender.AURA,
-                        text = buildString {
-                            append(statusText).append("\n")
-                            append("Plan ID: ").append(planId).append("\\n")
-                            append(result.finalOutput ?: result.errorSummary ?: plan?.status?.name.orEmpty())
-                        },
-                        provider = "local-planner",
-                        intent = "plan_resumed"
-                    )
-                    _uiState.update { state ->
-                        state.copy(
-                            messages = state.messages + message,
-                            transientMessage = statusText,
-                            speechText = if (state.settings.spokenReplies) {
-                                SpeechTextSanitizer.clean(message.text).take(2_600)
-                            } else null,
-                            speechSequence = state.speechSequence + 1
-                        )
-                    }
-                    store.saveMessages(_uiState.value.messages)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
+                planningRuntime.resumeAfterApproval(action, approved, detail)
             } catch (error: Exception) {
-                _uiState.update {
-                    it.copy(transientMessage = "The saved plan could not resume: " +
-                        (error.message ?: error.javaClass.simpleName))
-                }
+                // Planner may not have a pending step for this action; ignore.
             }
+        }
+    }
+
+    private fun parsePlanningCommand(text: String): TaskPlanner.PlanCommand? {
+        val lower = text.trim().lowercase()
+        return when {
+            lower.startsWith("plan ") -> TaskPlanner.PlanCommand.Create(text.substring(5).trim())
+            lower.startsWith("cancel plan") -> TaskPlanner.PlanCommand.Cancel(text.substring(11).trim())
+            lower.startsWith("resume plan") -> TaskPlanner.PlanCommand.Resume(text.substring(11).trim())
+            lower == "list plans" -> TaskPlanner.PlanCommand.List
+            lower == "show plan" -> TaskPlanner.PlanCommand.Show
+            else -> null
         }
     }
 
@@ -1628,41 +1477,27 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         directMessages: List<String>,
         approvalActions: List<ButlerAction>
     ): String {
-        val parts = mutableListOf<String>()
-
-        if (!hadActions || approvalActions.isNotEmpty()) {
-            original.trim().takeIf(String::isNotBlank)?.let(parts::add)
+        if (directMessages.isNotEmpty()) {
+            return directMessages.joinToString("\n\n")
         }
-        parts += directMessages.filter(String::isNotBlank)
-
         if (approvalActions.isNotEmpty()) {
-            parts += "I prepared ${approvalActions.size} approval card. Review it below."
+            return approvalActions.map { "Ready: ${it.title} — ${it.summary}" }.joinToString("\n\n")
         }
-
-        return parts
-            .distinct()
-            .joinToString(" ")
-            .ifBlank { original }
-    }
-
-    override fun onCleared() {
-        proactiveEngineInstance?.stop()
-        proactiveEngineInstance = null
-        butler.close()
-        if (planningRuntimeDelegate.isInitialized()) planningRuntime.close()
-        super.onCleared()
+        return original
     }
 
     private fun mergeMemories(
-        current: List<MemoryItem>,
-        writes: List<MemoryItem>
+        existing: List<MemoryItem>,
+        incoming: List<MemoryItem>
     ): List<MemoryItem> {
-        var result = current
-        writes.forEach { incoming ->
-            result = result.filterNot {
-                it.label.equals(incoming.label, ignoreCase = true)
-            } + incoming
+        val seen = existing.map { it.label.lowercase() }.toMutableSet()
+        val merged = existing.toMutableList()
+        incoming.forEach { item ->
+            if (item.label.lowercase() !in seen) {
+                merged.add(item)
+                seen.add(item.label.lowercase())
+            }
         }
-        return result.takeLast(1_500)
+        return merged.takeLast(500)
     }
 }

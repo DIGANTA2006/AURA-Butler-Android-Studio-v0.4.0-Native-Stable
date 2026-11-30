@@ -20,6 +20,12 @@ class DeepThinkRulesTest {
     }
 
     @Test
+    fun politeDeviceCommandsAndCodeGenerationStayOutOfWebResearch() {
+        assertFalse(DeepThinkRules.isQuestion("Can you turn on flashlight?"))
+        assertFalse(DeepThinkRules.isQuestion("Can you write a bubble sort code in C?"))
+    }
+
+    @Test
     fun deviceAndPersonalQuestionsStayWithTheLocalEngine() {
         assertFalse(DeepThinkRules.isQuestion("what is my battery level?"))
         assertFalse(DeepThinkRules.isQuestion("what time is it?"))
