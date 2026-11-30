@@ -243,28 +243,28 @@ class ReasoningEngine(
         
         // Completeness check
         if (answer.length < 50) {
-            checks += "⚠ Answer may be incomplete (too short)"
+            checks += "âš  Answer may be incomplete (too short)"
             confidence *= 0.8
         }
         
         // Consistency check - no contradictory statements
         if (answer.contains("however") && answer.contains("therefore")) {
-            checks += "✓ Contains balanced reasoning with caveats"
+            checks += "âœ“ Contains balanced reasoning with caveats"
         }
         
         // Technical accuracy indicators
         if (task.contains("code") || task.contains("program")) {
             if (answer.contains("```") || answer.contains("function") || answer.contains("class")) {
-                checks += "✓ Includes technical artifacts"
+                checks += "âœ“ Includes technical artifacts"
             } else {
-                checks += "⚠ Technical task but no code/structure in answer"
+                checks += "âš  Technical task but no code/structure in answer"
                 confidence *= 0.7
             }
         }
         
         // Source attribution
         if (answer.contains("source") || answer.contains("reference") || answer.contains("according to")) {
-            checks += "✓ References sources"
+            checks += "âœ“ References sources"
         }
         
         val verificationText = "Verification Results:\n" + checks.map { "  $it" }.joinToString("\n")
@@ -286,8 +286,8 @@ class ReasoningEngine(
             - Total reasoning steps: ${trace.size}
             - Tool invocations: $toolSteps
             - Pure reasoning steps: $reasoningSteps
-            - Average step confidence: ${String.format("%.2f", avgConfidence)}
-            - Final confidence: ${String.format("%.2f", confidence)}
+            - Average step confidence: ${String.format(java.util.Locale.US, "%.2f", avgConfidence)}
+            - Final confidence: ${String.format(java.util.Locale.US, "%.2f", confidence)}
             - Process quality: ${when {
                 confidence > 0.8 && toolSteps > 0 -> "HIGH - Structured with tool validation"
                 confidence > 0.7 -> "GOOD - Coherent reasoning"
@@ -313,7 +313,7 @@ class ReasoningEngine(
             """
                 $partialAnswer
                 
-                ⚠ Confidence Note: This answer has moderate confidence (${String.format("%.0f", confidence * 100)}%).
+                âš  Confidence Note: This answer has moderate confidence (${String.format(java.util.Locale.US, "%.0f", confidence * 100)}%).
                 Consider verifying critical details independently.
             """.trimIndent()
         }

@@ -267,7 +267,7 @@ class ProactiveEngine(
 
         // Scheduled callbacks only enqueue work; the coroutine scope owns
         // suspend operations and is cancelled when the engine stops.
-        scheduler.scheduleAtFixedRate({
+        scheduler.scheduleWithFixedDelay({
             if (running) scope.launch { generateProactiveSuggestions() }
         }, 5, 15, TimeUnit.MINUTES)
 
@@ -622,7 +622,7 @@ class ProactiveEngine(
                     suggestions += ProactiveSuggestion(
                         type = SuggestionType.MAINTENANCE,
                         title = "Low Storage",
-                        description = "Only ${String.format("%.1f", ctx.deviceState.storageFreePercent)}% storage free. Consider clearing cache or unused apps.",
+                        description = "Only ${String.format(java.util.Locale.US, "%.1f", ctx.deviceState.storageFreePercent)}% storage free. Consider clearing cache or unused apps.",
                         action = ProactiveAction(
                             type = ProactiveEngine.ActionType.OPEN_APP,
                             payload = mapOf("app" to "Settings > Storage"),
@@ -1104,7 +1104,7 @@ class ProactiveEngine(
             suggestions += ProactiveSuggestion(
                 type = SuggestionType.MAINTENANCE,
                 title = "Critical Storage",
-                description = "Only ${String.format("%.1f", state.storageFreePercent)}% free. Device may become unstable.",
+                description = "Only ${String.format(java.util.Locale.US, "%.1f", state.storageFreePercent)}% free. Device may become unstable.",
                 action = ProactiveAction(
                     type = ProactiveEngine.ActionType.OPEN_APP,
                     payload = mapOf("app" to "Settings > Storage"),
@@ -1157,7 +1157,7 @@ class ProactiveEngine(
         return listOf(
             ProactiveSuggestion(
                 type = SuggestionType.PREPARATION,
-                title = "Your local daily briefing — ${localNow.toLocalDate()}",
+                title = "Your local daily briefing â€” ${localNow.toLocalDate()}",
                 description = description,
                 action = ProactiveAction(
                     type = ActionType.SHOW_INSIGHT,

@@ -98,23 +98,23 @@ object VoiceTimingDiagnostics {
 
         val summary = buildString {
             append(engine)
-            append(" • AI ")
+            append(" â€¢ AI ")
             append(formatMs(aiMs))
-            append(" • voice start ")
+            append(" â€¢ voice start ")
             append(formatMs(startupMs))
-            append(" • speaking ")
+            append(" â€¢ speaking ")
             append(formatMs(speechMs))
-            append(" • total ")
+            append(" â€¢ total ")
             append(formatMs(endToEndMs))
-            append(" • ")
+            append(" â€¢ ")
             append(chars)
             append(" chars")
-            append(" • expected ~")
+            append(" â€¢ expected ~")
             append(formatMs(estimateMs))
-            if (modelLoadMs > 0L) append(" • Piper load ${formatMs(modelLoadMs)}")
-            if (generationMs > 0L) append(" • synth ${formatMs(generationMs)}")
-            if (audioDurationMs > 0L) append(" • audio ${formatMs(audioDurationMs)}")
-            if (!completedNormally) append(" • interrupted")
+            if (modelLoadMs > 0L) append(" â€¢ Piper load ${formatMs(modelLoadMs)}")
+            if (generationMs > 0L) append(" â€¢ synth ${formatMs(generationMs)}")
+            if (audioDurationMs > 0L) append(" â€¢ audio ${formatMs(audioDurationMs)}")
+            if (!completedNormally) append(" â€¢ interrupted")
         }
 
         preferences.edit()
@@ -161,6 +161,6 @@ object VoiceTimingDiagnostics {
         when {
             value <= 0L -> "0s"
             value < 1_000L -> "${value}ms"
-            else -> String.format("%.1fs", value / 1_000.0)
+            else -> String.format(java.util.Locale.US, "%.1fs", value / 1_000.0)
         }
 }
