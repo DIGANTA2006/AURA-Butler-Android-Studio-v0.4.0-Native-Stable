@@ -94,6 +94,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import `in`.diganta.aurabutler.ui.glass.tilt3D
+import `in`.diganta.aurabutler.ui.glass.AuraGlassThemeOverlay
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -505,6 +506,14 @@ fun AuraApp(viewModel: ButlerViewModel) {
         cloudAllowed = state.settings.aiEnabled && state.settings.operatingMode != OperatingMode.DEVICE_ONLY,
         onDismiss = { showImageStudio = false }
     )
+    var showMediaDocStudio by remember { mutableStateOf(false) }
+    MediaDocStudioSheet(
+        visible = showMediaDocStudio,
+        nvidiaKey = state.settings.nvidiaApiKey,
+        geminiKey = state.settings.geminiApiKey,
+        cloudAllowed = state.settings.aiEnabled && state.settings.operatingMode != OperatingMode.DEVICE_ONLY,
+        onDismiss = { showMediaDocStudio = false }
+    )
     var showCosmosVideoStudio by remember { mutableStateOf(false) }
     CosmosVideoStudioSheet(
         visible = showCosmosVideoStudio,
@@ -514,6 +523,7 @@ fun AuraApp(viewModel: ButlerViewModel) {
     )
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
+    AuraGlassThemeOverlay {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -569,6 +579,15 @@ fun AuraApp(viewModel: ButlerViewModel) {
                     onClick = {
                         drawerScope.launch { drawerState.close() }
                         showCosmosVideoStudio = true
+                    }
+                )
+                NavigationDrawerItem(
+                    label = { Text("Doc & video studio") },
+                    icon = { Icon(Icons.Rounded.Analytics, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        drawerScope.launch { drawerState.close() }
+                        showMediaDocStudio = true
                     }
                 )
                 NavigationDrawerItem(
@@ -735,6 +754,7 @@ fun AuraApp(viewModel: ButlerViewModel) {
                 )
             }
         }
+    }
     }
     }
 

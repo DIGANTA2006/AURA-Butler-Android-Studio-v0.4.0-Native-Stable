@@ -64,3 +64,5 @@ backups/
 _inspection_reports/
 AURA-AUTOQA-*/
 *.bak-*
+.aura-backups/
+aura-phase*.ps1

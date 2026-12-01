@@ -399,7 +399,8 @@ private fun ChatBubbleBody(message: ChatMessage) {
                 topEnd = 20.dp,
                 bottomStart = if (fromUser) 20.dp else 5.dp,
                 bottomEnd = if (fromUser) 5.dp else 20.dp
-            )
+            ),
+            tint = if (fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else Color.Unspecified
         ) {
             Column(modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) {
                 if (!fromUser) {

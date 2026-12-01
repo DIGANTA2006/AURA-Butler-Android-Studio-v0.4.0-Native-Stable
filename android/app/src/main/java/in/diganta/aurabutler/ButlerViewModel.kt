@@ -342,7 +342,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         settings = before.settings,
                         request = text
                     ),
-                    before.settings.responseStyle
+                    before.settings
                 )
                 val speechText = SpeechTextSanitizer.clean(
                     ResponseQualityGate.forDisplay(
@@ -352,7 +352,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                             settings = before.settings,
                             request = text
                         ),
-                        before.settings.responseStyle
+                        before.settings
                     )
                 )
                 val assistant = ChatMessage(
