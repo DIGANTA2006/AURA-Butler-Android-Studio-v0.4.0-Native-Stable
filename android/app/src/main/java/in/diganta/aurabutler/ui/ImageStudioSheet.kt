@@ -297,16 +297,34 @@ fun ImageStudioSheet(
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedButton(onClick = {
-                    settings.qwenEditKey = qwenKey
-                    settings.qwenEditEndpoint = qwenUrl
-                    settings.modalEndpoint = modalUrl
-                    settings.modalToken = modalToken
-                    settings.openAiKey = openAiKey
-                    qwenUrl = settings.qwenEditEndpoint
-                    status = "Setup saved on this phone."
-                }) {
-                    Text("Save setup")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        settings.qwenEditKey = qwenKey
+                        settings.qwenEditEndpoint = qwenUrl
+                        settings.modalEndpoint = modalUrl
+                        settings.modalToken = modalToken
+                        settings.openAiKey = openAiKey
+                        qwenUrl = settings.qwenEditEndpoint
+                        status = "Setup saved on this phone."
+                    }) {
+                        Text("Save setup")
+                    }
+                    OutlinedButton(
+                        enabled = !busy && qwenKey.isNotBlank(),
+                        onClick = {
+                            busy = true
+                            status = "Testing Qwen Image Edit key..."
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    `in`.diganta.aurabutler.data.ApiKeyChecker.checkQwenImageEdit(qwenKey, qwenUrl)
+                                }
+                                status = res.message
+                                busy = false
+                            }
+                        }
+                    ) {
+                        Text("Test Qwen key")
+                    }
                 }
             }
 

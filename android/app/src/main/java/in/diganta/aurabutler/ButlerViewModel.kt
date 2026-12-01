@@ -597,6 +597,249 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    private fun analyzeVideoUriInChat(
+        app: android.content.Context,
+        uri: Uri,
+        mimeType: String,
+        prompt: String
+    ) {
+        val before = _uiState.value
+        val settings = before.settings
+        val cloudReady = settings.aiEnabled &&
+            settings.operatingMode != `in`.diganta.aurabutler.runtime.OperatingMode.DEVICE_ONLY
+        if (!cloudReady || (settings.nvidiaApiKey.isBlank() && settings.geminiApiKey.isBlank())) {
+            val msg = "Enable cloud AI and save an NVIDIA or Gemini API key in Settings to analyze video clips in chat."
+            _uiState.update { current ->
+                current.copy(
+                    messages = current.messages + ChatMessage(
+                        sender = Sender.AURA,
+                        text = msg,
+                        provider = "media-router",
+                        intent = "video_analysis"
+                    ),
+                    transientMessage = msg
+                )
+            }
+            return
+        }
+
+        _uiState.update { current ->
+            current.copy(
+                isBusy = true,
+                streamingPreview = "",
+                transientMessage = "Reading video clip for Cosmos 3 / Gemini reasoning..."
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val clipBytes = withContext(Dispatchers.IO) {
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(16_384)
+                    var total = 0
+                    app.contentResolver.openInputStream(uri)?.use { input ->
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            total += n
+                            if (total > `in`.diganta.aurabutler.data.MediaReasonerRouting.MAX_INLINE_BYTES) {
+                                throw java.io.IOException("Video clip exceeds the 14 MB inline limit. Trim it or pick a shorter clip.")
+                            }
+                            out.write(buf, 0, n)
+                        }
+                    } ?: throw java.io.IOException("Could not open the selected video clip.")
+                    out.toByteArray()
+                }
+                val kb = (clipBytes.size / 1024).coerceAtLeast(1)
+                val userText = buildString {
+                    append("Attached video clip (").append(mimeType).append(", ").append(kb).append(" KB)")
+                    if (prompt.isNotBlank()) append("\nRequest: ").append(prompt.trim().take(2_000))
+                }
+                _uiState.update { current ->
+                    current.copy(
+                        messages = current.messages + ChatMessage(sender = Sender.USER, text = userText),
+                        transientMessage = "Analyzing video with Cosmos 3 Reasoner (Gemini fallback)..."
+                    )
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+
+                val result = `in`.diganta.aurabutler.data.MediaReasonerClient.analyze(
+                    mediaBytes = clipBytes,
+                    mimeType = mimeType,
+                    prompt = prompt,
+                    nvidiaKey = settings.nvidiaApiKey,
+                    geminiKey = settings.geminiApiKey,
+                    choice = `in`.diganta.aurabutler.data.MediaReasonerProvider.AUTO
+                )
+                val providerTag = if (result.modelUsed.contains("cosmos", ignoreCase = true)) {
+                    "nvidia-cosmos-reasoner"
+                } else {
+                    "gemini-media-reasoner"
+                }
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = result.answer,
+                    provider = providerTag,
+                    intent = "video_analysis",
+                    latencyMs = result.millis
+                )
+                _uiState.update { current ->
+                    current.copy(
+                        messages = current.messages + assistant,
+                        isBusy = false,
+                        streamingPreview = "",
+                        transientMessage = "Video analyzed by ${result.providerLabel} (${result.modelUsed})."
+                    )
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+            } catch (error: Exception) {
+                val msg = error.message ?: "AURA could not analyze that video clip."
+                _uiState.update { current ->
+                    current.copy(
+                        messages = current.messages + ChatMessage(
+                            sender = Sender.AURA,
+                            text = msg,
+                            provider = "media-error",
+                            intent = "video_analysis"
+                        ),
+                        isBusy = false,
+                        streamingPreview = "",
+                        transientMessage = msg
+                    )
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+            }
+        }
+    }
+
+    private fun analyzeDocumentPageImageInChat(
+        app: android.content.Context,
+        uri: Uri,
+        prompt: String
+    ) {
+        val settings = _uiState.value.settings
+        _uiState.update { current ->
+            current.copy(
+                isBusy = true,
+                streamingPreview = "",
+                transientMessage = "Scanning page layout with Nemotron Page Elements v3..."
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val prepared = withContext(Dispatchers.IO) {
+                    val resolver = app.contentResolver
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    resolver.openInputStream(uri)?.use {
+                        android.graphics.BitmapFactory.decodeStream(it, null, bounds)
+                    } ?: throw java.io.IOException("Could not open the selected page image.")
+                    var sample = 1
+                    val maxDim = 1536
+                    while (kotlin.math.max(bounds.outWidth / sample, bounds.outHeight / sample) > maxDim * 2) {
+                        sample *= 2
+                    }
+                    val decoded = resolver.openInputStream(uri)?.use {
+                        android.graphics.BitmapFactory.decodeStream(
+                            it,
+                            null,
+                            android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                        )
+                    } ?: throw java.io.IOException("Could not decode the selected page image.")
+                    val longest = kotlin.math.max(decoded.width, decoded.height)
+                    val scaled = if (longest > maxDim) {
+                        val scale = maxDim.toFloat() / longest.toFloat()
+                        val w = (decoded.width * scale).toInt().coerceAtLeast(1)
+                        val h = (decoded.height * scale).toInt().coerceAtLeast(1)
+                        android.graphics.Bitmap.createScaledBitmap(decoded, w, h, true).also {
+                            if (it !== decoded) decoded.recycle()
+                        }
+                    } else {
+                        decoded
+                    }
+                    val out = java.io.ByteArrayOutputStream()
+                    scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+                    scaled.recycle()
+                    out.toByteArray()
+                }
+
+                val userText = buildString {
+                    append("Attached document page image")
+                    if (prompt.isNotBlank()) append("\nRequest: ").append(prompt.trim().take(2_000))
+                }
+                _uiState.update { current ->
+                    current.copy(
+                        messages = current.messages + ChatMessage(sender = Sender.USER, text = userText),
+                        transientMessage = "Detecting tables & charts with Nemotron Page Elements v3..."
+                    )
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+
+                val layout = `in`.diganta.aurabutler.data.NemotronPageElementsClient.detect(
+                    nvidiaKey = settings.nvidiaApiKey,
+                    imageBytes = prepared,
+                    mimeType = "image/jpeg"
+                )
+                val sb = StringBuilder()
+                sb.append(layout.summary)
+                var totalMillis = layout.millis
+
+                val extractPrompt = buildString {
+                    append("Page layout elements detected: ")
+                    append(
+                        layout.countsByCategory.entries.joinToString(", ") { "${it.value} ${it.key}" }
+                            .ifBlank { "text blocks" }
+                    )
+                    append(". Extract tables as clean Markdown tables, summarize charts, and answer: ")
+                    append(prompt.trim().ifBlank { "Transcribe the structured content accurately." })
+                }
+                runCatching {
+                    `in`.diganta.aurabutler.data.MediaReasonerClient.analyze(
+                        mediaBytes = prepared,
+                        mimeType = "image/jpeg",
+                        prompt = extractPrompt,
+                        nvidiaKey = settings.nvidiaApiKey,
+                        geminiKey = settings.geminiApiKey,
+                        choice = `in`.diganta.aurabutler.data.MediaReasonerProvider.AUTO
+                    )
+                }.onSuccess { res ->
+                    totalMillis += res.millis
+                    sb.append("\n\n").append(res.answer)
+                }
+
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = sb.toString(),
+                    provider = "nvidia-page-elements",
+                    intent = "document_layout",
+                    latencyMs = totalMillis
+                )
+                _uiState.update { current ->
+                    current.copy(
+                        messages = current.messages + assistant,
+                        isBusy = false,
+                        streamingPreview = "",
+                        transientMessage = "Document layout scan complete."
+                    )
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+            } catch (error: Exception) {
+                val msg = error.message ?: "AURA could not scan that document page."
+                _uiState.update { current ->
+                    current.copy(
+                        messages = current.messages + ChatMessage(
+                            sender = Sender.AURA,
+                            text = msg,
+                            provider = "document-error",
+                            intent = "document_layout"
+                        ),
+                        isBusy = false,
+                        streamingPreview = "",
+                        transientMessage = msg
+                    )
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+            }
+        }
+    }
     fun attachDocumentUri(
         uri: Uri,
         prompt: String = ""
@@ -604,12 +847,26 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.isBusy) return
         val app = getApplication<Application>()
         if (DocumentInputReader.isImage(app, uri)) {
+            val currentSettings = _uiState.value.settings
+            val cloudReady = currentSettings.aiEnabled &&
+                currentSettings.operatingMode != `in`.diganta.aurabutler.runtime.OperatingMode.DEVICE_ONLY
+            if (cloudReady && currentSettings.nvidiaApiKey.isNotBlank() &&
+                `in`.diganta.aurabutler.data.ChatMediaAutoRouter.shouldScanPageElements(prompt)
+            ) {
+                analyzeDocumentPageImageInChat(app = app, uri = uri, prompt = prompt)
+                return
+            }
             analyzeImageUri(
                 uri = uri,
                 prompt = prompt.ifBlank {
                     "Describe this image, read visible text and explain important details."
                 }
             )
+            return
+        }
+        val attachedMime = app.contentResolver.getType(uri).orEmpty()
+        if (attachedMime.startsWith("video/", ignoreCase = true)) {
+            analyzeVideoUriInChat(app = app, uri = uri, mimeType = attachedMime, prompt = prompt)
             return
         }
 

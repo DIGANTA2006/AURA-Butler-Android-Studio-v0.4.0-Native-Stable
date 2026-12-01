@@ -404,12 +404,30 @@ private fun ChatBubbleBody(message: ChatMessage) {
         ) {
             Column(modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) {
                 if (!fromUser) {
-                    Text(
-                        "AURA",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    val routeBadge = remember(message.provider, message.latencyMs) {
+                        ChatRouteBadge.format(message.provider, message.latencyMs)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "AURA",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (routeBadge.isNotEmpty()) {
+                            Text(
+                                routeBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(3.dp))
                 }
 
