@@ -58,7 +58,7 @@ internal fun ModelRoutingKeysCard(
     onFourCastNetUrlChange: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var showAdvancedOverrides by remember { mutableStateOf(false) }
+    var showAdvancedOverrides by remember { mutableStateOf(true) }
     var testingQwen by remember { mutableStateOf(false) }
     var qwenCheckStatus by remember { mutableStateOf("") }
 
