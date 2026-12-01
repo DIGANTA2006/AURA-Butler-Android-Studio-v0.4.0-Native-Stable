@@ -23,6 +23,8 @@ class SafeEndpointValidator(
     private val manifestVerificationKeyB64: String,
     private val allowedRedirectHosts: Set<String> = setOf(
         "api.modal.run",
+        "api.groq.com",
+        "integrate.api.nvidia.com",
         "aura.example.com",
         "diganta.example.com"
     ),
@@ -297,7 +299,7 @@ class SafeEndpointValidator(
         }
 
         private fun isAllowedCloudHostStatic(host: String): Boolean {
-            return host.endsWith(".modal.run") || host == "api.modal.run" || host == "aura.example.com" || host == "diganta.example.com"
+            return host.endsWith(".modal.run") || host == "api.modal.run" || host == "api.groq.com" || host == "integrate.api.nvidia.com" || host == "aura.example.com" || host == "diganta.example.com"
         }
     }
 }

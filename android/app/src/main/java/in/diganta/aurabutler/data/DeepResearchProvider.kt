@@ -32,7 +32,7 @@ internal data class LiteResearchEvidence(
                 append(source.index)
                 append("] ")
                 append(source.title.ifBlank { source.url })
-                append(" â€” ")
+                append(" - ")
                 append(source.url)
                 append('\n')
             }

@@ -603,9 +603,11 @@ internal fun SettingsScreen(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("NVIDIA API key (Nemotron chat, vision and images)") },
+                label = { Text("NVIDIA API key (automatic task routing)") },
                 supportingText = {
-                    Text("One key runs Nemotron chat, a vision model and FLUX images. Saved encrypted on this phone.")
+                    Text(
+                        "One encrypted key is routed by task: Nemotron chat; Riva Translate 4B for supported explicit language pairs; FLUX.2 Klein text-to-image; Cosmos3 Nano text-to-video; and Nemotron Page Elements with table/graphic specialist calls for selected document-page images. Cosmos Reasoner is preferred only if this key's live NVIDIA catalogue exposes it. Riva supports 37 languages, not Bengali. Qwen Image Edit needs a separately deployed NIM for arbitrary photo editing; Whisper/Parakeet need a Riva gRPC server (AURA keeps its local offline speech engine); FourCastNet needs a GPU NIM. Cloud requests send selected prompts and images to NVIDIA; do not upload confidential or sensitive data."
+                    )
                 },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
@@ -618,7 +620,7 @@ internal fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Groq API key (optional fallback)") },
                 supportingText = {
-                    Text("Leave blank when you want Gemini only.")
+                    Text("Groq chat uses the selected GPT-OSS model. Groq Vision uses Qwen 3.8 27B when Groq is selected or public fallback is explicitly enabled.")
                 },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
@@ -804,7 +806,7 @@ internal fun SettingsScreen(
         item {
             SwitchRow(
                 title = "Screen and image analysis",
-                subtitle = "Private Gemma 3 analyzes approved images first. Gemini fallback is allowed only by explicit provider selection or the public-fallback switch.",
+                subtitle = "Private Gemma first, then NVIDIA when configured. Gemini and Groq Vision are available only when their provider is selected or public AI fallback is explicitly enabled.",
                 checked = draft.screenAnalysisEnabled,
                 onChecked = {
                     draft = draft.copy(screenAnalysisEnabled = it)

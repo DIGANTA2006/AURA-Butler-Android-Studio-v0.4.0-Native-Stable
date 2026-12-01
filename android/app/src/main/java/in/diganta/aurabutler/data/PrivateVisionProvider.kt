@@ -7,6 +7,7 @@ import `in`.diganta.aurabutler.runtime.ResponseQualityGate
 import `in`.diganta.aurabutler.runtime.SafeEndpointValidator
 import `in`.diganta.aurabutler.runtime.SecretRedactor
 import `in`.diganta.aurabutler.runtime.StudentBudgetGuard
+import `in`.diganta.aurabutler.runtime.OperatingMode
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -22,14 +23,28 @@ class PrivateVisionProvider {
         prompt: String,
         settings: ButlerSettings
     ): String = withContext(Dispatchers.IO) {
-        val modalReady = settings.privateVisionEnabled &&
+        val cloudAllowed = settings.aiEnabled && settings.operatingMode != OperatingMode.DEVICE_ONLY
+        val nvidiaReady = cloudAllowed && NvidiaRules.isTaskApiReady(settings)
+        val modalReady = cloudAllowed && settings.privateVisionEnabled &&
             settings.localAiApiKey.isNotBlank() &&
             settings.privateVisionEndpoint.isNotBlank()
-        if (!modalReady && NvidiaRules.hasKey(settings)) {
-            return@withContext NvidiaVisionClient.analyze(imageBytes, mimeType, prompt, settings)
+        if (nvidiaReady) {
+            try {
+                return@withContext NvidiaVisionClient.analyze(imageBytes, mimeType, prompt, settings)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (!modalReady) throw error
+                // The existing private Gemma endpoint remains a fallback if NVIDIA vision is
+                // absent from this key's live catalogue or its endpoint is temporarily down.
+            }
         }
-        check(isConfigured(settings)) {
-            "Enable private Gemma vision and add your AURA cloud token in Settings."
+        check(modalReady) {
+            if (settings.operatingMode == OperatingMode.DEVICE_ONLY || !settings.aiEnabled) {
+                "Cloud AI is disabled. Enable cloud AI or select a local vision model."
+            } else {
+                "Select Automatic or NVIDIA AI and add the NVIDIA key, or enable private Gemma vision with its cloud token."
+            }
         }
         require(imageBytes.isNotEmpty()) { "The selected image was empty." }
         require(imageBytes.size <= MAX_INLINE_IMAGE_BYTES) {
@@ -145,10 +160,14 @@ class PrivateVisionProvider {
         else -> "image/jpeg"
     }
 
-    fun isConfigured(settings: ButlerSettings): Boolean =
-        NvidiaRules.hasKey(settings) || settings.privateVisionEnabled &&
-        settings.localAiApiKey.isNotBlank() &&
-        settings.privateVisionEndpoint.isNotBlank()
+    fun isConfigured(settings: ButlerSettings): Boolean {
+        val cloudAllowed = settings.aiEnabled && settings.operatingMode != OperatingMode.DEVICE_ONLY
+        return cloudAllowed && (
+            NvidiaRules.isTaskApiReady(settings) ||
+                settings.privateVisionEnabled && settings.localAiApiKey.isNotBlank() &&
+                settings.privateVisionEndpoint.isNotBlank()
+            )
+    }
 
     companion object {
         const val DEFAULT_MODEL = "google/gemma-3-4b-it"

@@ -1157,7 +1157,7 @@ class ProactiveEngine(
         return listOf(
             ProactiveSuggestion(
                 type = SuggestionType.PREPARATION,
-                title = "Your local daily briefing â€” ${localNow.toLocalDate()}",
+                title = "Your local daily briefing - ${localNow.toLocalDate()}",
                 description = description,
                 action = ProactiveAction(
                     type = ActionType.SHOW_INSIGHT,

@@ -23,4 +23,24 @@ class SafeEndpointValidatorTest {
         }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
     }
+    @Test fun allowsGroqCloudEndpoint() {
+        assertEquals(
+            "https://api.groq.com/openai/v1/chat/completions",
+            SafeEndpointValidator.normalizeOpenAiEndpoint("https://api.groq.com/openai/v1")
+        )
+    }
+
+    @Test fun allowsNvidiaCloudEndpoint() {
+        assertEquals(
+            "https://integrate.api.nvidia.com/v1/chat/completions",
+            SafeEndpointValidator.normalizeOpenAiEndpoint("https://integrate.api.nvidia.com/v1")
+        )
+    }
+
+    @Test fun stillRejectsUnlistedCloudHosts() {
+        val error = runCatching {
+            SafeEndpointValidator.normalizeOpenAiEndpoint("https://untrusted.example.net/v1")
+        }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+    }
 }

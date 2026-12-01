@@ -7,6 +7,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
 import `in`.diganta.aurabutler.data.SafeHttpClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -34,7 +35,7 @@ data class GeneratedImage(
 )
 
 /**
- * Makes an image with the chosen provider and saves it to Pictures/AURA.
+ * Makes an image with the chosen provider and saves it to Pictures/Butler.
  * Modal GPU and OpenAI use your own accounts and keys. Images on those paths are not
  * counted against AURA's shared daily cloud budget.
  */
@@ -50,18 +51,36 @@ object ImageGenerator {
         choice: ImageProvider
     ): GeneratedImage = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
-        val provider = ImageRouting.pickProvider(
+        val candidates = ImageRouting.providerCandidates(
             choice = choice,
             nvidiaReady = nvidiaKey.isNotBlank(),
             modalReady = settings.modalEndpoint.isNotBlank() && settings.modalToken.isNotBlank(),
             openAiReady = settings.openAiKey.isNotBlank()
         )
-        val bytes = when (provider) {
-            ImageProvider.NVIDIA -> NvidiaImageClient.generate(nvidiaKey, request)
-            ImageProvider.MODAL_GPU -> generateOnModal(settings, request)
-            ImageProvider.OPENAI -> generateWithOpenAi(settings, request)
-            ImageProvider.AUTO, ImageProvider.FREE -> generateFree(request)
+        var selectedProvider: ImageProvider? = null
+        var generatedBytes: ByteArray? = null
+        val failures = mutableListOf<String>()
+        for (candidate in candidates) {
+            try {
+                generatedBytes = when (candidate) {
+                    ImageProvider.NVIDIA -> NvidiaImageClient.generate(nvidiaKey, request)
+                    ImageProvider.MODAL_GPU -> generateOnModal(settings, request)
+                    ImageProvider.OPENAI -> generateWithOpenAi(settings, request)
+                    ImageProvider.AUTO, ImageProvider.FREE -> generateFree(request)
+                }
+                selectedProvider = candidate
+                break
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (choice != ImageProvider.AUTO) throw error
+                failures += "${candidate.label}: ${(error.message ?: error.javaClass.simpleName).take(160)}"
+            }
         }
+        val bytes = generatedBytes ?: throw IOException(
+            "All automatic image providers failed. " + failures.joinToString(" | ").take(700)
+        )
+        val provider = selectedProvider ?: ImageProvider.FREE
         val mime = ImageRouting.mimeFor(bytes)
         val name = "aura_${System.currentTimeMillis()}.${ImageRouting.extensionFor(mime)}"
         GeneratedImage(
@@ -185,7 +204,7 @@ object ImageGenerator {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, name)
                 put(MediaStore.Images.Media.MIME_TYPE, mime)
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/AURA")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Butler")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -198,9 +217,9 @@ object ImageGenerator {
                 throw error
             }
             resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-            return "Pictures/AURA"
+            return "Pictures/Butler"
         }
-        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "AURA").apply { mkdirs() }
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "Butler").apply { mkdirs() }
         val file = File(dir, name)
         file.writeBytes(bytes)
         return file.absolutePath

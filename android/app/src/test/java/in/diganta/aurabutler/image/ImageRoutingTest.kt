@@ -15,6 +15,26 @@ class ImageRoutingTest {
     }
 
     @Test
+    fun autoProviderCandidatesFallbackInPriorityOrder() {
+        assertEquals(
+            listOf(ImageProvider.NVIDIA, ImageProvider.MODAL_GPU, ImageProvider.OPENAI),
+            ImageRouting.providerCandidates(ImageProvider.AUTO, nvidiaReady = true, modalReady = true, openAiReady = true)
+        )
+        assertEquals(
+            listOf(ImageProvider.FREE),
+            ImageRouting.providerCandidates(ImageProvider.AUTO, nvidiaReady = false, modalReady = false, openAiReady = false)
+        )
+    }
+
+    @Test
+    fun explicitChoiceDoesNotFallbackToAnotherProvider() {
+        assertEquals(
+            listOf(ImageProvider.NVIDIA),
+            ImageRouting.providerCandidates(ImageProvider.NVIDIA, nvidiaReady = true, modalReady = true, openAiReady = true)
+        )
+    }
+
+    @Test
     fun explicitChoiceIsKeptEvenWhenAnotherIsReady() {
         assertEquals(ImageProvider.OPENAI, ImageRouting.pickProvider(ImageProvider.OPENAI, nvidiaReady = true, modalReady = true, openAiReady = true))
         assertEquals(ImageProvider.MODAL_GPU, ImageRouting.pickProvider(ImageProvider.MODAL_GPU, nvidiaReady = true, modalReady = true, openAiReady = false))

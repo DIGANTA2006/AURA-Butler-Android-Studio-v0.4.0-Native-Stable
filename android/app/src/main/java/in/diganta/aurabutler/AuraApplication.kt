@@ -26,6 +26,7 @@ class AuraApplication : Application() {
         VoiceDiagnostics.recoverInterruptedNativeStage(this)
         ReminderWorker.createChannel(this)
         WakeWordService.createChannel(this)
+        `in`.diganta.aurabutler.maintenance.ThermalWorkloadGuard.start(this)
         AnalyzerDigestWorker.createChannel(this)
         AnalyzerDigestWorker.schedule(this)
         ProactiveAlertManager.createChannel(this)

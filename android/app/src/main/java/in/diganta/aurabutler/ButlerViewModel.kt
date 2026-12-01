@@ -20,6 +20,9 @@ import `in`.diganta.aurabutler.data.HybridAiProvider
 import `in`.diganta.aurabutler.data.KeylessLiveInfoProvider
 import `in`.diganta.aurabutler.data.OpenAiCompatibleProvider
 import `in`.diganta.aurabutler.data.PrivateVisionProvider
+import `in`.diganta.aurabutler.data.GroqVisionClient
+import `in`.diganta.aurabutler.data.NvidiaRules
+import `in`.diganta.aurabutler.data.NvidiaVisionClient
 import `in`.diganta.aurabutler.data.PrivateDocumentProvider
 import `in`.diganta.aurabutler.data.SecureStore
 import `in`.diganta.aurabutler.memory.EmbeddingModelFiles
@@ -792,6 +795,9 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val result = runCatchingCancellable {
                 val prepared = load()
+                check(settings.analyzerEnabled && settings.screenAnalysisEnabled) {
+                    "Enable Unified Analyzer and Screen and image analysis in AURA Settings before analyzing an image."
+                }
                 var privateError: Exception? = null
 
                 if (privateVisionAnalyzer.isConfigured(settings)) {
@@ -802,7 +808,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                             prompt = prompt,
                             settings = settings
                         )
-                        return@runCatchingCancellable answer to "gemma-private-vision"
+                        return@runCatchingCancellable answer to "private-vision-route"
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -810,27 +816,111 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
 
+                val privateGemmaConfigured =
+                    settings.privateVisionEnabled &&
+                    settings.localAiApiKey.isNotBlank() &&
+                    settings.privateVisionEndpoint.isNotBlank()
                 if (
-                    settings.aiEnabled &&
-                    settings.geminiApiKey.isNotBlank() &&
-                    HybridAiProvider.publicProviderAllowed(
-                        settings,
-                        HybridAiProvider.PROVIDER_GEMINI
-                    )
+                    privateError != null &&
+                    privateGemmaConfigured &&
+                    NvidiaRules.isTaskApiReady(settings)
                 ) {
-                    val answer = geminiAnalyzer.analyzeScreen(
-                        imageBytes = prepared.bytes,
-                        mimeType = prepared.mimeType,
-                        prompt = prompt,
-                        settings = settings
-                    )
-                    answer to "gemini-vision-fallback"
-                } else {
-                    throw IllegalStateException(
-                        privateError?.message
-                            ?: "Add your AURA cloud token and enable private Gemma vision in Settings."
-                    )
+                    try {
+                        val answer = withContext(Dispatchers.IO) {
+                            NvidiaVisionClient.analyze(
+                                prepared.bytes,
+                                prepared.mimeType,
+                                prompt,
+                                settings
+                            )
+                        }
+                        return@runCatchingCancellable answer to "nvidia-vision-fallback"
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        privateError = IllegalStateException(
+                            "Private Gemma failed: ${privateError?.message.orEmpty()}. NVIDIA Vision failed: ${error.message}",
+                            error
+                        )
+                    }
                 }
+
+                val selectedProvider = HybridAiProvider.normalizeProvider(settings.aiProvider)
+                val publicVisionOrder = when (selectedProvider) {
+                    HybridAiProvider.PROVIDER_GROQ ->
+                        listOf(HybridAiProvider.PROVIDER_GROQ, HybridAiProvider.PROVIDER_GEMINI)
+                    HybridAiProvider.PROVIDER_GEMINI ->
+                        listOf(HybridAiProvider.PROVIDER_GEMINI, HybridAiProvider.PROVIDER_GROQ)
+                    else ->
+                        listOf(HybridAiProvider.PROVIDER_GROQ, HybridAiProvider.PROVIDER_GEMINI)
+                }
+                val publicFailures = mutableListOf<String>()
+                var publicAnswer: Pair<String, String>? = null
+
+                val publicVisionAllowed =
+                    settings.aiEnabled &&
+                    settings.analyzerEnabled &&
+                    settings.screenAnalysisEnabled &&
+                    settings.operatingMode in setOf(
+                        `in`.diganta.aurabutler.runtime.OperatingMode.PUBLIC_CLOUD,
+                        `in`.diganta.aurabutler.runtime.OperatingMode.AUTOMATIC
+                    )
+
+                if (publicVisionAllowed) {
+                    for (provider in publicVisionOrder) {
+                        val providerConfigured = when (provider) {
+                            HybridAiProvider.PROVIDER_GROQ -> settings.groqApiKey.isNotBlank()
+                            HybridAiProvider.PROVIDER_GEMINI -> settings.geminiApiKey.isNotBlank()
+                            else -> false
+                        }
+                        if (
+                            !providerConfigured ||
+                            !HybridAiProvider.publicProviderAllowed(settings, provider)
+                        ) {
+                            continue
+                        }
+
+                        try {
+                            val answer = when (provider) {
+                                HybridAiProvider.PROVIDER_GROQ -> GroqVisionClient.analyze(
+                                    imageBytes = prepared.bytes,
+                                    mimeType = prepared.mimeType,
+                                    prompt = prompt,
+                                    settings = settings
+                                )
+                                HybridAiProvider.PROVIDER_GEMINI -> geminiAnalyzer.analyzeScreen(
+                                    imageBytes = prepared.bytes,
+                                    mimeType = prepared.mimeType,
+                                    prompt = prompt,
+                                    settings = settings
+                                )
+                                else -> continue
+                            }
+                            val label = if (provider == HybridAiProvider.PROVIDER_GROQ) {
+                                "groq-vision-fallback"
+                            } else {
+                                "gemini-vision-fallback"
+                            }
+                            publicAnswer = answer to label
+                            break
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            publicFailures +=
+                                (if (provider == HybridAiProvider.PROVIDER_GROQ) "Groq Vision: " else "Gemini Vision: ") +
+                                (error.message ?: error.javaClass.simpleName).replace('\n', ' ').take(220)
+                        }
+                    }
+                }
+
+                publicAnswer ?: throw IllegalStateException(
+                    listOfNotNull(
+                        privateError?.message,
+                        publicFailures.takeIf { it.isNotEmpty() }?.joinToString(" Then ")
+                    ).joinToString(" Then ").ifBlank {
+                        "No configured vision provider is currently permitted. Enable private Gemma/NVIDIA, select Gemini or Groq, or explicitly enable public AI fallback."
+                    }
+                )
             }
             val outcome = result.getOrElse { error ->
                 (error.message ?: "AURA could not analyze the $sourceLabel.") to

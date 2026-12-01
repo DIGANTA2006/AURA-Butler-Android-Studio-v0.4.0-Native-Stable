@@ -6,6 +6,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import `in`.diganta.aurabutler.data.SecureStore
+import `in`.diganta.aurabutler.maintenance.LinkSafetyMonitor
 
 class AuraNotificationListenerService : NotificationListenerService() {
     private val vault by lazy(LazyThreadSafetyMode.NONE) {
@@ -25,13 +26,25 @@ class AuraNotificationListenerService : NotificationListenerService() {
         if (posted.packageName == packageName) return
 
         val settings = store.loadSettingsBlocking()
+        val notification = posted.notification ?: return
+        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+
+        // This opt-in local link check is independent of notification-history capture.
+        // It reads only text Android exposes in the posted notification; it never deletes messages.
+        if (LinkSafetyMonitor.isEnabled(applicationContext)) {
+            val linkSource = runCatching {
+                val info = packageManager.getApplicationInfo(posted.packageName, 0)
+                packageManager.getApplicationLabel(info).toString()
+            }.getOrDefault(posted.packageName)
+            LinkSafetyMonitor.scanNotification(applicationContext, linkSource, notification)
+        }
+
         if (!settings.analyzerEnabled || !settings.notificationCaptureEnabled) return
         if (
             settings.notificationAppFilterEnabled &&
             posted.packageName !in settings.notificationAllowedPackages
         ) return
-
-        val notification = posted.notification ?: return
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
 

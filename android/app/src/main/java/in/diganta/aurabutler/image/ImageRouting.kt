@@ -29,6 +29,22 @@ object ImageRouting {
             else -> choice
         }
 
+    /** Ordered fallbacks for Auto. Explicit provider choices never silently switch providers. */
+    fun providerCandidates(
+        choice: ImageProvider,
+        nvidiaReady: Boolean,
+        modalReady: Boolean,
+        openAiReady: Boolean
+    ): List<ImageProvider> = when (choice) {
+        ImageProvider.AUTO -> buildList {
+            if (nvidiaReady) add(ImageProvider.NVIDIA)
+            if (modalReady) add(ImageProvider.MODAL_GPU)
+            if (openAiReady) add(ImageProvider.OPENAI)
+            if (!nvidiaReady && !modalReady && !openAiReady) add(ImageProvider.FREE)
+        }
+        else -> listOf(choice)
+    }
+
     fun isValidPrompt(prompt: String): Boolean = prompt.trim().length in 3..MAX_PROMPT_CHARS
 
     fun mimeFor(bytes: ByteArray): String =

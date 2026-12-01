@@ -20,9 +20,33 @@ class NvidiaRulesTest {
     }
 
     @Test
+    fun taskApisUseSavedNvidiaKeyEvenWhenAnotherChatProviderIsSelected() {
+        val keyed = ButlerSettings().copy(
+            nvidiaApiKey = "nvapi-test",
+            aiEnabled = true,
+            aiProvider = "gemini"
+        )
+        assertTrue(NvidiaRules.isTaskApiReady(keyed))
+        assertFalse(NvidiaRules.isChatReady(keyed))
+        assertFalse(NvidiaRules.isTaskApiReady(keyed.copy(operatingMode = `in`.diganta.aurabutler.runtime.OperatingMode.DEVICE_ONLY)))
+    }
+
+    @Test
     fun onlyNvidiaModelIdsReachNvidia() {
         assertEquals(NvidiaRules.CHAT_MODEL, NvidiaRules.chatModel("openai/gpt-oss-20b"))
         assertEquals("nvidia/nemotron-3-ultra-550b-a55b", NvidiaRules.chatModel("nvidia/nemotron-3-ultra-550b-a55b"))
+    }
+
+    @Test
+    fun cosmosReasonerIsPreferredOnlyWhenTheCatalogueContainsIt() {
+        assertEquals(
+            NvidiaRules.COSMOS_REASONER_MODEL,
+            NvidiaRules.pickVisionModel(listOf("nvidia/nemotron-nano-12b-v2-vl", NvidiaRules.COSMOS_REASONER_MODEL))
+        )
+        assertEquals(
+            "nvidia/nemotron-nano-12b-v2-vl",
+            NvidiaRules.pickVisionModel(listOf("nvidia/nemotron-nano-12b-v2-vl"))
+        )
     }
 
     @Test

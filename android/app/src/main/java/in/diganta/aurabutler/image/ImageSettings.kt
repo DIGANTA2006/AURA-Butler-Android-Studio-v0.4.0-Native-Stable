@@ -6,7 +6,7 @@ import androidx.security.crypto.MasterKey
 
 enum class ImageProvider(val label: String) {
     AUTO("Auto"),
-    NVIDIA("NVIDIA FLUX (fast, one key)"),
+    NVIDIA("NVIDIA FLUX.2 Klein 4B (one key)"),
     MODAL_GPU("Modal GPU (fast)"),
     OPENAI("OpenAI (paid)"),
     FREE("Free (no key)")

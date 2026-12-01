@@ -45,10 +45,10 @@ import `in`.diganta.aurabutler.image.ImageRequest
 import `in`.diganta.aurabutler.image.ImageRouting
 import `in`.diganta.aurabutler.image.ImageSettings
 
-/** Image studio: type a prompt, pick a size and provider, and get a picture saved to Pictures/AURA. */
+/** Image studio: type a prompt, pick a size and provider, and get a picture saved to Pictures/Butler. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ImageStudioSheet(visible: Boolean, nvidiaKey: String, onDismiss: () -> Unit) {
+fun ImageStudioSheet(visible: Boolean, nvidiaKey: String, cloudAllowed: Boolean, onDismiss: () -> Unit) {
     if (!visible) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -76,9 +76,16 @@ fun ImageStudioSheet(visible: Boolean, nvidiaKey: String, onDismiss: () -> Unit)
         ) {
             Text("Image studio", style = MaterialTheme.typography.titleLarge)
             Text(
-                "GPU is fastest once it is warm. The first picture after a long pause takes longer while the model loads.",
+                "Auto uses the saved NVIDIA key for FLUX.2 Klein text-to-image, then falls back to your other configured image providers.",
                 style = MaterialTheme.typography.bodySmall
             )
+            Text(
+                "Editing an arbitrary uploaded photo with Qwen Image Edit is not available from the public NVIDIA key-only endpoint. It needs a separately deployed Qwen NIM. FLUX preview editing currently accepts only NVIDIA sample-image inputs.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (!cloudAllowed) {
+                Text("Enable cloud AI and leave Device-only mode to generate images.", style = MaterialTheme.typography.bodySmall)
+            }
 
             OutlinedTextField(
                 value = prompt,
@@ -152,7 +159,7 @@ fun ImageStudioSheet(visible: Boolean, nvidiaKey: String, onDismiss: () -> Unit)
             }
 
             Button(
-                enabled = ImageRouting.isValidPrompt(prompt) && !busy,
+                enabled = ImageRouting.isValidPrompt(prompt) && !busy && cloudAllowed,
                 onClick = {
                     settings.provider = provider
                     busy = true

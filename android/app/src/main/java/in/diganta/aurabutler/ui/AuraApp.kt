@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Schedule
@@ -143,6 +144,7 @@ import `in`.diganta.aurabutler.model.AuraUiState
 import `in`.diganta.aurabutler.model.ButlerAction
 import `in`.diganta.aurabutler.intelligence.ProactiveEngine
 import `in`.diganta.aurabutler.model.ButlerSettings
+import `in`.diganta.aurabutler.runtime.OperatingMode
 import `in`.diganta.aurabutler.model.ChatMessage
 import `in`.diganta.aurabutler.model.MemoryItem
 import `in`.diganta.aurabutler.model.ReminderItem
@@ -484,7 +486,19 @@ fun AuraApp(viewModel: ButlerViewModel) {
     var showFileTools by remember { mutableStateOf(false) }
     FileToolsSheet(visible = showFileTools, onDismiss = { showFileTools = false })
     var showImageStudio by remember { mutableStateOf(false) }
-    ImageStudioSheet(visible = showImageStudio, nvidiaKey = state.settings.nvidiaApiKey, onDismiss = { showImageStudio = false })
+    ImageStudioSheet(
+        visible = showImageStudio,
+        nvidiaKey = state.settings.nvidiaApiKey,
+        cloudAllowed = state.settings.aiEnabled && state.settings.operatingMode != OperatingMode.DEVICE_ONLY,
+        onDismiss = { showImageStudio = false }
+    )
+    var showCosmosVideoStudio by remember { mutableStateOf(false) }
+    CosmosVideoStudioSheet(
+        visible = showCosmosVideoStudio,
+        nvidiaKey = state.settings.nvidiaApiKey,
+        cloudAllowed = state.settings.aiEnabled && state.settings.operatingMode != OperatingMode.DEVICE_ONLY,
+        onDismiss = { showCosmosVideoStudio = false }
+    )
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -542,6 +556,9 @@ fun AuraApp(viewModel: ButlerViewModel) {
                         IconButton(onClick = { showImageStudio = true }) {
                             Icon(Icons.Rounded.Image, contentDescription = "Image studio")
                         }
+                        IconButton(onClick = { showCosmosVideoStudio = true }) {
+                            Icon(Icons.Rounded.Movie, contentDescription = "Cosmos video studio")
+                        }
                         IconButton(onClick = { clearDialogVisible = true }) {
                             Icon(Icons.Rounded.ClearAll, contentDescription = "Clear conversation")
                         }
@@ -560,6 +577,7 @@ fun AuraApp(viewModel: ButlerViewModel) {
                         AppTab.ANALYZER -> "Analyze" to Icons.Rounded.Analytics
                         AppTab.PLANS -> "Plans" to Icons.AutoMirrored.Rounded.EventNote
                         AppTab.MEMORY -> "Memory" to Icons.Rounded.Psychology
+                        AppTab.MAINTENANCE -> "Health" to Icons.Rounded.Security
                         AppTab.SETTINGS -> "Settings" to Icons.Rounded.Settings
                     }
                     NavigationBarItem(
@@ -615,6 +633,11 @@ fun AuraApp(viewModel: ButlerViewModel) {
                 AppTab.MEMORY -> MemoryScreen(
                     memories = state.memories,
                     onRemove = viewModel::removeMemory
+                )
+
+                AppTab.MAINTENANCE -> MaintenanceScreen(
+                    onOpenFileTools = { showFileTools = true },
+                    onOpenImageStudio = { showImageStudio = true }
                 )
 
                 AppTab.SETTINGS -> SettingsScreen(

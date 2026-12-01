@@ -29,7 +29,8 @@ class HybridAiProvider(
     private val local: AiProvider = OpenAiCompatibleProvider(),
     private val gemini: AiProvider = GeminiAiProvider(),
     private val groq: AiProvider = GroqAiProvider(),
-    private val nvidia: AiProvider = NvidiaAiProvider()
+    private val nvidia: AiProvider = NvidiaAiProvider(),
+    private val nvidiaTranslation: NvidiaTranslationProvider = NvidiaTranslationProvider()
 ) : AiProvider {
     private val circuitBreakers = mapOf(
         PROVIDER_LOCAL to ProviderCircuitBreaker(),
@@ -40,9 +41,9 @@ class HybridAiProvider(
     override suspend fun answer(
         message: String,
         context: ConversationContext
-    ): String? = tryNvidia(context) { provider -> provider.answer(message, context) } ?: runProviders(message, context) { provider ->
-        provider.answer(message, context)
-    }
+    ): String? = tryNvidiaTranslation(message, context)
+        ?: tryNvidia(context) { provider -> provider.answer(message, context) }
+        ?: runProviders(message, context) { provider -> provider.answer(message, context) }
 
     override suspend fun answerStreaming(
         message: String,
@@ -56,6 +57,11 @@ class HybridAiProvider(
         val ticket = AdaptiveResourceGovernor.acquire(AdaptiveResourceGovernor.Priority.VOICE_INTERACTIVE)
         
         try {
+            val translation = tryNvidiaTranslation(message, context)
+            if (!translation.isNullOrBlank()) {
+                onDelta(translation)
+                return translation
+            }
             if (NvidiaAiProvider.isChatReady(settings)) {
                 var streamed = false
                 val text = try {
@@ -75,6 +81,19 @@ class HybridAiProvider(
             return runStreamingProviders(message, context, onDelta, operatingMode)
         } finally {
             AdaptiveResourceGovernor.release(ticket)
+        }
+    }
+
+    /** Routes only explicit, supported language-pair translations to Riva; all other prompts stay on Nemotron. */
+    private suspend fun tryNvidiaTranslation(message: String, context: ConversationContext): String? {
+        if (!NvidiaRules.isTaskApiReady(context.settings)) return null
+        return try {
+            nvidiaTranslation.translateIfRequested(message, context)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Preserve the normal assistant path if the specialist endpoint is unavailable.
+            null
         }
     }
 

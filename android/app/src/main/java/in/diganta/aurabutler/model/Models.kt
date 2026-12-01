@@ -244,6 +244,7 @@ enum class AppTab {
     ANALYZER,
     PLANS,
     MEMORY,
+    MAINTENANCE,
     SETTINGS
 }
 

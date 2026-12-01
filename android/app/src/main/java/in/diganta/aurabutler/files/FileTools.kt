@@ -34,11 +34,11 @@ enum class FileToolKind(val label: String, val actionLabel: String) {
 
 /**
  * Runs the file tools on the phone with Android's own image and PDF APIs. Nothing is
- * uploaded. Outputs go to Downloads/AURA on Android 10 and later, and to the app's
+ * uploaded. Outputs go to Downloads/Butler on Android 10 and later, and to the app's
  * Downloads folder on older versions.
  */
 object FileTools {
-    private const val OUTPUT_FOLDER = "AURA"
+    private const val OUTPUT_FOLDER = "Butler"
     private const val MAX_SIDE_PX = 4000
     private const val PDF_IMAGE_MAX_SIDE = 2480
     private const val PDF_RENDER_SCALE = 2f

@@ -77,7 +77,7 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
         ) {
             Text("File tools", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Runs on your phone. Results are saved to Downloads/AURA.",
+                "Runs on your phone. Results are saved to Downloads/Butler.",
                 style = MaterialTheme.typography.bodySmall
             )
 

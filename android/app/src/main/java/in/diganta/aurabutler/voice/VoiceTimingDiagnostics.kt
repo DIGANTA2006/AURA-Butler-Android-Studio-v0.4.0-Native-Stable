@@ -98,23 +98,23 @@ object VoiceTimingDiagnostics {
 
         val summary = buildString {
             append(engine)
-            append(" â€¢ AI ")
+            append(" | AI ")
             append(formatMs(aiMs))
-            append(" â€¢ voice start ")
+            append(" | voice start ")
             append(formatMs(startupMs))
-            append(" â€¢ speaking ")
+            append(" | speaking ")
             append(formatMs(speechMs))
-            append(" â€¢ total ")
+            append(" | total ")
             append(formatMs(endToEndMs))
-            append(" â€¢ ")
+            append(" | ")
             append(chars)
             append(" chars")
-            append(" â€¢ expected ~")
+            append(" | expected ~")
             append(formatMs(estimateMs))
-            if (modelLoadMs > 0L) append(" â€¢ Piper load ${formatMs(modelLoadMs)}")
-            if (generationMs > 0L) append(" â€¢ synth ${formatMs(generationMs)}")
-            if (audioDurationMs > 0L) append(" â€¢ audio ${formatMs(audioDurationMs)}")
-            if (!completedNormally) append(" â€¢ interrupted")
+            if (modelLoadMs > 0L) append(" | Piper load ${formatMs(modelLoadMs)}")
+            if (generationMs > 0L) append(" | synth ${formatMs(generationMs)}")
+            if (audioDurationMs > 0L) append(" | audio ${formatMs(audioDurationMs)}")
+            if (!completedNormally) append(" | interrupted")
         }
 
         preferences.edit()
@@ -140,8 +140,11 @@ object VoiceTimingDiagnostics {
         )
     }
 
-    fun lastSummary(context: Context): String =
-        prefs(context).getString(KEY_SUMMARY, "").orEmpty()
+    fun lastSummary(context: Context): String {
+        val stored = prefs(context).getString(KEY_SUMMARY, "").orEmpty()
+        val corruptedBullet = String(charArrayOf(0x00E2.toChar(), 0x20AC.toChar(), 0x00A2.toChar()))
+        return stored.replace(corruptedBullet, "|")
+    }
 
     fun estimateReadMs(characters: Int): Long {
         if (characters <= 0) return 0L

@@ -216,27 +216,48 @@ class GeminiAiProvider : AiProvider {
     ): JSONObject {
         val engineering = isEngineeringRequest(message)
         val complexEngineering = isComplexEngineeringRequest(message)
-        val messages = JSONArray().put(
-            JSONObject()
-                .put("role", "system")
-                .put("content", ButlerSystemPrompt.build(context, localProvider = false))
+        val systemInstruction = JSONObject().put(
+            "parts",
+            JSONArray().put(
+                JSONObject().put(
+                    "text",
+                    ButlerSystemPrompt.build(context, localProvider = false)
+                )
+            )
         )
+        val contents = JSONArray()
 
         if (ButlerSystemPrompt.historyAllowed(context, localProvider = false)) {
             val historyLimit = if (engineering) 10 else 6
             context.recentMessages.takeLast(historyLimit).forEach { item ->
-                messages.put(
+                contents.put(
                     JSONObject()
-                        .put("role", if (item.sender == Sender.USER) "user" else "assistant")
-                        .put("content", SecretRedactor.redact(item.text, 50_000))
+                        .put("role", if (item.sender == Sender.USER) "user" else "model")
+                        .put(
+                            "parts",
+                            JSONArray().put(
+                                JSONObject().put(
+                                    "text",
+                                    SecretRedactor.redact(item.text, 50_000)
+                                )
+                            )
+                        )
                 )
             }
         }
 
-        messages.put(
+        contents.put(
             JSONObject()
                 .put("role", "user")
-                .put("content", SecretRedactor.redact(message, 100_000))
+                .put(
+                    "parts",
+                    JSONArray().put(
+                        JSONObject().put(
+                            "text",
+                            SecretRedactor.redact(message, 100_000)
+                        )
+                    )
+                )
         )
 
         val style = ButlerSystemPrompt.normalizeStyle(context.settings.responseStyle)
@@ -255,7 +276,8 @@ class GeminiAiProvider : AiProvider {
             .put("topK", 40)
 
         return JSONObject()
-            .put("contents", messages)
+            .put("systemInstruction", systemInstruction)
+            .put("contents", contents)
             .put("generationConfig", genConfig)
             .put("safetySettings", safetySettings())
     }
@@ -307,9 +329,23 @@ class GeminiAiProvider : AiProvider {
             """.trimIndent()
 
             val body = JSONObject()
-                .put("contents", JSONArray()
-                    .put(JSONObject().put("role", "user").put("content", system))
-                    .put(JSONObject().put("role", "user").put("content", query))
+                .put(
+                    "systemInstruction",
+                    JSONObject().put(
+                        "parts",
+                        JSONArray().put(JSONObject().put("text", system))
+                    )
+                )
+                .put(
+                    "contents",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put(
+                                "parts",
+                                JSONArray().put(JSONObject().put("text", query))
+                            )
+                    )
                 )
                 .put("generationConfig", JSONObject()
                     .put("temperature", 0.1)
@@ -381,7 +417,7 @@ class GeminiAiProvider : AiProvider {
 
     companion object {
         const val MODEL_FAST = "gemini-3.5-flash-lite"
-        const val MODEL_QUALITY = "gemini-2.5-pro"
+        const val MODEL_QUALITY = "gemini-3.6-flash"
         private const val ENDPOINT_PREFIX =
             "https://generativelanguage.googleapis.com/v1beta/models/"
         private const val CONNECT_TIMEOUT_MS = 8_000
