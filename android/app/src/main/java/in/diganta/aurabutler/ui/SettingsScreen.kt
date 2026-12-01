@@ -115,6 +115,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -134,7 +136,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import `in`.diganta.aurabutler.screen.ScreenCaptureService
 import `in`.diganta.aurabutler.telephony.AuraPhoneActivity
 import `in`.diganta.aurabutler.ButlerViewModel
@@ -147,6 +152,8 @@ import `in`.diganta.aurabutler.model.AppTab
 import `in`.diganta.aurabutler.model.AuraUiState
 import `in`.diganta.aurabutler.model.ButlerAction
 import `in`.diganta.aurabutler.intelligence.ProactiveEngine
+import `in`.diganta.aurabutler.data.ApiKeyChecker
+import `in`.diganta.aurabutler.image.ImageSettings
 import `in`.diganta.aurabutler.model.ButlerSettings
 import `in`.diganta.aurabutler.model.ChatMessage
 import `in`.diganta.aurabutler.model.MemoryItem
@@ -167,6 +174,127 @@ import java.util.Locale
 // Settings screen and its switch rows.
 // Split out of AuraApp.kt in Phase 9. Same package; internal visibility lets the other screens use it.
 
+// Enumerates installed apps for the notification allowlist. Each label lookup is a
+// binder call, so this must run off the main thread.
+private fun loadInstalledAppLabels(context: Context): List<Pair<String, String>> =
+    runCatching {
+        val packageManager = context.packageManager
+        packageManager
+            .getInstalledApplications(PackageManager.MATCH_ALL)
+            .filter { it.packageName != context.packageName }
+            .map { app ->
+                app.packageName to runCatching {
+                    packageManager.getApplicationLabel(app).toString()
+                }.getOrDefault(app.packageName)
+            }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase(Locale.ROOT) }
+    }.getOrDefault(emptyList())
+
+@Composable
+private fun KeyCheckRow(label: String, key: String, status: String?, onTest: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, fontWeight = FontWeight.Medium)
+            Text(
+                status ?: if (key.isBlank()) "Not entered" else "Not tested yet",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        OutlinedButton(onClick = onTest, enabled = key.isNotBlank()) {
+            Text("Test")
+        }
+    }
+}
+
+// Tests use the values currently on screen, so a key can be checked before it is saved.
+// Nothing is saved until the user taps Save on-device settings.
+@Composable
+private fun ApiKeyChecksCard(
+    draft: ButlerSettings,
+    openAiKey: String,
+    onOpenAiKeyChange: (String) -> Unit,
+    modalUrl: String,
+    onModalUrlChange: (String) -> Unit,
+    modalToken: String,
+    onModalTokenChange: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var statuses by remember { mutableStateOf(emptyMap<ApiKeyChecker.Service, String>()) }
+
+    fun runCheck(service: ApiKeyChecker.Service, key: String, endpoint: String) {
+        statuses = statuses + (service to "Checking...")
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { ApiKeyChecker.check(service, key, endpoint) }
+            statuses = statuses + (service to result.message)
+        }
+    }
+
+    val checks = listOf(
+        Triple(ApiKeyChecker.Service.GEMINI, draft.geminiApiKey, ""),
+        Triple(ApiKeyChecker.Service.GROQ, draft.groqApiKey, ""),
+        Triple(ApiKeyChecker.Service.NVIDIA, draft.nvidiaApiKey, ""),
+        Triple(ApiKeyChecker.Service.LOCAL_QWEN, draft.localAiApiKey, draft.localAiEndpoint),
+        Triple(ApiKeyChecker.Service.GNEWS, draft.gnewsApiKey, ""),
+        Triple(ApiKeyChecker.Service.YOUTUBE, draft.youtubeApiKey, "")
+    )
+
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text("API keys and image setup", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Test a key before you rely on it. A test sends one read-only request using the value shown here.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            checks.forEach { (service, key, endpoint) ->
+                Spacer(Modifier.height(10.dp))
+                KeyCheckRow(
+                    label = service.label,
+                    key = key,
+                    status = statuses[service],
+                    onTest = { runCheck(service, key, endpoint) }
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("Image generation (Modal GPU or OpenAI)", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = openAiKey,
+                onValueChange = onOpenAiKeyChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("OpenAI API key (paid image fallback)") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true
+            )
+            Spacer(Modifier.height(4.dp))
+            KeyCheckRow(
+                label = ApiKeyChecker.Service.OPENAI.label,
+                key = openAiKey,
+                status = statuses[ApiKeyChecker.Service.OPENAI],
+                onTest = { runCheck(ApiKeyChecker.Service.OPENAI, openAiKey, "") }
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = modalUrl,
+                onValueChange = onModalUrlChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Modal image URL (https)") },
+                singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = modalToken,
+                onValueChange = onModalTokenChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Modal image token") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true
+            )
+        }
+    }
+}
+
 @Composable
 internal fun SettingsScreen(
     settings: ButlerSettings,
@@ -181,19 +309,16 @@ internal fun SettingsScreen(
     var draft by remember(settings) { mutableStateOf(settings) }
     val context = LocalContext.current
     var showNotificationAppPicker by remember { mutableStateOf(false) }
-    val notificationApps = remember(context) {
-        runCatching {
-            context.packageManager
-                .getInstalledApplications(PackageManager.MATCH_ALL)
-                .filter { it.packageName != context.packageName }
-                .map { app ->
-                    app.packageName to runCatching {
-                        context.packageManager.getApplicationLabel(app).toString()
-                    }.getOrDefault(app.packageName)
-                }
-                .distinctBy { it.first }
-                .sortedBy { it.second.lowercase(Locale.ROOT) }
-        }.getOrDefault(emptyList())
+    val imageSettings = remember(context) { ImageSettings(context) }
+    var openAiDraft by remember(imageSettings) { mutableStateOf(imageSettings.openAiKey) }
+    var modalUrlDraft by remember(imageSettings) { mutableStateOf(imageSettings.modalEndpoint) }
+    var modalTokenDraft by remember(imageSettings) { mutableStateOf(imageSettings.modalToken) }
+    // Loaded off the main thread so opening Settings never waits on the app scan.
+    val notificationApps by produceState<List<Pair<String, String>>>(
+        initialValue = emptyList(),
+        key1 = context
+    ) {
+        value = withContext(Dispatchers.IO) { loadInstalledAppLabels(context) }
     }
     var lastVoiceTiming by remember {
         mutableStateOf(VoiceTimingDiagnostics.lastSummary(context))
@@ -606,7 +731,7 @@ internal fun SettingsScreen(
                 label = { Text("NVIDIA API key (automatic task routing)") },
                 supportingText = {
                     Text(
-                        "One encrypted key is routed by task: Nemotron chat; Riva Translate 4B for supported explicit language pairs; FLUX.2 Klein text-to-image; Cosmos3 Nano text-to-video; and Nemotron Page Elements with table/graphic specialist calls for selected document-page images. Cosmos Reasoner is preferred only if this key's live NVIDIA catalogue exposes it. Riva supports 37 languages, not Bengali. Qwen Image Edit needs a separately deployed NIM for arbitrary photo editing; Whisper/Parakeet need a Riva gRPC server (AURA keeps its local offline speech engine); FourCastNet needs a GPU NIM. Cloud requests send selected prompts and images to NVIDIA; do not upload confidential or sensitive data."
+                        "One encrypted key is routed by task: Nemotron chat; Riva Translate 4B for supported explicit language pairs; FLUX.2 Klein text-to-image; Cosmos3 Nano text-to-video; and an NVIDIA vision model for screenshots and document images. Cosmos Reasoner is used for image reasoning only if this key's live NVIDIA catalogue lists it. Riva Translate supports 37 languages, not Bengali. Not wired yet, and each needs a deployed NIM: Qwen Image Edit, Page Elements table and chart extraction, and video understanding. Whisper/Parakeet need a Riva gRPC server (AURA keeps its local offline speech engine). FourCastNet needs a GPU NIM. Cloud requests send selected prompts and images to NVIDIA; do not upload confidential or sensitive data."
                     )
                 },
                 visualTransformation = PasswordVisualTransformation(),
@@ -1116,8 +1241,24 @@ internal fun SettingsScreen(
             }
         }
         item {
+            ApiKeyChecksCard(
+                draft = draft,
+                openAiKey = openAiDraft,
+                onOpenAiKeyChange = { openAiDraft = it.take(260) },
+                modalUrl = modalUrlDraft,
+                onModalUrlChange = { modalUrlDraft = it.take(300) },
+                modalToken = modalTokenDraft,
+                onModalTokenChange = { modalTokenDraft = it.take(260) }
+            )
+        }
+        item {
             Button(
-                onClick = { onSave(draft) },
+                onClick = {
+                    imageSettings.openAiKey = openAiDraft
+                    imageSettings.modalEndpoint = modalUrlDraft
+                    imageSettings.modalToken = modalTokenDraft
+                    onSave(draft)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)

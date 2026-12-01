@@ -1,6 +1,7 @@
 package `in`.diganta.aurabutler.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Base64
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -20,23 +21,19 @@ import `in`.diganta.aurabutler.runtime.RemoteConfig
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
+import java.security.KeyStore
 import java.nio.ByteOrder
 
 @Suppress("DEPRECATION")
 class SecureStore(context: Context) {
     private val appContext = context.applicationContext
 
-    private val masterKey = MasterKey.Builder(appContext)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
+    // One encrypted handle per process (see the companion object). Building a
+    // Keystore-backed key for every SecureStore instance was slow and ran on the main thread.
+    private val preferences: SharedPreferences = sharedEncryptedPreferences(appContext)
 
-    private val preferences = EncryptedSharedPreferences.create(
-        appContext,
-        "aura_private_store",
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    /** One-time notice set when the encrypted store had to be reset at startup. */
+    fun consumeRecoveryNotice(): String? = takeRecoveryNotice()
 
     private val memoryStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         PrivateMemoryStore(appContext)
@@ -58,6 +55,9 @@ class SecureStore(context: Context) {
         migrateDualCloudDefaultsIfNeeded()
         migrateProfessionalDefaultsIfNeeded()
     }
+
+    /** Reads one flag without decoding the whole settings object. */
+    fun isWakeWordEnabled(): Boolean = preferences.getBoolean(KEY_WAKE_WORD, false)
 
     fun loadSettings(): ButlerSettings {
         val manifest = remoteManifest
@@ -788,6 +788,65 @@ class SecureStore(context: Context) {
     }
 
     private companion object {
+        const val ENCRYPTED_PREFS_FILE = "aura_private_store"
+        const val MASTER_KEY_ALIAS = "_androidx_security_master_key_"
+
+        @Volatile
+        private var sharedPreferences: SharedPreferences? = null
+        private val sharedPreferencesLock = Any()
+
+        @Volatile
+        private var recoveryNotice: String? = null
+
+        /**
+         * Opens the encrypted preferences once per process. If the stored data or
+         * the Keystore key is unreadable, this one store is reset instead of
+         * crashing on every launch, and the user is told to re-enter API keys.
+         */
+        fun sharedEncryptedPreferences(appContext: Context): SharedPreferences {
+            sharedPreferences?.let { return it }
+            synchronized(sharedPreferencesLock) {
+                sharedPreferences?.let { return it }
+                val opened = try {
+                    openEncryptedPreferences(appContext)
+                } catch (error: Exception) {
+                    resetEncryptedStore(appContext)
+                    recoveryNotice =
+                        "AURA's encrypted settings could not be opened, so they were reset. Re-enter your API keys in Settings."
+                    openEncryptedPreferences(appContext)
+                }
+                sharedPreferences = opened
+                return opened
+            }
+        }
+
+        fun takeRecoveryNotice(): String? {
+            val notice = recoveryNotice
+            recoveryNotice = null
+            return notice
+        }
+
+        private fun openEncryptedPreferences(appContext: Context): SharedPreferences {
+            val masterKey = MasterKey.Builder(appContext)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            return EncryptedSharedPreferences.create(
+                appContext,
+                ENCRYPTED_PREFS_FILE,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }
+
+        private fun resetEncryptedStore(appContext: Context) {
+            runCatching { appContext.deleteSharedPreferences(ENCRYPTED_PREFS_FILE) }
+            runCatching {
+                KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                    .deleteEntry(MASTER_KEY_ALIAS)
+            }
+        }
+
         const val KEY_NAME = "preferred_name"
         const val KEY_ADDRESS = "form_of_address"
         const val KEY_HOME_CITY = "home_city"

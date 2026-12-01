@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshFromStore()
         `in`.diganta.aurabutler.maintenance.ThermalWorkloadGuard.start(applicationContext)
         if (
-            viewModel.uiState.value.settings.wakeWordEnabled &&
+            viewModel.savedWakeWordEnabled() &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED &&
             !`in`.diganta.aurabutler.maintenance.ThermalWorkloadGuard.isCurrentlyHot(this)

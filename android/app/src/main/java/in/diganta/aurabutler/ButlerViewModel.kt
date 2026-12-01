@@ -108,41 +108,74 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val proactiveEngineLock = Any()
 
+    // Constructor-time state holds defaults only. Stored state is read once on a
+    // background thread by loadStartupAsync(), so the first frame never waits on disk.
     private val initialState = AuraUiState(
-        messages = store.loadMessagesBlocking().ifEmpty { AuraUiState().messages },
-        memories = store.loadMemoriesBlocking(),
-        reminders = store.loadRemindersBlocking().filter {
-            it.triggerAtEpochMs > System.currentTimeMillis() - 60_000
-        },
-        actionHistory = store.loadHistoryBlocking(),
-        pendingActions = store.loadPendingActionsBlocking(),
-        settings = store.loadSettingsBlocking(),
-        transientMessage = VoiceDiagnostics.consumeRecoveryMessage(application),
+        transientMessage = store.consumeRecoveryNotice() ?: VoiceDiagnostics.consumeRecoveryMessage(application),
         notificationAccessGranted = NotificationAccessState.isGranted(application),
-        notificationVaultCount = notificationVault.count(),
-        ownerVoiceEnrolled = OwnerVoiceGuard.isEnrolled(application),
-        ownerVoiceStatus = if (OwnerVoiceGuard.isEnrolled(application)) {
-            "Owner voice profile is registered locally."
-        } else {
-            "Owner voice is not registered yet."
-        }
+        ownerVoiceStatus = "Loading local profile..."
     )
+
+    @Volatile
+    private var startupLoaded = false
     private val chatRepo = ChatThreadRepository(application)
     private val _uiState = MutableStateFlow(initialState)
     val uiState: StateFlow<AuraUiState> = _uiState.asStateFlow()
 
     init {
-        bootstrapChats()
-        // loadPendingActions() filters expired/legacy entries. Persist the clean
-        // list immediately so stale approvals cannot survive indefinitely on disk.
-        store.savePendingActionsBlocking(initialState.pendingActions)
-        if (_uiState.value.settings.proactiveSuggestionsEnabled) {
-            AndroidProactiveScheduler.ensureScheduled(getApplication())
-        } else {
-            AndroidProactiveScheduler.cancel(getApplication())
-        }
-        refreshProactiveSuggestions()
+        loadStartupAsync()
     }
+
+    /** Reads stored state once at launch on a background thread, then publishes it on the main thread. */
+    private fun loadStartupAsync() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val messages = store.loadMessagesBlocking()
+            val chatIndex = chatRepo.bootstrap(messages, freshGreeting())
+            val settings = store.loadSettingsBlocking()
+            // loadPendingActions() drops expired entries. Persist the clean list so stale approvals cannot linger.
+            val pending = store.loadPendingActionsBlocking()
+            store.savePendingActionsBlocking(pending)
+            if (settings.proactiveSuggestionsEnabled) {
+                AndroidProactiveScheduler.ensureScheduled(getApplication())
+            } else {
+                AndroidProactiveScheduler.cancel(getApplication())
+            }
+            val memories = store.loadMemoriesBlocking()
+            val reminders = store.loadRemindersBlocking().filter {
+                it.triggerAtEpochMs > System.currentTimeMillis() - 60_000
+            }
+            val history = store.loadHistoryBlocking()
+            val vaultCount = runCatching { notificationVault.count() }.getOrDefault(0)
+            val enrolled = OwnerVoiceGuard.isEnrolled(getApplication())
+            withContext(Dispatchers.Main) {
+                _uiState.update {
+                    it.copy(
+                        messages = messages.ifEmpty { it.messages },
+                        memories = memories,
+                        reminders = reminders,
+                        actionHistory = history,
+                        pendingActions = pending,
+                        settings = settings,
+                        notificationVaultCount = vaultCount,
+                        ownerVoiceEnrolled = enrolled,
+                        ownerVoiceStatus = if (enrolled) {
+                            "Owner voice profile is registered locally."
+                        } else {
+                            "Owner voice is not registered yet."
+                        },
+                        chatThreads = chatIndex.threads,
+                        chatProjects = chatIndex.projects,
+                        activeThreadId = chatIndex.activeThreadId
+                    )
+                }
+                startupLoaded = true
+                refreshProactiveSuggestions()
+            }
+        }
+    }
+
+    /** Reads the saved wake-word flag directly, so launch logic never waits for the async refresh. */
+    fun savedWakeWordEnabled(): Boolean = store.isWakeWordEnabled()
 
     fun setInput(value: String) {
         _uiState.update { it.copy(input = value.take(12_000)) }
@@ -164,6 +197,10 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun submitText(text: String, fromVoice: Boolean = false) {
+        if (!startupLoaded) {
+            showMessage("AURA is still loading your chats. Try again in a moment.")
+            return
+        }
         if (_uiState.value.isBusy || text.isBlank()) return
         val before = _uiState.value
         val userMessage = ChatMessage(sender = Sender.USER, text = text.trim())
@@ -1175,23 +1212,35 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun refreshFromStore() {
-        _uiState.update {
-            it.copy(
-                messages = store.loadMessagesBlocking().ifEmpty { it.messages },
-                memories = store.loadMemoriesBlocking(),
-                reminders = store.loadRemindersBlocking(),
-                pendingActions = store.loadPendingActionsBlocking(),
-                actionHistory = store.loadHistoryBlocking(),
-                settings = store.loadSettingsBlocking(),
-                notificationAccessGranted = NotificationAccessState.isGranted(
-                    getApplication()
-                ),
-                notificationVaultCount = runCatching {
-                    notificationVault.count()
-                }.getOrDefault(it.notificationVaultCount)
-            )
+        if (!startupLoaded) return // the startup load is already reading this state
+        val before = _uiState.value
+        viewModelScope.launch(Dispatchers.IO) {
+            val messages = store.loadMessagesBlocking()
+            val memories = store.loadMemoriesBlocking()
+            val reminders = store.loadRemindersBlocking()
+            val pending = store.loadPendingActionsBlocking()
+            val history = store.loadHistoryBlocking()
+            val settings = store.loadSettingsBlocking()
+            val granted = NotificationAccessState.isGranted(getApplication())
+            val vaultCount = runCatching { notificationVault.count() }
+                .getOrDefault(before.notificationVaultCount)
+            withContext(Dispatchers.Main) {
+                // A field is replaced only if nothing changed it while it was being read.
+                _uiState.update { now ->
+                    now.copy(
+                        messages = if (now.messages === before.messages) messages.ifEmpty { now.messages } else now.messages,
+                        memories = if (now.memories === before.memories) memories else now.memories,
+                        reminders = if (now.reminders === before.reminders) reminders else now.reminders,
+                        pendingActions = if (now.pendingActions === before.pendingActions) pending else now.pendingActions,
+                        actionHistory = if (now.actionHistory === before.actionHistory) history else now.actionHistory,
+                        settings = if (now.settings === before.settings) settings else now.settings,
+                        notificationAccessGranted = granted,
+                        notificationVaultCount = vaultCount
+                    )
+                }
+                refreshProactiveSuggestions()
+            }
         }
-        refreshProactiveSuggestions()
     }
 
     // ---- Chats: threads, pinning, projects and search ----

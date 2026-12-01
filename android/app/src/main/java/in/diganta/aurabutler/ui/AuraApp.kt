@@ -104,6 +104,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import `in`.diganta.aurabutler.ui.glass.GlassSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -428,6 +437,9 @@ fun AuraApp(viewModel: ButlerViewModel) {
             }
         }
         if (missingPermissions.isNotEmpty()) {
+            // Save everything now, API keys included, with wake listening off. The wake switch turns
+            // on only after the permission is granted, so a denial can no longer discard the draft.
+            viewModel.saveSettings(settings.copy(wakeWordEnabled = false))
             pendingWakeSettings = settings
             wakePermissions.launch(missingPermissions.toTypedArray())
         } else {
@@ -499,8 +511,80 @@ fun AuraApp(viewModel: ButlerViewModel) {
         cloudAllowed = state.settings.aiEnabled && state.settings.operatingMode != OperatingMode.DEVICE_ONLY,
         onDismiss = { showCosmosVideoStudio = false }
     )
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
+            ) {
+                Text(
+                    text = "AURA tools",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("Chats") },
+                    icon = { Icon(Icons.Rounded.Forum, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        drawerScope.launch { drawerState.close() }
+                        showChatHub = true
+                    }
+                )
+                NavigationDrawerItem(
+                    label = { Text("File tools") },
+                    icon = { Icon(Icons.Rounded.Build, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        drawerScope.launch { drawerState.close() }
+                        showFileTools = true
+                    }
+                )
+                NavigationDrawerItem(
+                    label = { Text(if (state.deepThink) "Deep think: on" else "Deep think: off") },
+                    icon = { Icon(Icons.Rounded.Psychology, contentDescription = null) },
+                    selected = state.deepThink,
+                    onClick = {
+                        drawerScope.launch { drawerState.close() }
+                        viewModel.toggleDeepThink()
+                    }
+                )
+                NavigationDrawerItem(
+                    label = { Text("Image studio") },
+                    icon = { Icon(Icons.Rounded.Image, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        drawerScope.launch { drawerState.close() }
+                        showImageStudio = true
+                    }
+                )
+                NavigationDrawerItem(
+                    label = { Text("Cosmos video studio") },
+                    icon = { Icon(Icons.Rounded.Movie, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        drawerScope.launch { drawerState.close() }
+                        showCosmosVideoStudio = true
+                    }
+                )
+                NavigationDrawerItem(
+                    label = { Text("Clear conversation") },
+                    icon = { Icon(Icons.Rounded.ClearAll, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        drawerScope.launch { drawerState.close() }
+                        clearDialogVisible = true
+                    }
+                )
+            }
+        }
+    ) {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
@@ -535,41 +619,19 @@ fun AuraApp(viewModel: ButlerViewModel) {
                     }
                 },
                 actions = {
-                    if (state.selectedTab == AppTab.BUTLER) {
-                        IconButton(onClick = { showChatHub = true }) {
-                            Icon(Icons.Rounded.Forum, contentDescription = "Chats")
-                        }
-                        IconButton(onClick = { showFileTools = true }) {
-                            Icon(Icons.Rounded.Build, contentDescription = "File tools")
-                        }
-                        IconButton(onClick = { viewModel.toggleDeepThink() }) {
-                            Icon(
-                                Icons.Rounded.Psychology,
-                                contentDescription = "Deep think",
-                                tint = if (state.deepThink) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                        IconButton(onClick = { showImageStudio = true }) {
-                            Icon(Icons.Rounded.Image, contentDescription = "Image studio")
-                        }
-                        IconButton(onClick = { showCosmosVideoStudio = true }) {
-                            Icon(Icons.Rounded.Movie, contentDescription = "Cosmos video studio")
-                        }
-                        IconButton(onClick = { clearDialogVisible = true }) {
-                            Icon(Icons.Rounded.ClearAll, contentDescription = "Clear conversation")
-                        }
+                    IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
+                        Icon(Icons.Rounded.Menu, contentDescription = "Open menu")
                     }
                 }
             )
         },
         bottomBar = {
-            NavigationBar(
+            GlassSurface(
                 modifier = Modifier.tilt3D(maxDegrees = 4f),
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+                shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+            ) {
+            NavigationBar(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
             ) {
                 AppTab.entries.forEach { tab ->
                     val (label, icon) = when (tab) {
@@ -587,6 +649,7 @@ fun AuraApp(viewModel: ButlerViewModel) {
                         label = { Text(label) }
                     )
                 }
+            }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHost) }
@@ -671,6 +734,7 @@ fun AuraApp(viewModel: ButlerViewModel) {
                 )
             }
         }
+    }
     }
 
     if (clearDialogVisible) {

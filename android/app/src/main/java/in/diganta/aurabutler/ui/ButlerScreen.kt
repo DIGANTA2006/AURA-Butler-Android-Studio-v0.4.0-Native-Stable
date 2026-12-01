@@ -78,6 +78,9 @@ import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material3.AlertDialog
+import `in`.diganta.aurabutler.ui.glass.GlassSurface
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -374,6 +377,14 @@ internal fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit) {
 
 @Composable
 internal fun ChatBubble(message: ChatMessage) {
+    // Glass bubbles sit on a translucent surface, so their text uses the readable on-surface color.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        ChatBubbleBody(message)
+    }
+}
+
+@Composable
+private fun ChatBubbleBody(message: ChatMessage) {
     val fromUser = message.sender == Sender.USER
     val segments = remember(message.text) { splitChatSegments(message.text) }
 
@@ -381,25 +392,13 @@ internal fun ChatBubble(message: ChatMessage) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start
     ) {
-        Card(
+        GlassSurface(
             modifier = Modifier.fillMaxWidth(0.90f),
             shape = RoundedCornerShape(
                 topStart = 20.dp,
                 topEnd = 20.dp,
                 bottomStart = if (fromUser) 20.dp else 5.dp,
                 bottomEnd = if (fromUser) 5.dp else 20.dp
-            ),
-            colors = CardDefaults.cardColors(
-                containerColor = if (fromUser) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                contentColor = if (fromUser) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
             )
         ) {
             Column(modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) {
