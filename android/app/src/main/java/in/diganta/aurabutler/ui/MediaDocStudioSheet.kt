@@ -292,10 +292,12 @@ fun MediaDocStudioSheet(
                     scope.launch {
                         val outcome = runCatching {
                             if (mode == DocVideoMode.DOC_LAYOUT) {
+                                val rk = `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context)
                                 val layout = NemotronPageElementsClient.detect(
-                                    nvidiaKey = nvidiaKey,
+                                    nvidiaKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(rk.pageElementsApiKey, nvidiaKey),
                                     imageBytes = bytes,
-                                    mimeType = mime
+                                    mimeType = mime,
+                                    endpoint = rk.pageElementsEndpoint
                                 )
                                 val sb = StringBuilder()
                                 sb.append("=== Nemotron Page Elements v3 ===\n")
@@ -331,11 +333,12 @@ fun MediaDocStudioSheet(
                                 }
                                 finalStatus to sb.toString()
                             } else {
+                                val rk = `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context)
                                 val res = MediaReasonerClient.analyze(
                                     mediaBytes = bytes,
                                     mimeType = mime,
                                     prompt = prompt,
-                                    nvidiaKey = nvidiaKey,
+                                    nvidiaKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(rk.cosmosApiKey, nvidiaKey),
                                     geminiKey = geminiKey,
                                     choice = provider
                                 )

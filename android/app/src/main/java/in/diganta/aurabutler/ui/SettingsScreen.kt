@@ -310,9 +310,21 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     var showNotificationAppPicker by remember { mutableStateOf(false) }
     val imageSettings = remember(context) { ImageSettings(context) }
+    val routingKeyStore = remember(context) { `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context) }
     var openAiDraft by remember(imageSettings) { mutableStateOf(imageSettings.openAiKey) }
     var modalUrlDraft by remember(imageSettings) { mutableStateOf(imageSettings.modalEndpoint) }
     var modalTokenDraft by remember(imageSettings) { mutableStateOf(imageSettings.modalToken) }
+    var qwenEditKeyDraft by remember(imageSettings) { mutableStateOf(imageSettings.qwenEditKey) }
+    var qwenEditUrlDraft by remember(imageSettings) { mutableStateOf(imageSettings.qwenEditEndpoint) }
+    var fluxKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.fluxApiKey) }
+    var rivaKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.rivaTranslateApiKey) }
+    var pageElementsKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.pageElementsApiKey) }
+    var pageElementsUrlDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.pageElementsEndpoint) }
+    var cosmosKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.cosmosApiKey) }
+    var speechNimKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.speechNimApiKey) }
+    var speechNimUrlDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.speechNimEndpoint) }
+    var fourCastNetKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.fourCastNetApiKey) }
+    var fourCastNetUrlDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.fourCastNetEndpoint) }
     // Loaded off the main thread so opening Settings never waits on the app scan.
     val notificationApps by produceState<List<Pair<String, String>>>(
         initialValue = emptyList(),
@@ -1241,6 +1253,33 @@ internal fun SettingsScreen(
             }
         }
         item {
+            ModelRoutingKeysCard(
+                hasNvidiaMasterKey = draft.nvidiaApiKey.isNotBlank(),
+                qwenEditKey = qwenEditKeyDraft,
+                onQwenEditKeyChange = { qwenEditKeyDraft = it.take(260) },
+                qwenEditUrl = qwenEditUrlDraft,
+                onQwenEditUrlChange = { qwenEditUrlDraft = it.take(320) },
+                fluxKey = fluxKeyDraft,
+                onFluxKeyChange = { fluxKeyDraft = it.take(260) },
+                rivaKey = rivaKeyDraft,
+                onRivaKeyChange = { rivaKeyDraft = it.take(260) },
+                pageElementsKey = pageElementsKeyDraft,
+                onPageElementsKeyChange = { pageElementsKeyDraft = it.take(260) },
+                pageElementsUrl = pageElementsUrlDraft,
+                onPageElementsUrlChange = { pageElementsUrlDraft = it.take(320) },
+                cosmosKey = cosmosKeyDraft,
+                onCosmosKeyChange = { cosmosKeyDraft = it.take(260) },
+                speechNimKey = speechNimKeyDraft,
+                onSpeechNimKeyChange = { speechNimKeyDraft = it.take(260) },
+                speechNimUrl = speechNimUrlDraft,
+                onSpeechNimUrlChange = { speechNimUrlDraft = it.take(320) },
+                fourCastNetKey = fourCastNetKeyDraft,
+                onFourCastNetKeyChange = { fourCastNetKeyDraft = it.take(260) },
+                fourCastNetUrl = fourCastNetUrlDraft,
+                onFourCastNetUrlChange = { fourCastNetUrlDraft = it.take(320) }
+            )
+        }
+        item {
             ApiKeyChecksCard(
                 draft = draft,
                 openAiKey = openAiDraft,
@@ -1257,6 +1296,17 @@ internal fun SettingsScreen(
                     imageSettings.openAiKey = openAiDraft
                     imageSettings.modalEndpoint = modalUrlDraft
                     imageSettings.modalToken = modalTokenDraft
+                    imageSettings.qwenEditKey = qwenEditKeyDraft
+                    imageSettings.qwenEditEndpoint = qwenEditUrlDraft
+                    routingKeyStore.fluxApiKey = fluxKeyDraft
+                    routingKeyStore.rivaTranslateApiKey = rivaKeyDraft
+                    routingKeyStore.pageElementsApiKey = pageElementsKeyDraft
+                    routingKeyStore.pageElementsEndpoint = pageElementsUrlDraft
+                    routingKeyStore.cosmosApiKey = cosmosKeyDraft
+                    routingKeyStore.speechNimApiKey = speechNimKeyDraft
+                    routingKeyStore.speechNimEndpoint = speechNimUrlDraft
+                    routingKeyStore.fourCastNetApiKey = fourCastNetKeyDraft
+                    routingKeyStore.fourCastNetEndpoint = fourCastNetUrlDraft
                     onSave(draft)
                 },
                 modifier = Modifier

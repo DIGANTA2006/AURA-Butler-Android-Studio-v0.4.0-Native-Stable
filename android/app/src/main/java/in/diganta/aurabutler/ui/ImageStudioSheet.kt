@@ -351,7 +351,7 @@ fun ImageStudioSheet(
                                     ImageGenerator.generate(
                                         context = context,
                                         settings = settings,
-                                        nvidiaKey = nvidiaKey,
+                                        nvidiaKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(`in`.diganta.aurabutler.data.ModelRoutingKeyStore(context).fluxApiKey, nvidiaKey),
                                         request = ImageRequest(
                                             prompt = prompt.trim(),
                                             width = aspect.width,

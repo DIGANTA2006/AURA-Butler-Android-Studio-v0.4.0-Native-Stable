@@ -44,7 +44,8 @@ object NemotronPageElementsClient {
     suspend fun detect(
         nvidiaKey: String,
         imageBytes: ByteArray,
-        mimeType: String
+        mimeType: String,
+        endpoint: String = ENDPOINT
     ): PageElementsResult = withContext(Dispatchers.IO) {
         val cleanKey = nvidiaKey.trim()
         require(cleanKey.isNotBlank()) { "Add your NVIDIA API key in Settings first." }
@@ -58,7 +59,8 @@ object NemotronPageElementsClient {
         val b64 = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
         val payload = """{"input":[{"type":"image_url","url":"data:$normMime;base64,$b64"}]}"""
 
-        val connection = URL(ENDPOINT).openConnection() as HttpURLConnection
+        val targetUrl = endpoint.trim().ifBlank { ENDPOINT }
+        val connection = URL(targetUrl).openConnection() as HttpURLConnection
         val (status, respBody) = try {
             connection.requestMethod = "POST"
             connection.doOutput = true
