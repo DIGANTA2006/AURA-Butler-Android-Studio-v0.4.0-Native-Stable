@@ -501,6 +501,7 @@ fun AuraApp(viewModel: ButlerViewModel) {
     ImageStudioSheet(
         visible = showImageStudio,
         nvidiaKey = state.settings.nvidiaApiKey,
+        geminiKey = state.settings.geminiApiKey,
         cloudAllowed = state.settings.aiEnabled && state.settings.operatingMode != OperatingMode.DEVICE_ONLY,
         onDismiss = { showImageStudio = false }
     )
