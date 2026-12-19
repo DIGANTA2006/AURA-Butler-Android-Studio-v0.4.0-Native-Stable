@@ -426,19 +426,65 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun approveAction(action: ButlerAction) {
-        // Only an action that is still pending may run. A repeated tap or a stale permission
-        // callback finds the action already claimed and does nothing.
-        val pendingAction = _uiState.value.pendingActions.firstOrNull { it.id == action.id } ?: return
+    /**
+     * Atomically consumes a pending approval. Concurrent callbacks with the same ID
+     * can therefore obtain the action at most once.
+     */
+    private fun claimPendingAction(
+        actionId: String,
+        allowedKinds: Set<ActionKind>? = null
+    ): ButlerAction? {
+        while (true) {
+            val current = _uiState.value
+            val pending = current.pendingActions.firstOrNull { it.id == actionId } ?: return null
+            if (allowedKinds != null && pending.kind !in allowedKinds) return null
 
-        if (pendingAction.isExpired()) {
+            val next = current.copy(
+                pendingActions = current.pendingActions.filterNot { it.id == actionId }
+            )
+            if (_uiState.compareAndSet(current, next)) return pending
+        }
+    }
+
+    fun approveAction(action: ButlerAction) {
+        val candidate = _uiState.value.pendingActions.firstOrNull { it.id == action.id } ?: return
+        if (
+            candidate.kind == ActionKind.REMINDER &&
+            !_uiState.value.settings.backgroundReminders
+        ) {
             _uiState.update {
                 it.copy(
-                    pendingActions = it.pendingActions.filterNot { item -> item.id == pendingAction.id },
-                    transientMessage = "That approval expired. Ask AURA to prepare the action again."
+                    transientMessage =
+                        "Enable background reminders in Settings before scheduling this reminder."
+                )
+            }
+            return
+        }
+
+        // Consume the exact current action with a compare-and-set. A second callback
+        // cannot claim the same ID, even when both callbacks run concurrently.
+        val pendingAction = claimPendingAction(action.id) ?: return
+        store.savePendingActionsBlocking(_uiState.value.pendingActions)
+
+        if (pendingAction.kind == ActionKind.REMINDER && !_uiState.value.settings.backgroundReminders) {
+            // Settings changed while the action was being claimed; restore the card
+            // rather than silently consuming an action the owner cannot currently use.
+            _uiState.update { current ->
+                if (current.pendingActions.any { it.id == pendingAction.id }) current
+                else current.copy(
+                    pendingActions = current.pendingActions + pendingAction,
+                    transientMessage =
+                        "Enable background reminders in Settings before scheduling this reminder."
                 )
             }
             store.savePendingActionsBlocking(_uiState.value.pendingActions)
+            return
+        }
+
+        if (pendingAction.isExpired()) {
+            _uiState.update {
+                it.copy(transientMessage = "That approval expired. Ask AURA to prepare the action again.")
+            }
             viewModelScope.launch {
                 audit.record(
                     "action.expired",
@@ -460,12 +506,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
 
         if (capabilityPolicy.evaluate(pendingAction, confirmed = true) == PolicyDecision.DENY) {
             _uiState.update {
-                it.copy(
-                    pendingActions = it.pendingActions.filterNot { item -> item.id == pendingAction.id },
-                    transientMessage = "AURA blocked this action under the local safety policy."
-                )
+                it.copy(transientMessage = "AURA blocked this action under the local safety policy.")
             }
-            store.savePendingActionsBlocking(_uiState.value.pendingActions)
             viewModelScope.launch {
                 audit.record(
                     "action.denied",
@@ -485,27 +527,6 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
 
-        if (
-            pendingAction.kind == ActionKind.REMINDER &&
-            !_uiState.value.settings.backgroundReminders
-        ) {
-            _uiState.update {
-                it.copy(
-                    transientMessage =
-                        "Enable background reminders in Settings before scheduling this reminder."
-                )
-            }
-            return
-        }
-
-        // Claim the approval before any external side effect: the approved action leaves the pending list
-        // and that change is persisted first. A repeated callback or a process restart then cannot
-        // run the same approved action again (at-most-once execution).
-        _uiState.update { current ->
-            current.copy(pendingActions = current.pendingActions.filterNot { it.id == pendingAction.id })
-        }
-        store.savePendingActionsBlocking(_uiState.value.pendingActions)
-
         when (val result = actionExecutor.execute(pendingAction)) {
             is ExecutionResult.Success -> {
                 _uiState.update { current ->
@@ -519,7 +540,6 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         )
                     ).takeLast(100)
                     current.copy(
-                        pendingActions = current.pendingActions.filterNot { it.id == pendingAction.id },
                         reminders = reminders,
                         actionHistory = history,
                         transientMessage = result.detail
@@ -527,7 +547,6 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 store.saveRemindersBlocking(_uiState.value.reminders)
                 store.saveHistoryBlocking(_uiState.value.actionHistory)
-                store.savePendingActionsBlocking(_uiState.value.pendingActions)
                 viewModelScope.launch {
                     audit.record(
                         "action.approved",
@@ -552,14 +571,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
 
             is ExecutionResult.Failure -> {
                 _uiState.update {
-                    it.copy(
-                        pendingActions = it.pendingActions.filterNot { item ->
-                            item.id == pendingAction.id
-                        },
-                        transientMessage = result.reason
-                    )
+                    it.copy(transientMessage = result.reason)
                 }
-                store.savePendingActionsBlocking(_uiState.value.pendingActions)
                 viewModelScope.launch {
                     audit.record(
                         "action.failed",
@@ -581,21 +594,15 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun beginPrivateAnalysisAction(action: ButlerAction): ButlerAction? {
-        // Activity-result callbacks can arrive after an approval was removed or expired.
-        // Always use the canonical pending object, never a callback's supplied payload.
-        val pendingAction = _uiState.value.pendingActions.firstOrNull { it.id == action.id }
-            ?: return null
-        val privateAnalysisKinds = setOf(
+        val allowedKinds = setOf(
             ActionKind.ANALYZE_IMAGE,
             ActionKind.ANALYZE_SCREEN,
             ActionKind.CAPTURE_SCREEN
         )
-        if (pendingAction.kind !in privateAnalysisKinds) {
-            _uiState.update {
-                it.copy(transientMessage = "That approval is not for image or screen analysis.")
-            }
-            return null
-        }
+        // Atomically consume only a matching image/screen approval. Stale or duplicate
+        // activity callbacks cannot reuse the same permission grant or change its payload.
+        val pendingAction = claimPendingAction(action.id, allowedKinds) ?: return null
+        store.savePendingActionsBlocking(_uiState.value.pendingActions)
 
         val safety = ActionSafetyPolicy.check(pendingAction)
         val capabilityDenied =
@@ -607,18 +614,19 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 "AURA blocked this private-analysis request under the local safety policy."
             }
             _uiState.update { current ->
-                current.copy(
-                    pendingActions = current.pendingActions.filterNot { it.id == pendingAction.id },
-                    transientMessage = rejectionReason
+                current.copy(transientMessage = rejectionReason)
+            }
+            viewModelScope.launch {
+                audit.record(
+                    if (!safety.allowed) "action.expired_or_unsafe" else "action.denied",
+                    mapOf("kind" to pendingAction.kind.name, "title" to pendingAction.title)
                 )
             }
-            store.savePendingActionsBlocking(_uiState.value.pendingActions)
             return null
         }
 
         _uiState.update { current ->
             current.copy(
-                pendingActions = current.pendingActions.filterNot { it.id == pendingAction.id },
                 actionHistory = (
                     current.actionHistory + ActionHistoryItem(
                         title = pendingAction.title,
@@ -629,7 +637,6 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 transientMessage = "Android will now ask you what to share."
             )
         }
-        store.savePendingActionsBlocking(_uiState.value.pendingActions)
         store.saveHistoryBlocking(_uiState.value.actionHistory)
         return pendingAction
     }
