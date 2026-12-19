@@ -132,7 +132,7 @@ class SpeechTaskManager(
                 }
 
                 // Segment the text into sentences/clauses
-                val segments = segmentText(cleanText)
+                val segments = SpeechTaskManager.segmentText(cleanText)
                 val task = SpeechTask(
                     fullText = cleanText,
                     segments = segments,
@@ -347,58 +347,58 @@ class SpeechTaskManager(
         stateMachine.safeTransition(AuraRuntimeState.IDLE, "speech task completed")
     }
 
-    /** Segment text into sentences/clauses for checkpoint granularity */
-    private fun segmentText(text: String): List<SpeechSegment> {
-        val segments = mutableListOf<SpeechSegment>()
-        var segmentIndex = 0
-
-        // Split on sentence boundaries (., !, ?) followed by space or end
-        val sentenceRegex = Regex("""([.!?।]+)\s+""")
-        val matches = sentenceRegex.findAll(text).toList()
-
-        if (matches.isEmpty()) {
-            // Single segment
-            segments.add(SpeechSegment(text, 0, text.length, 0))
-        } else {
-            var lastEnd = 0
-            for (match in matches) {
-                val endIndex = match.range.last + 1
-                val segmentText = text.substring(lastEnd, endIndex).trim()
-                if (segmentText.isNotBlank()) {
-                    segments.add(SpeechSegment(
-                        text = segmentText,
-                        startCharIndex = lastEnd,
-                        endCharIndex = endIndex,
-                        segmentIndex = segmentIndex++
-                    ))
-                }
-                lastEnd = endIndex
-            }
-
-            // Handle trailing text after last punctuation
-            if (lastEnd < text.length) {
-                val segmentText = text.substring(lastEnd).trim()
-                if (segmentText.isNotBlank()) {
-                    segments.add(SpeechSegment(
-                        text = segmentText,
-                        startCharIndex = lastEnd,
-                        endCharIndex = text.length,
-                        segmentIndex = segmentIndex
-                    ))
-                }
-            }
-        }
-
-        // Explicit if-else for Kotlin control flow analysis
-        return if (segments.isEmpty()) {
-            listOf(SpeechSegment(text, 0, text.length, 0))
-        } else {
-            segments
-        }
-    }
-
     companion object {
         private const val TAG = "AuraSpeechTaskManager"
         private const val MAX_SPEECH_CHARS = 1_500
+
+        /** Pure segmentation shared by the speech runtime and JVM unit tests. */
+        internal fun segmentText(text: String): List<SpeechSegment> {
+            val segments = mutableListOf<SpeechSegment>()
+            var segmentIndex = 0
+
+            // Split on sentence boundaries (., !, ?) followed by space or end
+            val sentenceRegex = Regex("""([.!?।]+)\s+""")
+            val matches = sentenceRegex.findAll(text).toList()
+
+            if (matches.isEmpty()) {
+                // Single segment
+                segments.add(SpeechSegment(text, 0, text.length, 0))
+            } else {
+                var lastEnd = 0
+                for (match in matches) {
+                    val endIndex = match.range.last + 1
+                    val segmentText = text.substring(lastEnd, endIndex).trim()
+                    if (segmentText.isNotBlank()) {
+                        segments.add(SpeechSegment(
+                            text = segmentText,
+                            startCharIndex = lastEnd,
+                            endCharIndex = endIndex,
+                            segmentIndex = segmentIndex++
+                        ))
+                    }
+                    lastEnd = endIndex
+                }
+
+                // Handle trailing text after last punctuation
+                if (lastEnd < text.length) {
+                    val segmentText = text.substring(lastEnd).trim()
+                    if (segmentText.isNotBlank()) {
+                        segments.add(SpeechSegment(
+                            text = segmentText,
+                            startCharIndex = lastEnd,
+                            endCharIndex = text.length,
+                            segmentIndex = segmentIndex
+                        ))
+                    }
+                }
+            }
+
+            // Explicit if-else for Kotlin control flow analysis
+            return if (segments.isEmpty()) {
+                listOf(SpeechSegment(text, 0, text.length, 0))
+            } else {
+                segments
+            }
+        }
     }
 }
