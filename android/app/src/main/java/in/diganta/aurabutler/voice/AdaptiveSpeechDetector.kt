@@ -86,6 +86,16 @@ class AdaptiveSpeechDetector(
         }
     }
 
+    /** Reset the detector for a new capture session */
+    fun reset() {
+        totalSamples = 0
+        speechCandidateSamples = 0
+        silentSamples = 0
+        noiseFloor = 0.0025f
+        noiseObservations = 0
+        heardSpeech = false
+    }
+
     enum class Decision {
         CONTINUE,
         END_OF_SPEECH,

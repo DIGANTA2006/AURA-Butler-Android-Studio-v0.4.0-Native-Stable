@@ -132,7 +132,7 @@ object ButlerSystemPrompt {
     }
 
     /**
-     * Private Qwen is the owner's own reasoning endpoint, so recent chat turns
+     * OpenAI-compatible endpoint is the owner's own reasoning endpoint, so recent chat turns
      * are allowed there by default. External Gemini/Groq providers receive
      * history only when the owner enables private-context sharing.
      */

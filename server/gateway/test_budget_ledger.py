@@ -81,6 +81,72 @@ class TestBudgetLedger:
         with pytest.raises(ValueError):
             self.ledger.reserve("user1", "unknown", 1, "req-1")
 
+
+    def test_pending_reservations_are_counted_before_commit(self):
+        self.ledger.reserve("user1", "text", 7, "req-1")
+        with pytest.raises(BudgetExhaustedError):
+            self.ledger.reserve("user1", "text", 4, "req-2")
+        assert self.ledger.get_reserved("user1", "text") == 7
+        assert self.ledger.get_remaining("user1", "text") == 3
+
+    def test_concurrent_reservations_cannot_exceed_daily_limit(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        def attempt(index):
+            try:
+                self.ledger.reserve("user-concurrent", "text", 3, f"req-{index}")
+                return True
+            except BudgetExhaustedError:
+                return False
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            results = list(pool.map(attempt, range(12)))
+        assert sum(results) == 3
+        assert self.ledger.get_reserved("user-concurrent", "text") == 9
+
+    def test_daily_spend_rolls_over_at_utc_day_boundary(self):
+        import time
+        day = (time.time() // 86400) * 86400
+        self.ledger._day_start_ts = lambda: day
+        entry = self.ledger.reserve("user1", "text", 8, "req-old-day")
+        self.ledger.commit(entry.id)
+        assert self.ledger.get_spent("user1", "text") == 8
+
+        self.ledger._day_start_ts = lambda: day + 86400
+        assert self.ledger.get_spent("user1", "text") == 0
+        next_day = self.ledger.reserve("user1", "text", 8, "req-new-day")
+        assert next_day.state == "RESERVED"
+
+    def test_invalid_amount_rejected_even_when_ledger_called_directly(self):
+        for amount in (0, -1, True):
+            with pytest.raises(ValueError):
+                self.ledger.reserve("user1", "text", amount, f"req-{amount}")
+
+
+    def test_reserve_is_idempotent_for_repeated_request_id(self):
+        first = self.ledger.reserve("user1", "text", 4, "same-request", {"job": "chat"})
+        retry = self.ledger.reserve("user1", "text", 4, "same-request", {"job": "chat"})
+        assert retry.id == first.id
+        assert retry.metadata == {"job": "chat"}
+        assert self.ledger.get_reserved("user1", "text") == 4
+
+    def test_request_id_cannot_be_reused_with_different_parameters(self):
+        self.ledger.reserve("user1", "text", 4, "same-request")
+        with pytest.raises(ValueError, match="different budget parameters"):
+            self.ledger.reserve("user1", "text", 5, "same-request")
+
+    def test_expired_reservation_is_released_when_budget_is_read(self):
+        entry = self.ledger.reserve("user1", "text", 7, "req-expired")
+        entry.expires_at = 0
+        assert self.ledger.get_remaining("user1", "text") == 10
+        assert entry.state == "EXPIRED"
+
+    def test_metadata_is_limited_and_json_serializable(self):
+        with pytest.raises(ValueError, match="4 KB"):
+            self.ledger.reserve("user1", "text", 1, "req-large-meta", {"payload": "x" * 5000})
+        with pytest.raises(ValueError, match="JSON-compatible"):
+            self.ledger.reserve("user1", "text", 1, "req-bad-meta", {"payload": object()})
+
     def test_get_remaining(self):
         """Get remaining budget."""
         entry = self.ledger.reserve("user1", "text", 3, "req-1")

@@ -1,0 +1,14 @@
+AURA audited repair package installed.
+Installed at: 2026-12-02 17:54:44 +05:30
+Source package SHA256: b99279f57349a171c1a1c024f764f7b320d1177dab58008e3a79adfdbb392404
+Manifest files verified: 673
+Previous complete project backup: E:\MY PROJECT FOLDER\AURA PROJECT\_AURA_FULL_BACKUP_BEFORE_REPAIRED_20261202_175430
+Local Git/config/model items preserved into the new tree: 10
+
+The full previous project remains in the backup folder. Local source edits/conflicts not in the audited package are preserved there.
+No Git commit, push, reset, or public repository change was performed.
+
+Next checks from the project root:
+  python -B -m pytest -q -p no:cacheprovider server/gateway server/voip server/image
+  cd android
+  .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --no-daemon

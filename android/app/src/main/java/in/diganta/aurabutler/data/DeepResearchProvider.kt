@@ -4,210 +4,449 @@ import `in`.diganta.aurabutler.analyzer.ResearchResult
 import `in`.diganta.aurabutler.analyzer.ResearchSource
 import `in`.diganta.aurabutler.model.ButlerSettings
 import `in`.diganta.aurabutler.runtime.AiWorkload
+import `in`.diganta.aurabutler.runtime.ResponseQualityGate
 import `in`.diganta.aurabutler.runtime.SafeEndpointValidator
 import `in`.diganta.aurabutler.runtime.SecretRedactor
 import `in`.diganta.aurabutler.runtime.StudentBudgetGuard
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
-
-internal data class LiteResearchEvidence(
-    val packet: String,
-    val sources: List<ResearchSource>,
-    val fetchedCount: Int
-) {
-    fun sourceOnlyFormatted(): String = buildString {
-        append(
-            "AURA switched to private Lite Search because the full research path was unavailable or its daily research budget was exhausted. "
-        )
-        append(
-            "I could not spend another private-Qwen text request, so I am showing the current source evidence directly instead of inventing a summary."
-        )
-        if (sources.isNotEmpty()) {
-            append("\n\nSources:\n")
-            sources.forEach { source ->
-                append("[S")
-                append(source.index)
-                append("] ")
-                append(source.title.ifBlank { source.url })
-                append(" - ")
-                append(source.url)
-                append('\n')
-            }
-        }
-    }.trim()
-}
-
 /**
- * Private deep-research client for AURA's Modal ResearchGateway.
- *
- * Search/fetch work runs in the cloud gateway. Qwen3 8B is invoked only for
- * planning, synthesis and the optional verification pass. The phone sends the
- * research question plus the selected depth; it never sends the Hugging Face token.
+ * Deep research provider using GNews for live sources + Nemotron 3 Ultra / Gemini for synthesis.
+ * No Modal/Aura Cloud dependencies. All direct API calls with proper key management.
  */
 class DeepResearchProvider {
+
+    companion object {
+        private const val CONNECT_TIMEOUT_MS = 20_000
+        private const val QUICK_READ_TIMEOUT_MS = 60_000
+        private const val STANDARD_READ_TIMEOUT_MS = 90_000
+        private const val DEEP_READ_TIMEOUT_MS = 180_000
+        private const val EXHAUSTIVE_READ_TIMEOUT_MS = 300_000
+        private const val LITE_READ_TIMEOUT_MS = 60_000
+        private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+        private const val MAX_QUERY_CHARS = 5_000
+        private const val MAX_ANSWER_CHARS = 200_000
+        private const val MAX_SOURCES = 50
+        private const val MAX_NEWS_SOURCES = 15
+        private const val MAX_SOURCE_EXCERPT_CHARS = 3000
+        private const val MAX_LITE_EXCERPT_CHARS = 5_000
+        private const val MAX_LITE_PACKET_CHARS = 100_000
+
+        fun isConfigured(settings: ButlerSettings): Boolean =
+            settings.researchEnabled &&
+                settings.aiEnabled &&
+                (settings.nvidiaApiKey.isNotBlank() || settings.geminiApiKey.isNotBlank())
+
+        fun normalizeMode(value: String): String = when (value.trim().lowercase()) {
+            "quick" -> "quick"
+            "deep" -> "deep"
+            "exhaustive" -> "exhaustive"
+            else -> "standard"
+        }
+
+        fun requestedModeFromMessage(message: String, fallback: String): String {
+            val normalized = message.lowercase()
+            return when {
+                normalized.startsWith("quick research ") -> "quick"
+                normalized.startsWith("exhaustive research ") -> "exhaustive"
+                normalized.startsWith("deep research ") -> "deep"
+                else -> normalizeMode(fallback)
+            }
+        }
+    }
+
     suspend fun research(
         query: String,
         settings: ButlerSettings,
         requestedMode: String? = null
     ): ResearchResult = withContext(Dispatchers.IO) {
-        check(isConfigured(settings)) {
-            "Enable private deep research and add your AURA cloud token in Settings."
-        }
+        check(settings.aiEnabled) { "Enable optional AI in Settings to use deep research." }
+        check(settings.researchEnabled) { "Enable deep research in Settings." }
 
         val safeQuery = SecretRedactor.redact(query, MAX_QUERY_CHARS).trim()
         require(safeQuery.length >= 3) { "Please give me a research topic." }
 
-        val endpoint = SafeEndpointValidator.normalizeOrDefault(
-            settings.researchEndpoint,
-            DEFAULT_ENDPOINT
-        )
-        val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.RESEARCH, endpoint)
-        if (!budgetLease.allowed) throw IOException(budgetLease.message)
-        val mode = normalizeMode(requestedMode ?: settings.researchMode)
-        val language = when (settings.speechLanguage.lowercase()) {
-            "bn" -> "bn"
-            "hi" -> "hi"
-            "en" -> "en"
-            else -> "all"
+        // Step 1: Fetch live news sources from GNews
+        val newsProvider = FreeNewsProvider()
+        val newsBatch = newsProvider.fetch(settings, safeQuery, MAX_NEWS_SOURCES)
+        val sources = newsBatch.stories.mapIndexed { index, story ->
+            ResearchSource(index + 1, story.title.ifBlank { story.url }, story.url)
+        }.take(MAX_SOURCES)
+
+        // Step 2: Build evidence packet from GNews results
+        val evidencePacket = StringBuilder()
+        evidencePacket.append("Research query: ").append(safeQuery).append("\n\n")
+        evidencePacket.append("Live sources (GNews):\n")
+        newsBatch.stories.take(MAX_SOURCES).forEachIndexed { index, story ->
+            evidencePacket.append("[S").append(index + 1).append("] ")
+            evidencePacket.append(story.title.ifBlank { story.url }).append(" - ").append(story.url).append("\n")
+            val summary = story.description.ifBlank { story.content }.take(MAX_SOURCE_EXCERPT_CHARS)
+            if (summary.isNotBlank()) {
+                evidencePacket.append("Summary: ").append(summary).append("\n")
+            }
+            if (story.publishedAtEpochMs != null) {
+                evidencePacket.append("Published: ")
+                evidencePacket.append(java.time.Instant.ofEpochMilli(story.publishedAtEpochMs!!).toString())
+                evidencePacket.append("\n")
+            }
+            evidencePacket.append("\n")
         }
 
-        val body = JSONObject()
-            .put("query", safeQuery)
-            .put("mode", mode)
-            .put("language", language)
+        // Step 3: Synthesize with Nemotron 3 Ultra (preferred) or Gemini
+        val synthesisResult = synthesizeWithBestProvider(
+            query = safeQuery,
+            evidence = evidencePacket.toString(),
+            settings = settings,
+            mode = normalizeMode(requestedMode ?: settings.researchMode)
+        )
+
+        val allSources = synthesisResult.sources + sources
+        ResearchResult(
+            answer = synthesisResult.answer,
+            sources = allSources.distinctBy { it.url },
+            queries = listOf(safeQuery)
+        )
+    }
+
+    private data class SynthesisResult(
+        val answer: String,
+        val sources: List<ResearchSource>
+    )
+
+    private suspend fun synthesizeWithBestProvider(
+        query: String,
+        evidence: String,
+        settings: ButlerSettings,
+        mode: String
+    ): SynthesisResult {
+        // Try Nemotron 3 Ultra first (via NvidiaAiProvider)
+        val modelRoutingStore = `in`.diganta.aurabutler.data.ModelRoutingKeyStore(
+            `in`.diganta.aurabutler.AuraApplication.instance ?: throw IOException("App context not available")
+        )
+        val nvidiaReady = NvidiaAiProvider.isChatReady(modelRoutingStore, settings)
+        val geminiReady = settings.geminiApiKey.isNotBlank()
+
+        val systemPrompt = buildSystemPrompt(mode, settings)
+        val userPrompt = buildUserPrompt(query, evidence, mode)
+
+        // Try NVIDIA Nemotron 3 Ultra
+        if (nvidiaReady) {
+            try {
+                return withContext(Dispatchers.IO) {
+                    synthesizeWithNvidia(systemPrompt, userPrompt, settings, modelRoutingStore, mode)
+                }
+            } catch (e: Exception) {
+                // Fall through to Gemini
+            }
+        }
+
+        // Try Gemini
+        if (geminiReady) {
+            try {
+                return withContext(Dispatchers.IO) {
+                    synthesizeWithGemini(systemPrompt, userPrompt, settings, mode)
+                }
+            } catch (e: Exception) {
+                // Fall through to evidence-only
+            }
+        }
+
+        // Fallback: return evidence with source list
+        val fallbackSources = parseSourcesFromEvidence(evidence)
+        return SynthesisResult(
+            answer = "AURA gathered live sources via GNews but could not synthesize with Nemotron or Gemini. " +
+                "Please configure a NVIDIA or Gemini API key in Settings for full research synthesis.\n\n" +
+                formatSourcesForDisplay(fallbackSources),
+            sources = fallbackSources
+        )
+    }
+
+    private suspend fun synthesizeWithNvidia(
+        systemPrompt: String,
+        userPrompt: String,
+        settings: ButlerSettings,
+        modelRoutingStore: ModelRoutingKeyStore,
+        mode: String
+    ): SynthesisResult {
+        val key = ModelRoutingKeyStore.resolveKey(
+            modelRoutingStore.nemotronApiKey.orEmpty(),
+            settings.nvidiaApiKey
+        )
+        require(key.isNotBlank()) { "NVIDIA key required" }
+
+        val model = NvidiaRules.CHAT_MODEL
+        val endpoint = SafeEndpointValidator.normalizeOpenAiEndpoint(
+            "https://integrate.api.nvidia.com/v1/chat/completions"
+        )
+
+        val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.RESEARCH, endpoint)
+        if (!budgetLease.allowed) throw IOException(budgetLease.message)
 
         try {
+            val body = JSONObject()
+                .put("model", model)
+                .put("messages", JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", systemPrompt))
+                    .put(JSONObject().put("role", "user").put("content", userPrompt))
+                )
+                .put("temperature", 0.1)
+                .put("max_tokens", when (mode) {
+                    "quick" -> 8192
+                    "deep" -> 32768
+                    "exhaustive" -> 65536
+                    else -> 16384
+                })
+                .put("top_p", 0.95)
+                .put("stream", false)
+                .put("chat_template_kwargs", JSONObject().put("enable_thinking", mode in setOf("deep", "reflective")))
+
             val response = SafeHttpClient.postJsonFollowingTrustedRedirects(
                 endpoint = endpoint,
                 body = body.toString(),
-                bearerToken = settings.localAiApiKey,
-                userAgent = "AURA-Butler-Android/0.17.2",
-                connectTimeoutMs = CONNECT_TIMEOUT_MS,
-                readTimeoutMs = readTimeoutFor(mode),
-                maxResponseBytes = MAX_RESPONSE_BYTES,
-                maxRedirects = 12
+                bearerToken = key,
+                userAgent = "AURA-Butler-Android/0.21.0",
+                connectTimeoutMs = 15000,
+                readTimeoutMs = when (mode) {
+                    "quick" -> 90000
+                    "deep" -> 180000
+                    "exhaustive" -> 300000
+                    else -> 120000
+                },
+                maxResponseBytes = 8 * 1024 * 1024,
+                maxRedirects = 3
             )
-        val status = response.status
-        val responseText = response.body
-        if (status !in 200..299) {
-            val detail = runCatching {
-                JSONObject(responseText).optString("detail")
-            }.getOrDefault("")
-            throw IOException(
-                when (status) {
-                    401, 403 -> "Private research rejected the AURA cloud token."
-                    408, 504 -> "Private research is still running or warming up. Try Standard or Quick mode."
-                    429 -> detail.takeIf { it.contains("budget", ignoreCase = true) }
-                        ?: "Private research is busy. Try again shortly."
-                    502, 503 -> detail.ifBlank {
-                        "Private research search service is temporarily unavailable."
-                    }.let { SecretRedactor.redact(it, 320) }
-                    else -> detail.ifBlank {
-                        "Private research returned HTTP $status."
-                    }.let { SecretRedactor.redact(it, 320) }
-                }
-            )
-        }
 
-            val result = parseResult(responseText)
+            if (response.status !in 200..299) {
+                throw IOException("NVIDIA Nemotron returned HTTP ${response.status}")
+            }
+
+            val content = JSONObject(response.body)
+                .getJSONArray("choices")
+                .getJSONObject(0)
+                .getJSONObject("message")
+                .getString("content")
+
+            val formatted = ResponseQualityGate.forDisplay(content, settings.responseStyle)
             StudentBudgetGuard.commit(budgetLease)
-            result
-        } catch (error: Exception) {
+
+            return SynthesisResult(
+                answer = formatted.take(MAX_ANSWER_CHARS),
+                sources = emptyList() // Sources already in evidence
+            )
+        } catch (e: Exception) {
             StudentBudgetGuard.release(budgetLease)
-            throw error
+            throw e
         }
     }
 
+    private suspend fun synthesizeWithGemini(
+        systemPrompt: String,
+        userPrompt: String,
+        settings: ButlerSettings,
+        mode: String
+    ): SynthesisResult {
+        val key = settings.geminiApiKey.trim()
+        require(key.isNotBlank()) { "Gemini key required" }
+
+        val model = settings.geminiModel.trim().ifBlank { "gemini-3.5-flash-lite" }
+        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
+
+        val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.RESEARCH, endpoint)
+        if (!budgetLease.allowed) throw IOException(budgetLease.message)
+
+        try {
+            val body = JSONObject()
+                .put(
+                    "systemInstruction",
+                    JSONObject().put(
+                        "parts",
+                        JSONArray().put(JSONObject().put("text", systemPrompt))
+                    )
+                )
+                .put(
+                    "contents",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("parts", JSONArray().put(JSONObject().put("text", userPrompt)))
+                    )
+                )
+                .put("generationConfig", JSONObject()
+                    .put("temperature", 0.1)
+                    .put("maxOutputTokens", when (mode) {
+                        "quick" -> 8192
+                        "deep" -> 32768
+                        "exhaustive" -> 65536
+                        else -> 16384
+                    })
+                    .put("topP", 0.95)
+                    .put("topK", 40)
+                )
+                .put("safetySettings", JSONArray().apply {
+                    put(JSONObject().put("category", "HARM_CATEGORY_HARASSMENT").put("threshold", "BLOCK_ONLY_HIGH"))
+                    put(JSONObject().put("category", "HARM_CATEGORY_HATE_SPEECH").put("threshold", "BLOCK_ONLY_HIGH"))
+                    put(JSONObject().put("category", "HARM_CATEGORY_SEXUALLY_EXPLICIT").put("threshold", "BLOCK_ONLY_HIGH"))
+                    put(JSONObject().put("category", "HARM_CATEGORY_DANGEROUS_CONTENT").put("threshold", "BLOCK_ONLY_HIGH"))
+                })
+
+            val response = SafeHttpClient.postJson(
+                endpoint = endpoint,
+                body = body.toString(),
+                userAgent = "AURA-Butler-Android/0.21.0",
+                connectTimeoutMs = 15000,
+                readTimeoutMs = when (mode) {
+                    "quick" -> 90000
+                    "deep" -> 180000
+                    "exhaustive" -> 300000
+                    else -> 120000
+                },
+                maxResponseBytes = 8 * 1024 * 1024
+            )
+
+            if (response.status !in 200..299) {
+                throw IOException("Gemini returned HTTP ${response.status}")
+            }
+
+            val content = JSONObject(response.body)
+                .getJSONArray("candidates")
+                .getJSONObject(0)
+                .getJSONObject("content")
+                .getJSONArray("parts")
+                .getJSONObject(0)
+                .getString("text")
+
+            val formatted = ResponseQualityGate.forDisplay(content, settings.responseStyle)
+            StudentBudgetGuard.commit(budgetLease)
+
+            return SynthesisResult(
+                answer = formatted.take(MAX_ANSWER_CHARS),
+                sources = emptyList()
+            )
+        } catch (e: Exception) {
+            StudentBudgetGuard.release(budgetLease)
+            throw e
+        }
+    }
+
+    private fun buildSystemPrompt(mode: String, settings: ButlerSettings): String {
+        val depthInstruction = when (mode) {
+            "quick" -> "Provide a concise, well-structured answer with key findings and 3-5 source citations."
+            "deep" -> "Provide a thorough analysis with multiple perspectives, uncertainty assessment, and 8-12 source citations."
+            "exhaustive" -> "Provide an exhaustive research report with comprehensive coverage, methodology notes, and 15+ source citations."
+            else -> "Provide a standard research answer with balanced coverage and 5-8 source citations."
+        }
+        return """
+            ${`in`.diganta.aurabutler.data.AuraIdentity.systemIdentity()}
+            You are AURA's deep research module. You receive live evidence gathered from GNews.
+            Synthesize a grounded answer using ONLY the provided evidence. Cite sources inline as [S1], [S2], etc.
+            $depthInstruction
+            Structure: Executive Summary → Key Findings → Details → Uncertainty → Bottom Line.
+            ${`in`.diganta.aurabutler.data.ButlerSystemPrompt.languageInstruction(settings.speechLanguage)}
+        """.trimIndent()
+    }
+
+    private fun buildUserPrompt(query: String, evidence: String, mode: String): String {
+        return """
+            Research Query: $query
+            Mode: $mode
+
+            Evidence from GNews (live sources):
+            $evidence
+
+            Synthesize a grounded answer using only this evidence. Cite sources as [S1], [S2], etc.
+        """.trimIndent()
+    }
+
+    private fun parseSourcesFromEvidence(evidence: String): List<ResearchSource> {
+        val sources = mutableListOf<ResearchSource>()
+        val lines = evidence.lines().toList()
+        var index = 0
+        for (line in lines) {
+            val match = Regex("\\[S(\\d+)\\]\\s*(.+?)\\s*-\\s*(https?://\\S+)").matchEntire(line)
+            if (match != null) {
+                index++
+                sources.add(ResearchSource(index, match.groupValues[2], match.groupValues[3]))
+            }
+        }
+        return sources
+    }
+
+    private fun formatSourcesForDisplay(sources: List<ResearchSource>): String {
+        if (sources.isEmpty()) return "No sources available."
+        return sources.joinToString("\n") { "[S${it.index}] ${it.title} - ${it.url}" }
+    }
+
+    // ===== BACKWARD COMPATIBILITY FOR UnifiedAnalyzerEngine =====
 
     /**
-     * CPU-only/private-search fallback. This endpoint performs SearXNG search
-     * and a small number of bounded page fetches but does not invoke Qwen and
-     * therefore does not consume AURA's full RESEARCH model budget.
+     * Lite research evidence for CPU-only fallback (GNews-based, no Qwen calls).
+     * Kept for UnifiedAnalyzerEngine compatibility.
+     */
+    internal data class LiteResearchEvidence(
+        val packet: String,
+        val sources: List<ResearchSource>,
+        val fetchedCount: Int
+    ) {
+        fun sourceOnlyFormatted(): String = buildString {
+            append(
+                "AURA switched to GNews Lite Search because the full research path was unavailable or its daily research budget was exhausted. "
+            )
+            append(
+                "I could not spend another Nemotron/Gemini request, so I am showing the current source evidence directly instead of inventing a summary."
+            )
+            if (sources.isNotEmpty()) {
+                append("\n\nSources:\n")
+                sources.forEach { source ->
+                    append("[S")
+                    append(source.index)
+                    append("] ")
+                    append(source.title.ifBlank { source.url })
+                    append(" - ")
+                    append(source.url)
+                    append('\n')
+                }
+            }
+        }.trim()
+    }
+
+    /**
+     * CPU-only/private-search fallback. Uses GNews search
+     * and does not invoke Nemotron/Gemini, so it does not consume the
+     * full RESEARCH model budget.
      *
-     * The returned evidence can be synthesized by the normal private-Qwen TEXT
+     * The returned evidence can be synthesized by the normal Nemotron/Gemini
      * budget. If that budget is also unavailable, AURA can still show the
-     * source list instead of surfacing a Gemini quota error.
+     * source list instead of surfacing a quota error.
      */
     internal suspend fun searchLiteEvidence(
         query: String,
         settings: ButlerSettings,
         limit: Int = 6
     ): LiteResearchEvidence = withContext(Dispatchers.IO) {
-        check(isConfigured(settings)) {
-            "Enable private deep research and add your AURA cloud token in Settings."
-        }
+        check(settings.aiEnabled) { "Enable optional AI in Settings to use deep research." }
+        check(settings.researchEnabled) { "Enable deep research in Settings." }
 
         val safeQuery = SecretRedactor.redact(query, MAX_QUERY_CHARS).trim()
         require(safeQuery.length >= 3) { "Please give me a research topic." }
 
-        val endpoint = liteEndpointFrom(
-            SafeEndpointValidator.normalizeOrDefault(
-                settings.researchEndpoint,
-                DEFAULT_ENDPOINT
-            )
-        )
-        val language = when (settings.speechLanguage.lowercase()) {
-            "bn" -> "bn"
-            "hi" -> "hi"
-            "en" -> "en"
-            else -> "all"
-        }
-
-        val body = JSONObject()
-            .put("query", safeQuery)
-            .put("language", language)
-            .put("limit", limit.coerceIn(3, 12))
-            .put("fetch", 5)
-
-        val response = SafeHttpClient.postJsonFollowingTrustedRedirects(
-            endpoint = endpoint,
-            body = body.toString(),
-            bearerToken = settings.localAiApiKey,
-            userAgent = "AURA-Butler-Android/0.17.2",
-            connectTimeoutMs = CONNECT_TIMEOUT_MS,
-            readTimeoutMs = LITE_READ_TIMEOUT_MS,
-            maxResponseBytes = MAX_RESPONSE_BYTES,
-            maxRedirects = 12
-        )
-        val status = response.status
-        val responseText = response.body
-        if (status !in 200..299) {
-            val detail = runCatching {
-                JSONObject(responseText).optString("detail")
-            }.getOrDefault("")
-            throw IOException(
-                when (status) {
-                    401, 403 -> "Private Lite Search rejected the AURA cloud token."
-                    408, 504 -> "Private Lite Search is still warming up."
-                    429 -> "Private Lite Search is temporarily busy."
-                    502, 503 -> detail.ifBlank {
-                        "Private Lite Search is temporarily unavailable."
-                    }.let { SecretRedactor.redact(it, 320) }
-                    else -> detail.ifBlank {
-                        "Private Lite Search returned HTTP $status."
-                    }.let { SecretRedactor.redact(it, 320) }
-                }
-            )
-        }
-
-        val root = runCatching { JSONObject(responseText) }.getOrElse {
-            throw IOException("Private Lite Search returned an unreadable response.")
-        }
-        val sourceArray = root.optJSONArray("sources")
+        val newsProvider = FreeNewsProvider()
+        val newsBatch = newsProvider.fetch(settings, safeQuery, limit.coerceIn(3, 12))
+        val sourceArray = newsBatch.stories
         val packet = StringBuilder()
         val sources = buildList {
-            if (sourceArray != null) {
-                for (index in 0 until sourceArray.length()) {
-                    val item = sourceArray.optJSONObject(index) ?: continue
-                    val url = item.optString("url").trim()
+            if (sourceArray.isNotEmpty()) {
+                for (index in 0 until sourceArray.size) {
+                    val item = sourceArray[index]
+                    val url = item.url.trim()
                     if (url.isBlank()) continue
                     val sourceIndex = size + 1
-                    val title = item.optString("title").trim().ifBlank { url }
-                    val published = item.optString("published").trim()
-                    val excerpt = item.optString("excerpt").trim().take(MAX_LITE_EXCERPT_CHARS)
+                    val title = item.title.trim().ifBlank { url }
+                    val published = item.publishedAtEpochMs?.let { java.time.Instant.ofEpochMilli(it).toString() } ?: ""
+                    val excerpt = item.description.ifBlank { item.content }.trim().take(MAX_LITE_EXCERPT_CHARS)
                     add(
                         ResearchSource(
                             index = sourceIndex,
@@ -229,116 +468,13 @@ class DeepResearchProvider {
         }.take(MAX_SOURCES)
 
         if (sources.isEmpty()) {
-            throw IOException("Private Lite Search returned no usable sources.")
+            throw IOException("GNews Lite Search returned no usable sources.")
         }
 
         LiteResearchEvidence(
             packet = packet.toString().take(MAX_LITE_PACKET_CHARS),
             sources = sources,
-            fetchedCount = root.optJSONObject("stats")?.optInt("sources_fetched", 0) ?: 0
+            fetchedCount = sources.size
         )
-    }
-
-    internal fun liteEndpointFrom(researchEndpoint: String): String {
-        val value = researchEndpoint.trim().trimEnd('/')
-        return when {
-            value.endsWith("/v1/research", ignoreCase = true) ->
-                value.dropLast("/v1/research".length) + "/v1/search-lite"
-            value.endsWith("/v1/search-lite", ignoreCase = true) -> value
-            else -> "$value/v1/search-lite"
-        }
-    }
-
-    private fun parseResult(responseText: String): ResearchResult {
-        val root = runCatching { JSONObject(responseText) }.getOrElse {
-            throw IOException("Private research returned an unreadable response.")
-        }
-        val answer = root.optString("answer").trim()
-        if (answer.isBlank()) {
-            throw IOException("Private research returned an empty answer.")
-        }
-
-        val sourcesArray = root.optJSONArray("sources")
-        val sources = buildList {
-            if (sourcesArray != null) {
-                for (index in 0 until sourcesArray.length()) {
-                    val item = sourcesArray.optJSONObject(index) ?: continue
-                    val url = item.optString("url").trim()
-                    if (url.isBlank()) continue
-                    add(
-                        ResearchSource(
-                            index = index + 1,
-                            title = item.optString("title").trim().ifBlank { url },
-                            url = url
-                        )
-                    )
-                }
-            }
-        }.take(MAX_SOURCES)
-
-        val queryArray = root.optJSONArray("queries")
-        val queries = buildList {
-            if (queryArray != null) {
-                for (index in 0 until queryArray.length()) {
-                    queryArray.optString(index).trim().takeIf(String::isNotBlank)?.let(::add)
-                }
-            }
-        }.take(15)
-
-        val normalizedAnswer = answer.replace(Regex("\\[S(\\d+)]"), "[$1]")
-        return ResearchResult(
-            answer = normalizedAnswer.take(MAX_ANSWER_CHARS),
-            sources = sources,
-            queries = queries
-        )
-    }
-
-    companion object {
-        const val DEFAULT_ENDPOINT =
-            "https://diganta2006--aura-dual-model-server-researchgateway-web.modal.run/v1/research"
-
-        fun isConfigured(settings: ButlerSettings): Boolean =
-            settings.researchEnabled &&
-                settings.aiEnabled &&
-                settings.localAiEnabled &&
-                settings.researchEndpoint.isNotBlank() &&
-                settings.localAiApiKey.isNotBlank()
-
-        fun normalizeMode(value: String): String = when (value.trim().lowercase()) {
-            "quick" -> "quick"
-            "deep" -> "deep"
-            "exhaustive" -> "exhaustive"
-            else -> "standard"
-        }
-
-        fun requestedModeFromMessage(message: String, fallback: String): String {
-            val normalized = message.lowercase()
-            return when {
-                normalized.startsWith("quick research ") -> "quick"
-                normalized.startsWith("exhaustive research ") -> "exhaustive"
-                normalized.startsWith("deep research ") -> "deep"
-                else -> normalizeMode(fallback)
-            }
-        }
-
-        private fun readTimeoutFor(mode: String): Int = when (normalizeMode(mode)) {
-            "quick" -> QUICK_READ_TIMEOUT_MS
-            "deep" -> DEEP_READ_TIMEOUT_MS
-            "exhaustive" -> EXHAUSTIVE_READ_TIMEOUT_MS
-            else -> STANDARD_READ_TIMEOUT_MS
-        }
-
-        private const val CONNECT_TIMEOUT_MS = 20_000
-        private const val QUICK_READ_TIMEOUT_MS = 60_000
-        private const val STANDARD_READ_TIMEOUT_MS = 90_000
-        private const val DEEP_READ_TIMEOUT_MS = 180_000
-        private const val EXHAUSTIVE_READ_TIMEOUT_MS = 300_000
-        private const val LITE_READ_TIMEOUT_MS = 60_000
-        private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
-        private const val MAX_QUERY_CHARS = 5_000
-        private const val MAX_ANSWER_CHARS = 200_000
-        private const val MAX_SOURCES = 50
-        private const val MAX_LITE_EXCERPT_CHARS = 5_000
-        private const val MAX_LITE_PACKET_CHARS = 100_000
     }
 }

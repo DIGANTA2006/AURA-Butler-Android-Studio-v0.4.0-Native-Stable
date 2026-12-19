@@ -260,10 +260,19 @@ object MediaReasonerClient {
         body: String,
         headers: Map<String, String>
     ): Pair<Int, String> {
+        val uri = runCatching { java.net.URI(endpoint.trim()) }.getOrElse {
+            throw IOException("Media reasoning endpoint is invalid.")
+        }
+        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() &&
+            uri.userInfo.isNullOrBlank() && uri.fragment == null) {
+            "Media reasoning endpoints must use HTTPS and must not embed credentials."
+        }
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         return try {
             connection.requestMethod = "POST"
             connection.doOutput = true
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 15_000
             connection.readTimeout = 120_000
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -272,7 +281,8 @@ object MediaReasonerClient {
             headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
             connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else (connection.errorStream ?: connection.inputStream)
+            if (status in 300..399) throw IOException("Media provider attempted an untrusted redirect; no credentials were forwarded.")
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val bytes = if (stream != null) stream.use { readLimited(it) } else ByteArray(0)
             status to String(bytes, Charsets.UTF_8)
         } finally {

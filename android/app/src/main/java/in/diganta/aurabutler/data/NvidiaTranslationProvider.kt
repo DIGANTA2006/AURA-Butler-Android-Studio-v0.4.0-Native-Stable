@@ -16,12 +16,17 @@ import org.json.JSONObject
  * unsupported (for example Bengali), the HybridAiProvider leaves the request to Nemotron.
  */
 class NvidiaTranslationProvider {
-    suspend fun translateIfRequested(message: String, context: ConversationContext): String? {
+    suspend fun translateIfRequested(
+        message: String,
+        context: ConversationContext,
+        apiKeyOverride: String? = null
+    ): String? {
         val task = NvidiaTranslationRouting.parse(message) ?: return null
         val settings = context.settings
-        if (!NvidiaRules.isTaskApiReady(settings)) return null
-        val key = settings.nvidiaApiKey.trim()
+        // A dedicated Riva key is a valid credential even when the main NVIDIA chat key is blank.
+        val key = ModelRoutingKeyStore.resolveKey(apiKeyOverride.orEmpty(), settings.nvidiaApiKey)
         if (key.isBlank()) return null
+        if (!NvidiaRules.isTaskApiReady(settings.copy(nvidiaApiKey = key))) return null
 
         val lease = StudentBudgetGuard.tryReserve(AiWorkload.TEXT, ENDPOINT, settings.operatingMode)
         if (!lease.allowed) throw IOException(lease.message)

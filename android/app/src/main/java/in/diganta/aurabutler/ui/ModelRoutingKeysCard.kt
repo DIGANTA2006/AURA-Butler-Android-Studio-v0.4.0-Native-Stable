@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +30,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Dedicated encrypted API key & NIM endpoint slots for every model in AURA's routing table.
- * Blank NVIDIA model override slots automatically inherit the main NVIDIA API key.
+ * Any blank NVIDIA model key automatically falls back to the main NVIDIA API key in Settings.
+ * OpenAI-compatible keys (OpenAI, OpenRouter, Groq, etc.) work with the OpenAI-compatible chat endpoint.
  */
 @Composable
 internal fun ModelRoutingKeysCard(
@@ -48,6 +50,8 @@ internal fun ModelRoutingKeysCard(
     onPageElementsUrlChange: (String) -> Unit,
     cosmosKey: String,
     onCosmosKeyChange: (String) -> Unit,
+    nemotronKey: String,
+    onNemotronKeyChange: (String) -> Unit,
     speechNimKey: String,
     onSpeechNimKeyChange: (String) -> Unit,
     speechNimUrl: String,
@@ -58,12 +62,26 @@ internal fun ModelRoutingKeysCard(
     onFourCastNetUrlChange: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var showAdvancedOverrides by remember { mutableStateOf(true) }
+    var showAdvancedOverrides by remember { mutableStateOf(false) }  // Default to HIDDEN for cleaner UX
     var testingQwen by remember { mutableStateOf(false) }
     var qwenCheckStatus by remember { mutableStateOf("") }
+    var testingFlux by remember { mutableStateOf(false) }
+    var fluxCheckStatus by remember { mutableStateOf("") }
+    var testingRiva by remember { mutableStateOf(false) }
+    var rivaCheckStatus by remember { mutableStateOf("") }
+    var testingPageElements by remember { mutableStateOf(false) }
+    var pageElementsCheckStatus by remember { mutableStateOf("") }
+    var testingCosmos by remember { mutableStateOf(false) }
+    var cosmosCheckStatus by remember { mutableStateOf("") }
+    var testingNemotron by remember { mutableStateOf(false) }
+    var nemotronCheckStatus by remember { mutableStateOf("") }
+    var testingSpeechNim by remember { mutableStateOf(false) }
+    var speechNimCheckStatus by remember { mutableStateOf("") }
+    var testingFourCastNet by remember { mutableStateOf(false) }
+    var fourCastNetCheckStatus by remember { mutableStateOf("") }
 
     val fallbackHint = if (hasNvidiaMasterKey) {
-        "Optional â€” leave blank to reuse your main NVIDIA API key."
+        "Optional — leave blank to reuse your main NVIDIA API key."
     } else {
         "Paste an nvapi- key here or in the main NVIDIA API key field above."
     }
@@ -84,17 +102,17 @@ internal fun ModelRoutingKeysCard(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                "Configure dedicated keys for Qwen Image Edit, FLUX.2 Klein, Riva Translate, Nemotron Page Elements, Cosmos 3, Whisper/Parakeet NIM, and FourCastNet. Tap Save settings below to store all keys encrypted.",
+                "Active in-app routes: FLUX.2 Klein image generation, Riva translation, Nemotron Page Elements layout detection, and Cosmos3 reasoning/video. Speech NIM and FourCastNet values are stored for future deployment but are not connected to an Android runtime client in this build. OpenAI-compatible keys (OpenAI, OpenRouter, Groq, etc.) work with the private chat endpoint in Settings. Tap Save settings below to store configured keys encrypted.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // 1. Qwen Image Edit (synced with Image Studio)
+            // Qwen Image Edit (synced with Image Studio) - uses DashScope or custom OpenAI-compatible endpoint
             OutlinedTextField(
                 value = qwenEditKey,
                 onValueChange = onQwenEditKeyChange,
                 singleLine = true,
-                label = { Text("Qwen Image Edit API key (DashScope / NIM)") },
+                label = { Text("Qwen Image Edit key (DashScope / OpenAI-compatible)") },
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -103,6 +121,7 @@ internal fun ModelRoutingKeysCard(
                 onValueChange = onQwenEditUrlChange,
                 singleLine = true,
                 label = { Text("Qwen Image Edit endpoint URL (https)") },
+                supportingText = { Text("DashScope: https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation\nOr any OpenAI-compatible /v1/images/edits endpoint") },
                 modifier = Modifier.fillMaxWidth()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -110,7 +129,7 @@ internal fun ModelRoutingKeysCard(
                     enabled = !testingQwen && qwenEditKey.isNotBlank(),
                     onClick = {
                         testingQwen = true
-                        qwenCheckStatus = "Testing Qwen Image Edit key..."
+                        qwenCheckStatus = "Checking Qwen endpoint..."
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
                                 ApiKeyChecker.checkQwenImageEdit(qwenEditKey, qwenEditUrl)
@@ -120,7 +139,7 @@ internal fun ModelRoutingKeysCard(
                         }
                     }
                 ) {
-                    Text(if (testingQwen) "Testing..." else "Test Qwen key")
+                    Text(if (testingQwen) "Checking..." else "Test Qwen Edit")
                 }
             }
             if (qwenCheckStatus.isNotEmpty()) {
@@ -131,37 +150,73 @@ internal fun ModelRoutingKeysCard(
             TextButton(onClick = { showAdvancedOverrides = !showAdvancedOverrides }) {
                 Text(
                     if (showAdvancedOverrides) "Hide per-model NVIDIA & NIM slots"
-                    else "Show per-model slots (FLUX.2, Riva, Page Elements, Cosmos, Speech, FourCastNet)"
+                    else "Show per-model slots (FLUX.2, Riva, Page Elements, Cosmos, Nemotron, Speech, FourCastNet)"
                 )
             }
 
             if (showAdvancedOverrides) {
-                OutlinedTextField(
-                    value = fluxKey,
-                    onValueChange = onFluxKeyChange,
-                    singleLine = true,
-                    label = { Text("FLUX.2 Klein 4B key (Image creation)") },
-                    supportingText = { Text(fallbackHint) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                NvidiaModelKeyRow(
+                    label = "FLUX.2 Klein 4B key (Image creation)",
+                    key = fluxKey,
+                    onKeyChange = onFluxKeyChange,
+                    fallbackHint = fallbackHint,
+                    testing = testingFlux,
+                    onTestingChange = { testingFlux = it },
+                    checkStatus = fluxCheckStatus,
+                    onCheckStatusChange = { fluxCheckStatus = it },
+                    onTestClick = {
+                        testingFlux = true
+                        fluxCheckStatus = "Checking FLUX.2 key..."
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, fluxKey, "")
+                            }
+                            fluxCheckStatus = res.message
+                            testingFlux = false
+                        }
+                    }
                 )
-                OutlinedTextField(
-                    value = rivaKey,
-                    onValueChange = onRivaKeyChange,
-                    singleLine = true,
-                    label = { Text("Riva Translate 4B key (Translation)") },
-                    supportingText = { Text(fallbackHint) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                NvidiaModelKeyRow(
+                    label = "Riva Translate 4B key (Translation)",
+                    key = rivaKey,
+                    onKeyChange = onRivaKeyChange,
+                    fallbackHint = fallbackHint,
+                    testing = testingRiva,
+                    onTestingChange = { testingRiva = it },
+                    checkStatus = rivaCheckStatus,
+                    onCheckStatusChange = { rivaCheckStatus = it },
+                    onTestClick = {
+                        testingRiva = true
+                        rivaCheckStatus = "Checking Riva Translate key..."
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, rivaKey, "")
+                            }
+                            rivaCheckStatus = res.message
+                            testingRiva = false
+                        }
+                    }
                 )
-                OutlinedTextField(
-                    value = pageElementsKey,
-                    onValueChange = onPageElementsKeyChange,
-                    singleLine = true,
-                    label = { Text("Nemotron Page Elements v3 key (Documents)") },
-                    supportingText = { Text(fallbackHint) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                NvidiaModelKeyRow(
+                    label = "Nemotron Page Elements v3 key (Documents)",
+                    key = pageElementsKey,
+                    onKeyChange = onPageElementsKeyChange,
+                    fallbackHint = fallbackHint,
+                    testing = testingPageElements,
+                    onTestingChange = { testingPageElements = it },
+                    checkStatus = pageElementsCheckStatus,
+                    onCheckStatusChange = { pageElementsCheckStatus = it },
+                    onTestClick = {
+                        testingPageElements = true
+                        pageElementsCheckStatus = "Checking Page Elements key..."
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, pageElementsKey, "")
+                            }
+                            pageElementsCheckStatus = res.message
+                            testingPageElements = false
+                        }
+                    }
                 )
                 OutlinedTextField(
                     value = pageElementsUrl,
@@ -170,21 +225,56 @@ internal fun ModelRoutingKeysCard(
                     label = { Text("Nemotron Page Elements endpoint URL") },
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = cosmosKey,
-                    onValueChange = onCosmosKeyChange,
-                    singleLine = true,
-                    label = { Text("Cosmos 3 Nano / Reasoner key (Video)") },
-                    supportingText = { Text(fallbackHint) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                NvidiaModelKeyRow(
+                    label = "Cosmos 3 Nano / Reasoner key (Video)",
+                    key = cosmosKey,
+                    onKeyChange = onCosmosKeyChange,
+                    fallbackHint = fallbackHint,
+                    testing = testingCosmos,
+                    onTestingChange = { testingCosmos = it },
+                    checkStatus = cosmosCheckStatus,
+                    onCheckStatusChange = { cosmosCheckStatus = it },
+                    onTestClick = {
+                        testingCosmos = true
+                        cosmosCheckStatus = "Checking Cosmos key..."
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, cosmosKey, "")
+                            }
+                            cosmosCheckStatus = res.message
+                            testingCosmos = false
+                        }
+                    }
                 )
+                NvidiaModelKeyRow(
+                    label = "Nemotron 3 Ultra key (Chat)",
+                    key = nemotronKey,
+                    onKeyChange = onNemotronKeyChange,
+                    fallbackHint = fallbackHint,
+                    testing = testingNemotron,
+                    onTestingChange = { testingNemotron = it },
+                    checkStatus = nemotronCheckStatus,
+                    onCheckStatusChange = { nemotronCheckStatus = it },
+                    onTestClick = {
+                        testingNemotron = true
+                        nemotronCheckStatus = "Checking Nemotron key..."
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, nemotronKey, "")
+                            }
+                            nemotronCheckStatus = res.message
+                            testingNemotron = false
+                        }
+                    }
+                )
+
+                // Speech NIM - add test capability
                 OutlinedTextField(
                     value = speechNimKey,
                     onValueChange = onSpeechNimKeyChange,
                     singleLine = true,
                     label = { Text("Whisper / Parakeet NIM key (Speech STT)") },
-                    supportingText = { Text("For self-hosted Riva/Whisper NIM. Local offline speech stays active by default.") },
+                    supportingText = { Text("Reserved setting only: this build has no Riva/Whisper gRPC runtime client. A saved key does not activate hosted speech recognition. Local offline speech remains active.") },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -195,12 +285,36 @@ internal fun ModelRoutingKeysCard(
                     label = { Text("Whisper / Parakeet NIM URL") },
                     modifier = Modifier.fillMaxWidth()
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        enabled = !testingSpeechNim && speechNimKey.isNotBlank(),
+                        onClick = {
+                            testingSpeechNim = true
+                            speechNimCheckStatus = "Checking Speech NIM endpoint..."
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    // Test by hitting the models endpoint
+                                    ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, speechNimKey, speechNimUrl)
+                                }
+                                speechNimCheckStatus = res.message
+                                testingSpeechNim = false
+                            }
+                        }
+                    ) {
+                        Text(if (testingSpeechNim) "Checking..." else "Test Speech NIM")
+                    }
+                }
+                if (speechNimCheckStatus.isNotEmpty()) {
+                    Text(speechNimCheckStatus, style = MaterialTheme.typography.bodySmall)
+                }
+
+                // FourCastNet - add test capability
                 OutlinedTextField(
                     value = fourCastNetKey,
                     onValueChange = onFourCastNetKeyChange,
                     singleLine = true,
                     label = { Text("FourCastNet key (Weather NIM)") },
-                    supportingText = { Text("For NVIDIA Earth-2 / self-hosted FourCastNet GPU NIM.") },
+                    supportingText = { Text("Reserved setting only: FourCastNet forecasting is not wired into AURA weather. A running model endpoint and forecast tensor/NetCDF adapter are still required.") },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -211,7 +325,65 @@ internal fun ModelRoutingKeysCard(
                     label = { Text("FourCastNet NIM endpoint URL") },
                     modifier = Modifier.fillMaxWidth()
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        enabled = !testingFourCastNet && fourCastNetKey.isNotBlank(),
+                        onClick = {
+                            testingFourCastNet = true
+                            fourCastNetCheckStatus = "Checking FourCastNet endpoint..."
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, fourCastNetKey, fourCastNetUrl)
+                                }
+                                fourCastNetCheckStatus = res.message
+                                testingFourCastNet = false
+                            }
+                        }
+                    ) {
+                        Text(if (testingFourCastNet) "Checking..." else "Test FourCastNet")
+                    }
+                }
+                if (fourCastNetCheckStatus.isNotEmpty()) {
+                    Text(fourCastNetCheckStatus, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun NvidiaModelKeyRow(
+    label: String,
+    key: String,
+    onKeyChange: (String) -> Unit,
+    fallbackHint: String,
+    testing: Boolean,
+    onTestingChange: (Boolean) -> Unit,
+    checkStatus: String,
+    onCheckStatusChange: (String) -> Unit,
+    onTestClick: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = key,
+            onValueChange = onKeyChange,
+            singleLine = true,
+            label = { Text(label) },
+            supportingText = { Text(fallbackHint) },
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                enabled = !testing && key.isNotBlank(),
+                onClick = onTestClick
+            ) {
+                Text(if (testing) "Checking..." else "Test")
+            }
+        }
+        if (checkStatus.isNotEmpty()) {
+            Text(checkStatus, style = MaterialTheme.typography.bodySmall)
+        }
+        Spacer(modifier = Modifier.padding(bottom = 4.dp))
     }
 }

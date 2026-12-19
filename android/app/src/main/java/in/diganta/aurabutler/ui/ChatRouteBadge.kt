@@ -8,15 +8,15 @@ object ChatRouteBadge {
         val clean = provider.trim().lowercase(Locale.US)
         val label = when {
             clean.isEmpty() -> ""
-            clean.contains("cosmos") -> "NVIDIA Â· Cosmos 3"
-            clean.contains("page-elements") -> "NVIDIA Â· Page Elements"
-            clean.contains("riva") || clean.contains("translate") -> "NVIDIA Â· Riva"
-            clean.contains("nvidia") -> "NVIDIA Â· Nemotron"
-            clean.contains("gemini-media") -> "Gemini Â· Multimodal"
+            clean.contains("cosmos") -> "NVIDIA \u00B7 Cosmos 3"
+            clean.contains("page-elements") -> "NVIDIA \u00B7 Page Elements"
+            clean.contains("riva") || clean.contains("translate") -> "NVIDIA \u00B7 Riva"
+            clean.contains("nvidia") -> "NVIDIA \u00B7 Nemotron"
+            clean.contains("gemini-media") -> "Gemini \u00B7 Multimodal"
             clean.contains("gemini") -> "Gemini"
             clean.contains("groq") -> "Groq"
-            clean.contains("qwen-private-document") -> "Private Qwen Â· Doc"
-            clean.contains("qwen") -> "Qwen"
+            clean.contains("qwen-private-document") -> "OpenAI-compat \u00B7 Doc"
+            clean.contains("qwen") -> "OpenAI-compat"
             clean.contains("local") || clean.contains("offline") || clean.contains("device") -> "On-device"
             clean.contains("error") -> "Notice"
             else -> provider.trim().take(24)
@@ -24,7 +24,7 @@ object ChatRouteBadge {
         if (label.isEmpty()) return ""
         return if (latencyMs >= 100L) {
             val sec = String.format(Locale.US, "%.1fs", latencyMs / 1000.0)
-            "$label Â· $sec"
+            "$label \u00B7 $sec"
         } else {
             label
         }

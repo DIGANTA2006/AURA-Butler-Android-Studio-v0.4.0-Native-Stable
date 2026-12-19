@@ -4,7 +4,7 @@ import `in`.diganta.aurabutler.model.ButlerSettings
 
 /** NVIDIA Nemotron and model-routing rules. Pure, so they can be unit tested on the JVM. */
 object NvidiaRules {
-    const val CHAT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
+    const val CHAT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
     const val COSMOS_REASONER_MODEL = "nvidia/cosmos3-nano-reasoner"
 
     private val visionPattern = Regex("(^|[/-])(vl|vision)([-.]|$)", RegexOption.IGNORE_CASE)

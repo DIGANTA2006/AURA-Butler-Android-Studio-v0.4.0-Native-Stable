@@ -3,18 +3,26 @@ package `in`.diganta.aurabutler.telephony
 import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import `in`.diganta.aurabutler.data.EncryptedPrefsRecovery
 
 /** Stores the WSS endpoint and signed device token using Android Keystore-backed encryption. */
 @Suppress("DEPRECATION")
 class AuraVoipConfigStore(context: Context) {
     private val appContext = context.applicationContext
-    private val preferences = EncryptedSharedPreferences.create(
-        appContext,
-        "aura_encrypted_voip_config",
-        MasterKey.Builder(appContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val preferences = try {
+        EncryptedPrefsRecovery.verifyReadable(
+            EncryptedSharedPreferences.create(
+                appContext,
+                "aura_encrypted_voip_config",
+                MasterKey.Builder(appContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        )
+    } catch (error: Exception) {
+        // Never erase saved WSS/device credentials automatically on a Keystore error.
+        EncryptedPrefsRecovery.fallback("VoIP configuration", error)
+    }
 
     @Synchronized
     fun load(): AuraVoipConfig = AuraVoipConfig(

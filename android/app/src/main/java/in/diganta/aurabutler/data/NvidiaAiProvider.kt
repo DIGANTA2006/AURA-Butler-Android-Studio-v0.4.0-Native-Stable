@@ -17,14 +17,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** NVIDIA Nemotron chat through NVIDIA's OpenAI-compatible endpoint. Same request shape as NVIDIA. */
-class NvidiaAiProvider : AiProvider {
+class NvidiaAiProvider(
+    private val modelRoutingStore: ModelRoutingKeyStore? = null
+) : AiProvider {
     override suspend fun answer(
         message: String,
         context: ConversationContext
     ): String? = withContext(Dispatchers.IO) {
         val settings = context.settings
         if (!settings.aiEnabled) return@withContext null
-        val key = settings.nvidiaApiKey.trim()
+        val key = ModelRoutingKeyStore.resolveKey(
+            modelRoutingStore?.nemotronApiKey.orEmpty(),
+            settings.nvidiaApiKey
+        )
         if (key.isBlank()) return@withContext null
 
         val model = NvidiaRules.chatModel(settings.aiModel)
@@ -53,7 +58,10 @@ class NvidiaAiProvider : AiProvider {
     ): String? = withContext(Dispatchers.IO) {
         val settings = context.settings
         if (!settings.aiEnabled) return@withContext null
-        val key = settings.nvidiaApiKey.trim()
+        val key = ModelRoutingKeyStore.resolveKey(
+            modelRoutingStore?.nemotronApiKey.orEmpty(),
+            settings.nvidiaApiKey
+        )
         if (key.isBlank()) return@withContext null
 
         val model = NvidiaRules.chatModel(settings.aiModel)
@@ -280,7 +288,13 @@ class NvidiaAiProvider : AiProvider {
     }
 
     companion object {
-        fun isChatReady(settings: ButlerSettings): Boolean = NvidiaRules.isChatReady(settings)
+        fun isChatReady(modelRoutingStore: ModelRoutingKeyStore?, settings: ButlerSettings): Boolean {
+            val nemotronKey = modelRoutingStore?.nemotronApiKey?.trim().orEmpty() ?: ""
+            val masterKey = settings.nvidiaApiKey.trim()
+            return NvidiaRules.isTaskApiReady(settings) &&
+                settings.aiProvider.trim().lowercase() in setOf("", "automatic", "nvidia") &&
+                (nemotronKey.isNotBlank() || masterKey.isNotBlank())
+        }
 
         const val MODEL_FAST = NvidiaRules.CHAT_MODEL
         const val MODEL_QUALITY = "nvidia/nemotron-3-ultra-550b-a55b"

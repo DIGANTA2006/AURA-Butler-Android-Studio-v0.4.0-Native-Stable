@@ -11,9 +11,28 @@ class SafeEndpointValidatorTest {
             SafeEndpointValidator.normalizeOpenAiEndpoint("http://127.0.0.1:11434/v1")
         )
     }
-    @Test fun rejectsPlainHttpRemoteHost() {
-        val error = runCatching {
+    @Test fun allowsPrivateLanInferenceEndpoints() {
+        assertEquals(
+            "http://192.168.1.5:11434/v1/chat/completions",
             SafeEndpointValidator.normalizeOpenAiEndpoint("http://192.168.1.5:11434/v1")
+        )
+        assertEquals(
+            "http://172.20.4.11:8000/v1/chat/completions",
+            SafeEndpointValidator.normalizeOpenAiEndpoint("http://172.20.4.11:8000/v1")
+        )
+        assertEquals(
+            "http://aura.local:8000/v1/chat/completions",
+            SafeEndpointValidator.normalizeOpenAiEndpoint("http://aura.local:8000/v1")
+        )
+        assertEquals(
+            "http://[fd12:3456:789a::10]:8000/v1/chat/completions",
+            SafeEndpointValidator.normalizeOpenAiEndpoint("http://[fd12:3456:789a::10]:8000/v1")
+        )
+    }
+
+    @Test fun stillRejectsPublicPlainHttpEndpoints() {
+        val error = runCatching {
+            SafeEndpointValidator.normalizeOpenAiEndpoint("http://8.8.8.8:11434/v1")
         }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
     }

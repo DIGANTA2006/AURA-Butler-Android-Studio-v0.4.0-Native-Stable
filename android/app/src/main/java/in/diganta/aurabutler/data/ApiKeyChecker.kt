@@ -17,7 +17,7 @@ object ApiKeyChecker {
         GEMINI("Gemini"),
         GROQ("Groq"),
         NVIDIA("NVIDIA Nemotron"),
-        LOCAL_QWEN("Modal Qwen (private chat)"),
+        PRIVATE_CHAT("Private OpenAI-compatible chat"),
         GNEWS("GNews"),
         YOUTUBE("YouTube Data API"),
         OPENAI("OpenAI")
@@ -32,7 +32,7 @@ object ApiKeyChecker {
         val value = key.trim()
         if (value.isEmpty()) return Result(false, "No key entered yet.")
         val target = targetUrl(service, value, endpoint)
-            ?: return Result(false, "Save an https Modal endpoint that ends in /v1/chat/completions first.")
+            ?: return Result(false, "Save an https private endpoint that ends in /v1/chat/completions first.")
         return try {
             val connection = URL(target).openConnection() as HttpURLConnection
             try {
@@ -97,7 +97,7 @@ object ApiKeyChecker {
     fun summarizeNvidiaModels(modelsJson: String): String {
         val lower = modelsJson.lowercase(Locale.US)
         if (!lower.contains("\"id\"")) {
-            return "Single key routes Nemotron chat, FLUX.2 Klein, Riva Translate, Page Elements v3, and Cosmos 3."
+            return "The NVIDIA catalogue did not return model IDs. This confirms only that the catalogue endpoint answered; test each specialist inference endpoint separately."
         }
         val active = mutableListOf<String>()
         if (lower.contains("nemotron")) active += "Nemotron chat"
@@ -109,7 +109,7 @@ object ApiKeyChecker {
         } else {
             "Live catalog: ${active.joinToString(", ")}"
         }
-        return "$catalogText (+ FLUX.2 Klein & Page Elements v3 endpoints)."
+        return "$catalogText. Catalogue visibility does not prove FLUX, Riva, Page Elements, or Cosmos inference entitlement; run their separate model tests."
     }
 
     fun qwenCheckUrlFor(endpoint: String): String? {
@@ -134,7 +134,7 @@ object ApiKeyChecker {
         Service.GROQ -> "https://api.groq.com/openai/v1/models"
         Service.NVIDIA -> "https://integrate.api.nvidia.com/v1/models"
         Service.OPENAI -> "https://api.openai.com/v1/models"
-        Service.LOCAL_QWEN -> modelsUrlFor(endpoint)
+        Service.PRIVATE_CHAT -> modelsUrlFor(endpoint)
         Service.GNEWS -> "https://gnews.io/api/v4/top-headlines?lang=en&max=1&token=${encode(key)}"
         Service.YOUTUBE -> "https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=${encode(key)}"
     }
@@ -161,7 +161,7 @@ object ApiKeyChecker {
         code == 429 -> Result(true, "${service.label} recognised the key but is rate-limiting requests right now.")
         code == 401 || code == 403 -> Result(false, "${service.label} rejected this key (HTTP $code). Check that the whole key was pasted.")
         code == 400 && service == Service.YOUTUBE -> Result(false, "YouTube Data API rejected this key. Check that the whole key was pasted.")
-        code == 404 && service == Service.LOCAL_QWEN -> Result(false, "The Modal endpoint did not answer /v1/models. Check the endpoint address.")
+        code == 404 && service == Service.PRIVATE_CHAT -> Result(false, "The private endpoint did not answer /v1/models. Check the endpoint address.")
         else -> Result(false, "${service.label} answered HTTP $code, so the key was not confirmed.")
     }
 

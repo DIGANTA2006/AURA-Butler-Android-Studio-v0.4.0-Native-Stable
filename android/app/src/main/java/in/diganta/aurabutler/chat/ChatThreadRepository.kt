@@ -10,6 +10,7 @@ import `in`.diganta.aurabutler.model.ChatSearchHit
 import `in`.diganta.aurabutler.model.ChatThread
 import `in`.diganta.aurabutler.model.MemoryItem
 import `in`.diganta.aurabutler.model.Sender
+import `in`.diganta.aurabutler.data.EncryptedPrefsRecovery
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -26,17 +27,24 @@ class ChatThreadRepository(context: Context) {
     private val appContext = context.applicationContext
     private val lock = Any()
 
-    private val masterKey = MasterKey.Builder(appContext)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
-
-    private val prefs = EncryptedSharedPreferences.create(
-        appContext,
-        "aura_chat_threads",
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val prefs = try {
+        val masterKey = MasterKey.Builder(appContext)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        EncryptedPrefsRecovery.verifyReadable(
+            EncryptedSharedPreferences.create(
+                appContext,
+                "aura_chat_threads",
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        )
+    } catch (error: Exception) {
+        // Preserve encrypted thread files if Android Keystore cannot be unlocked.
+        // In-process thread changes become transient and a recovery warning is exposed.
+        EncryptedPrefsRecovery.fallback("chat threads", error)
+    }
 
     /** First run after this update: turns the existing single conversation into thread one. */
     fun bootstrap(legacyMessages: List<ChatMessage>, greeting: ChatMessage): ChatIndex {
@@ -220,7 +228,7 @@ class ChatThreadRepository(context: Context) {
 
     private fun readIndex(): ChatIndex? {
         val raw = prefs.getString(KEY_INDEX, null) ?: return null
-        return runCatching {
+        return try {
             val json = JSONObject(raw)
             val threads = json.optJSONArray("threads") ?: JSONArray()
             val projects = json.optJSONArray("projects") ?: JSONArray()
@@ -229,7 +237,10 @@ class ChatThreadRepository(context: Context) {
                 projects = (0 until projects.length()).map { readProject(projects.getJSONObject(it)) },
                 activeThreadId = json.optString("active", "")
             )
-        }.getOrNull()
+        } catch (error: Exception) {
+            quarantineRaw(KEY_INDEX, raw, error)
+            null
+        }
     }
 
     private fun writeIndex(index: ChatIndex) {
@@ -271,24 +282,62 @@ class ChatThreadRepository(context: Context) {
         .put("instructions", project.instructions)
 
     private fun readMessages(threadId: String): List<ChatMessage> {
-        val raw = prefs.getString(messagesKey(threadId), null) ?: return emptyList()
-        return runCatching {
+        val storageKey = messagesKey(threadId)
+        val raw = prefs.getString(storageKey, null) ?: return emptyList()
+        return try {
             val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { i ->
-                runCatching {
-                    val json = array.getJSONObject(i)
-                    ChatMessage(
-                        id = json.getString("id"),
-                        sender = Sender.valueOf(json.getString("sender")),
-                        text = json.getString("text"),
-                        createdAtEpochMs = json.getLong("createdAt"),
-                        provider = json.optString("provider", ""),
-                        intent = json.optString("intent", ""),
-                        latencyMs = json.optLong("latencyMs", 0L)
-                    )
-                }.getOrNull()
+            val parsed = ArrayList<ChatMessage>(array.length())
+            for (i in 0 until array.length()) {
+                val json = array.getJSONObject(i)
+                parsed += ChatMessage(
+                    id = json.getString("id"),
+                    sender = Sender.valueOf(json.getString("sender")),
+                    text = json.getString("text"),
+                    createdAtEpochMs = json.getLong("createdAt"),
+                    provider = json.optString("provider", ""),
+                    intent = json.optString("intent", ""),
+                    latencyMs = json.optLong("latencyMs", 0L)
+                )
             }
-        }.getOrDefault(emptyList())
+            parsed
+        } catch (error: Exception) {
+            quarantineRaw(storageKey, raw, error)
+            emptyList()
+        }
+    }
+
+    /** Preserve malformed persisted content before a later save replaces its live key. */
+    private fun quarantineRaw(sourceKey: String, raw: String, cause: Throwable) {
+        if (raw.length > MAX_QUARANTINE_CHARS) {
+            throw IllegalStateException(
+                "Chat storage entry '$sourceKey' is malformed and too large to quarantine safely. " +
+                    "The original entry was left untouched; export the app data before recovery.",
+                cause
+            )
+        }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(raw.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            .take(16)
+        val quarantineKey = "quarantine_${sourceKey}_$digest"
+        if (!prefs.contains(quarantineKey)) {
+            val saved = prefs.edit().putString(quarantineKey, raw).commit()
+            // When EncryptedPrefsRecovery is active (Keystore unavailable), prefs is a
+            // MemoryOnlySharedPreferences whose commit() returns false. In that case we
+            // still want to preserve the data in memory, so we don't throw.
+            // The data is not durable but that's expected when Keystore is locked.
+            if (!saved && !EncryptedPrefsRecovery.isPersistent(prefs)) {
+                // Recovery mode: data kept in-memory only, which is the best we can do.
+            } else if (!saved) {
+                throw IllegalStateException(
+                    "Chat storage corruption was detected, but its recovery copy could not be committed. The original entry was left untouched."
+                )
+            }
+        }
+        EncryptedPrefsRecovery.report(
+            "chat threads",
+            "AURA found malformed saved chat data and preserved a recovery copy under a quarantine key. The affected thread may need manual recovery."
+        )
     }
 
     private fun writeMessages(threadId: String, messages: List<ChatMessage>) {
@@ -317,5 +366,6 @@ class ChatThreadRepository(context: Context) {
         const val MAX_MESSAGES_PER_THREAD = 80
         const val MAX_SEARCH_HITS = 40
         const val MAX_INSTRUCTION_CHARS = 2_000
+        const val MAX_QUARANTINE_CHARS = 2_000_000
     }
 }

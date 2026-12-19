@@ -30,9 +30,36 @@ object AuraDoctor {
             "INFO: No abandoned temporary PDF files needed cleanup."
         }
 
-        checks += checkAsset(app, "voice/kws/encoder.int8.onnx", "Wake model")
-        checks += checkAsset(app, "voice/whisper/encoder.int8.onnx", "Whisper model")
-        checks += checkAsset(app, "voice/piper/model.onnx", "Piper voice")
+        checks += checkAssets(
+            app,
+            listOf(
+                "voice/kws/encoder.int8.onnx",
+                "voice/kws/decoder.int8.onnx",
+                "voice/kws/joiner.int8.onnx",
+                "voice/kws/tokens.txt",
+                "voice/kws/aura_keywords.txt"
+            ),
+            "Wake-word model"
+        )
+        checks += checkAssets(
+            app,
+            listOf(
+                "voice/whisper/encoder.int8.onnx",
+                "voice/whisper/decoder.int8.onnx",
+                "voice/whisper/tokens.txt"
+            ),
+            "Whisper model"
+        )
+        checks += checkAssets(
+            app,
+            listOf(
+                "voice/piper/model.onnx",
+                "voice/piper/tokens.txt",
+                "voice/piper/espeak-ng-data/phondata",
+                "voice/piper/espeak-ng-data/phontab"
+            ),
+            "Piper voice"
+        )
 
         val microphoneGranted = ContextCompat.checkSelfPermission(
             app,
@@ -101,15 +128,15 @@ object AuraDoctor {
         checks += "INFO: ${StudentBudgetGuard.statusText()}"
 
         checks += if (settings.aiEnabled && settings.localAiEnabled && settings.localAiApiKey.isNotBlank()) {
-            "PASS: Private Qwen endpoint and token are configured"
+            "PASS: OpenAI-compatible endpoint and token are configured"
         } else {
-            "INFO: Private Qwen is not fully enabled/configured"
+            "INFO: OpenAI-compatible is not fully enabled/configured"
         }
 
         checks += if (settings.privateVisionEnabled && settings.privateVisionEndpoint.isNotBlank() && settings.localAiApiKey.isNotBlank()) {
-            "PASS: Private Gemma screen vision is configured"
+            "PASS: OpenAI-compatible vision screen vision is configured"
         } else {
-            "INFO: Private Gemma screen vision is not fully configured"
+            "INFO: OpenAI-compatible vision screen vision is not fully configured"
         }
 
         checks += if (DeepResearchProvider.isConfigured(settings)) {
@@ -147,24 +174,21 @@ object AuraDoctor {
             .count { file -> runCatching { file.delete() }.getOrDefault(false) }
     }
 
-    private fun checkAsset(
+    private fun checkAssets(
         context: Context,
-        path: String,
+        requiredPaths: List<String>,
         label: String
-    ): String = runCatching {
-        context.assets.openFd(path).use { descriptor ->
-            if (descriptor.length > 1_024) {
-                "PASS: $label (${descriptor.length / 1_048_576} MB)"
-            } else {
-                "FAIL: $label is incomplete"
-            }
+    ): String {
+        val missing = requiredPaths.filterNot { path ->
+            runCatching {
+                context.assets.open(path).use { input -> input.read() >= 0 }
+            }.getOrDefault(false)
         }
-    }.getOrElse {
-        // Compressed assets cannot use openFd, so fall back to reading one byte.
-        runCatching {
-            context.assets.open(path).use { input ->
-                if (input.read() >= 0) "PASS: $label" else "FAIL: $label is empty"
-            }
-        }.getOrDefault("FAIL: $label is missing")
+        return if (missing.isEmpty()) {
+            "PASS: $label (${requiredPaths.size} required files present)"
+        } else {
+            "FAIL: $label is incomplete; missing ${missing.joinToString()}"
+        }
     }
+
 }

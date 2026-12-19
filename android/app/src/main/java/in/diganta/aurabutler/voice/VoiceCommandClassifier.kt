@@ -12,6 +12,13 @@ object VoiceCommandClassifier {
         STOP_SPEECH,
         PAUSE_SPEECH,
         RESUME_SPEECH,
+        SPEAK_FASTER,
+        SPEAK_SLOWER,
+        ASSISTANT_VOLUME_UP,
+        ASSISTANT_VOLUME_DOWN,
+        MUTE_ASSISTANT,
+        UNMUTE_ASSISTANT,
+        REPEAT_LAST_SPEECH,
         NONE
     }
 
@@ -34,7 +41,6 @@ object VoiceCommandClassifier {
         "stop speaking",
         "be quiet",
         "cancel speech",
-        "cancel that",
         "enough"
     )
 
@@ -53,6 +59,43 @@ object VoiceCommandClassifier {
         "resume speaking",
         "carry on",
         "go ahead"
+    )
+
+    private val speakFasterPhrases = setOf(
+        "speak faster", "talk faster", "aura speak faster", "assistant speak faster",
+        "speed up your speech", "increase speech rate"
+    )
+
+    private val speakSlowerPhrases = setOf(
+        "speak slower", "talk slower", "aura speak slower", "assistant speak slower",
+        "slow down your speech", "decrease speech rate"
+    )
+
+    // Assistant-qualified phrases are intentionally distinct from generic
+    // "volume up/down", which continue to be handled as system media commands.
+    private val assistantVolumeUpPhrases = setOf(
+        "assistant volume up", "voice volume up", "increase aura volume",
+        "increase assistant volume", "increase your volume", "make your voice louder",
+        "make yourself louder"
+    )
+
+    private val assistantVolumeDownPhrases = setOf(
+        "assistant volume down", "voice volume down", "decrease aura volume",
+        "decrease assistant volume", "decrease your volume", "make your voice quieter",
+        "make yourself quieter"
+    )
+
+    private val muteAssistantPhrases = setOf(
+        "mute yourself", "mute aura", "mute assistant", "mute your voice"
+    )
+
+    private val unmuteAssistantPhrases = setOf(
+        "unmute yourself", "unmute aura", "unmute assistant", "unmute your voice"
+    )
+
+    private val repeatSpeechPhrases = setOf(
+        "repeat that", "repeat yourself", "say that again", "repeat the last answer",
+        "repeat your last answer"
     )
 
     private val trailingContinuationWords = setOf(
@@ -115,6 +158,13 @@ object VoiceCommandClassifier {
             phrase in stopSpeechPhrases -> ControlIntent.STOP_SPEECH
             phrase in pauseSpeechPhrases -> ControlIntent.PAUSE_SPEECH
             phrase in resumeSpeechPhrases -> ControlIntent.RESUME_SPEECH
+            phrase in speakFasterPhrases -> ControlIntent.SPEAK_FASTER
+            phrase in speakSlowerPhrases -> ControlIntent.SPEAK_SLOWER
+            phrase in assistantVolumeUpPhrases -> ControlIntent.ASSISTANT_VOLUME_UP
+            phrase in assistantVolumeDownPhrases -> ControlIntent.ASSISTANT_VOLUME_DOWN
+            phrase in muteAssistantPhrases -> ControlIntent.MUTE_ASSISTANT
+            phrase in unmuteAssistantPhrases -> ControlIntent.UNMUTE_ASSISTANT
+            phrase in repeatSpeechPhrases -> ControlIntent.REPEAT_LAST_SPEECH
             else -> ControlIntent.NONE
         }
     }

@@ -13,6 +13,7 @@ import `in`.diganta.aurabutler.model.MemoryItem
 import `in`.diganta.aurabutler.memory.EmbeddingModelFiles
 import `in`.diganta.aurabutler.memory.EncryptedSemanticMemoryPersistence
 import `in`.diganta.aurabutler.memory.MemoryStore
+import `in`.diganta.aurabutler.memory.MemoryStoreUnavailableException
 import `in`.diganta.aurabutler.memory.OnnxSentenceEmbeddingProvider
 import `in`.diganta.aurabutler.memory.SemanticMemory
 import android.util.Log
@@ -585,7 +586,14 @@ class ProductionButlerEngine(
                     intent = "forget_memory"
                 )
             }
-            val removed = store.forgetMemories(target)
+            val removed = try {
+                store.forgetMemories(target)
+            } catch (error: MemoryStoreUnavailableException) {
+                return localReply(
+                    text = "I cannot access the encrypted memory store right now, so I did not delete anything. Existing memory data was preserved. Restore Android Keystore access and try again.",
+                    intent = "forget_memory_unavailable"
+                )
+            }
             return localReply(
                 text = if (removed > 0) {
                     "I removed $removed matching private memory ${if (removed == 1) "item" else "items"}."

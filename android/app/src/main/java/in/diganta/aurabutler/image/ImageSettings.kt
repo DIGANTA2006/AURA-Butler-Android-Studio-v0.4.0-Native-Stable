@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import `in`.diganta.aurabutler.data.EncryptedPrefsRecovery
 
 enum class ImageStudioMode(val label: String) {
     GENERATE("Generate"),
@@ -13,21 +14,23 @@ enum class ImageStudioMode(val label: String) {
 enum class ImageProvider(val label: String) {
     AUTO("Auto"),
     NVIDIA("NVIDIA FLUX.2 Klein 4B (one key)"),
-    MODAL_GPU("Modal GPU (fast)"),
-    OPENAI("OpenAI (paid)"),
+    OPENAI("OpenAI (gpt-image-1)"),
     FREE("Free (no key)")
 }
 
 enum class ImageEditProvider(val label: String) {
     GEMINI("Gemini (existing key)"),
     QWEN("Qwen Image Edit"),
-    OPENAI("OpenAI (gpt-image-1)"),
-    MODAL_GPU("Modal GPU")
+    OPENAI("OpenAI (gpt-image-1)")
 }
 
 /** Image provider choice and keys, kept in encrypted storage. Keys are never logged or shown in full. */
 class ImageSettings(context: Context) {
     private val prefs: SharedPreferences = sharedPrefs(context.applicationContext)
+    private val routingKeys = `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context)
+
+    val isPersistentStorageAvailable: Boolean
+        get() = EncryptedPrefsRecovery.isPersistent(prefs)
 
     var provider: ImageProvider
         get() = runCatching {
@@ -45,37 +48,24 @@ class ImageSettings(context: Context) {
             prefs.edit().putString(KEY_EDIT_PROVIDER, value.name).apply()
         }
 
-    var modalEndpoint: String
-        get() = prefs.getString(KEY_MODAL_URL, "").orEmpty()
-        set(value) {
-            prefs.edit().putString(KEY_MODAL_URL, value.trim()).apply()
-        }
-
-    var modalToken: String
-        get() = prefs.getString(KEY_MODAL_TOKEN, "").orEmpty()
-        set(value) {
-            prefs.edit().putString(KEY_MODAL_TOKEN, value.trim()).apply()
-        }
-
     var openAiKey: String
         get() = prefs.getString(KEY_OPENAI, "").orEmpty()
         set(value) {
             prefs.edit().putString(KEY_OPENAI, value.trim()).apply()
         }
 
-    var qwenEditEndpoint: String
-        get() = prefs.getString(KEY_QWEN_EDIT_URL, DEFAULT_QWEN_EDIT_ENDPOINT)
-            .orEmpty()
-            .ifBlank { DEFAULT_QWEN_EDIT_ENDPOINT }
+    /** Qwen Edit key - uses ModelRoutingKeyStore as single source of truth. */
+    var qwenEditKey: String
+        get() = routingKeys.qwenEditApiKey
         set(value) {
-            val cleaned = value.trim().ifBlank { DEFAULT_QWEN_EDIT_ENDPOINT }
-            prefs.edit().putString(KEY_QWEN_EDIT_URL, cleaned).apply()
+            routingKeys.qwenEditApiKey = value
         }
 
-    var qwenEditKey: String
-        get() = prefs.getString(KEY_QWEN_EDIT_KEY, "").orEmpty()
+    /** Qwen Edit endpoint - uses ModelRoutingKeyStore as single source of truth. */
+    var qwenEditEndpoint: String
+        get() = routingKeys.qwenEditEndpoint
         set(value) {
-            prefs.edit().putString(KEY_QWEN_EDIT_KEY, value.trim()).apply()
+            routingKeys.qwenEditEndpoint = value
         }
 
     companion object {
@@ -96,9 +86,8 @@ class ImageSettings(context: Context) {
                 val opened = try {
                     openImagePrefs(appContext)
                 } catch (error: Exception) {
-                    // Unreadable image keys are reset rather than crashing the Settings screen.
-                    appContext.deleteSharedPreferences(IMAGE_PREFS_FILE)
-                    openImagePrefs(appContext)
+                    // Preserve the original encrypted file; never silently discard saved provider keys.
+                    EncryptedPrefsRecovery.fallback("image-studio settings", error)
                 }
                 cachedPrefs = opened
                 return opened
@@ -106,22 +95,20 @@ class ImageSettings(context: Context) {
         }
 
         private fun openImagePrefs(appContext: Context): SharedPreferences =
-            EncryptedSharedPreferences.create(
-                appContext,
-                IMAGE_PREFS_FILE,
-                MasterKey.Builder(appContext)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build(),
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            EncryptedPrefsRecovery.verifyReadable(
+                EncryptedSharedPreferences.create(
+                    appContext,
+                    IMAGE_PREFS_FILE,
+                    MasterKey.Builder(appContext)
+                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                        .build(),
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
             )
 
         private const val KEY_PROVIDER = "provider"
         private const val KEY_EDIT_PROVIDER = "edit_provider"
-        private const val KEY_MODAL_URL = "modal_url"
-        private const val KEY_MODAL_TOKEN = "modal_token"
         private const val KEY_OPENAI = "openai_key"
-        private const val KEY_QWEN_EDIT_URL = "qwen_edit_url"
-        private const val KEY_QWEN_EDIT_KEY = "qwen_edit_key"
     }
 }

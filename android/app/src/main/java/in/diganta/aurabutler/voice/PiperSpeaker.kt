@@ -108,7 +108,12 @@ class PiperSpeaker(context: Context) {
         try {
             VoiceDiagnostics.mark(appContext, VoiceDiagnostics.SPEAKING)
             val generationStarted = SystemClock.elapsedRealtime()
-            val generated = tts.generate(text = clean, sid = 0, speed = 1.0f)
+            val speechPreferences = AssistantSpeechPreferences.snapshot(appContext)
+            val generated = tts.generate(
+                text = clean,
+                sid = 0,
+                speed = speechPreferences.rateMultiplier.coerceIn(0.75f, 1.35f)
+            )
             generationMs = (
                 SystemClock.elapsedRealtime() - generationStarted
             ).coerceAtLeast(0L)
@@ -136,9 +141,11 @@ class PiperSpeaker(context: Context) {
                 return
             }
 
+            val outputVolume = speechPreferences.volume.coerceIn(0.0f, 1.0f)
             val pcm = ShortArray(generated.samples.size) { index ->
-                (generated.samples[index].coerceIn(-1.0f, 1.0f) * Short.MAX_VALUE)
+                (generated.samples[index].coerceIn(-1.0f, 1.0f) * outputVolume * Short.MAX_VALUE)
                     .toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                     .toShort()
             }
             val minimum = AudioTrack.getMinBufferSize(

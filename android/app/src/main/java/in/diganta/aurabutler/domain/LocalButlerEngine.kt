@@ -2,6 +2,9 @@ package `in`.diganta.aurabutler.domain
 
 import `in`.diganta.aurabutler.data.AiProvider
 import `in`.diganta.aurabutler.data.AuraIdentity
+import `in`.diganta.aurabutler.data.Earth2WeatherProvider
+import `in`.diganta.aurabutler.data.KeylessLiveInfoProvider
+import `in`.diganta.aurabutler.web.WebSearch
 import `in`.diganta.aurabutler.model.ActionKind
 import `in`.diganta.aurabutler.model.ActionRisk
 import `in`.diganta.aurabutler.model.ButlerAction
@@ -24,7 +27,8 @@ import java.util.UUID
 
 class LocalButlerEngine(
     private val liveInfo: LiveInfoProvider,
-    private val generalAi: AiProvider? = null
+    private val generalAi: AiProvider? = null,
+    private val earth2Weather: Earth2WeatherProvider? = null
 ) {
     suspend fun chat(
         message: String,
@@ -121,30 +125,116 @@ class LocalButlerEngine(
         if (lower.containsAny("weather", "temperature", "forecast", "আবহাওয়া", "মৌসম", "मौसम")) {
             val requestedLocation = weatherLocation(request)
             val forecastDays = ForecastDayParser.parse(request)
-            return runCatchingCancellable {
-                if (forecastDays != null) {
-                    liveInfo.weatherForecast(
-                        settings = context.settings,
-                        location = requestedLocation,
-                        days = forecastDays
-                    )
-                } else {
-                    liveInfo.weatherFor(context.settings, requestedLocation)
-                }
-            }
-                .fold(
-                    onSuccess = { Part(it) },
-                    onFailure = { error ->
-                        Part(
-                            if (error.message?.contains("find that place", true) == true) {
-                                "I could not find that place. Try saying the town, district, or city name."
-                            } else {
-                                "I couldn’t reach the live weather feed just now. " +
-                                    "Your private memory and normal phone commands still work offline."
-                            }
+
+            // Check if this is a deep/extended forecast request
+            val isDeepForecast = forecastDays != null && forecastDays >= 5 ||
+                lower.containsAny("deep", "detailed", "extended", "10 day", "10-day", "week", "weekly", "fortnight", "14 day", "14-day", "16 day", "16-day")
+
+            return if (isDeepForecast && earth2Weather != null) {
+                runCatchingCancellable {
+                    val place = if (requestedLocation.isNullOrBlank()) {
+                        Earth2WeatherProvider.WeatherForecast(
+                            locationName = context.settings.homeCity,
+                            latitude = context.settings.homeLatitude,
+                            longitude = context.settings.homeLongitude,
+                            forecastDays = 0,
+                            summary = "",
+                            dailyForecasts = emptyList(),
+                            alerts = emptyList(),
+                            providerLabel = "",
+                            modelUsed = "",
+                            millis = 0
                         )
+                    } else {
+                        // For deep forecast with specific location, we need to geocode first
+                        // Fall back to liveInfo for geocoding, then use Earth2WeatherProvider
+                        liveInfo.weatherFor(context.settings, requestedLocation)
                     }
-                )
+
+                    // Use Earth2WeatherProvider for deep forecast synthesis
+                    val lat = if (requestedLocation.isNullOrBlank()) context.settings.homeLatitude else context.settings.homeLatitude
+                    val lon = if (requestedLocation.isNullOrBlank()) context.settings.homeLongitude else context.settings.homeLongitude
+                    val name = if (requestedLocation.isNullOrBlank()) context.settings.homeCity else requestedLocation
+                    val days = forecastDays?.coerceIn(3, 16) ?: 10
+
+                    earth2Weather!!.getDeepForecast(
+                        settings = context.settings,
+                        latitude = lat,
+                        longitude = lon,
+                        locationName = name,
+                        days = days
+                    )
+                }
+                    .fold(
+                        onSuccess = { forecast ->
+                            val sb = StringBuilder()
+                            sb.append(forecast.summary).append("\n\n")
+                            forecast.dailyForecasts.forEachIndexed { index, day ->
+                                sb.append("${index + 1}. ${day.date}: ${day.conditions}, ${String.format(Locale.US, "%.1f", day.tempMinC)}–${String.format(Locale.US, "%.1f", day.tempMaxC)}°C")
+                                sb.append(", rain ${day.precipitationProbability}% (${String.format(Locale.US, "%.1f", day.precipitationMm)} mm)")
+                                sb.append(", wind ${String.format(Locale.US, "%.1f", day.windMaxKmh)} km/h ${day.windDirection}")
+                                sb.append(", humidity ${day.humidityAvg}%")
+                                day.uvIndex?.let { sb.append(", UV ${String.format(Locale.US, "%.1f", it)}") }
+                                sb.append('\n')
+                            }
+                            if (forecast.alerts.isNotEmpty()) {
+                                sb.append("\n⚠️ Alerts:\n")
+                                forecast.alerts.forEach { alert ->
+                                    sb.append("• ${alert.event}: ${alert.description}\n")
+                                }
+                            }
+                            sb.append("\nSource: ${forecast.providerLabel} (${forecast.modelUsed})")
+                            Part(sb.toString().trim())
+                        },
+                        onFailure = { error ->
+                            // Fall back to basic forecast
+                            runCatchingCancellable {
+                                if (forecastDays != null) {
+                                    liveInfo.weatherForecast(context.settings, requestedLocation, forecastDays)
+                                } else {
+                                    liveInfo.weatherFor(context.settings, requestedLocation)
+                                }
+                            }.fold(
+                                onSuccess = { Part(it) },
+                                onFailure = { fallbackError ->
+                                    Part(
+                                        if (fallbackError.message?.contains("find that place", true) == true) {
+                                            "I could not find that place. Try saying the town, district, or city name."
+                                        } else {
+                                            "I couldn't reach the weather service. ${error.message ?: "Please try again."}"
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
+            } else {
+                // Basic current weather or short forecast (1-4 days) - use keyless Open-Meteo
+                runCatchingCancellable {
+                    if (forecastDays != null) {
+                        liveInfo.weatherForecast(
+                            settings = context.settings,
+                            location = requestedLocation,
+                            days = forecastDays
+                        )
+                    } else {
+                        liveInfo.weatherFor(context.settings, requestedLocation)
+                    }
+                }
+                    .fold(
+                        onSuccess = { Part(it) },
+                        onFailure = { error ->
+                            Part(
+                                if (error.message?.contains("find that place", true) == true) {
+                                    "I could not find that place. Try saying the town, district, or city name."
+                                } else {
+                                    "I couldn't reach the live weather feed just now. " +
+                                        "Your private memory and normal phone commands still work offline."
+                                }
+                            )
+                        }
+                    )
+            }
         }
 
         if (lower.containsAny("news", "headlines", "খবর", "समाचार")) {
@@ -174,6 +264,21 @@ class LocalButlerEngine(
                                 )
                             )
                         )
+                    }
+                )
+        }
+
+        // Web search for factual questions — "who is", "what is", "when did", "how to", etc.
+        if (WebSearch.shouldSearchWeb(lower) || context.deepThink) {
+            return runCatchingCancellable {
+                WebSearch.answerText(request)
+            }
+                .fold(
+                    onSuccess = { answer ->
+                        answer?.let { Part(it) } ?: Part("I couldn’t find a clear answer for that. Try rephrasing or enable Deep Think for AI-powered research.")
+                    },
+                    onFailure = { error ->
+                        Part("Web search is temporarily unavailable: ${error.message ?: "try again later"}.")
                     }
                 )
         }
@@ -303,8 +408,8 @@ class LocalButlerEngine(
         }
 
         return Part(
-            "I handled everything available locally. This request needs optional AI reasoning. " +
-                "Enable private Qwen, explicitly select Gemini/Groq, or approve a web search.",
+            "I handled everything available locally. This request needs optional AI reasoning or a web search. " +
+                "Enable NVIDIA Nemotron/OpenAI-compatible, explicitly select Gemini/Groq, or I can search the web now.",
             actions = listOf(
                 searchAction(
                     kind = ActionKind.OPEN_URL,

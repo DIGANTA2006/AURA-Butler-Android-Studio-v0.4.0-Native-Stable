@@ -41,7 +41,8 @@ data class AuraCallHistoryRecord(
     val contactName: String? = null,
     val languageTag: String? = null,
     val summary: String? = null,
-    val transcript: String? = null
+    val transcript: String? = null,
+    val audioPath: String? = null
 ) {
     val durationMs: Long
         get() = if (connectedAtEpochMs > 0L) {

@@ -17,12 +17,14 @@ object NvidiaImageClient {
         require(key.isNotBlank()) { "Add your NVIDIA API key in Settings first." }
         val (width, height) = nearestSupportedDimensions(request.width, request.height)
         val seed = ((request.seed ?: (System.currentTimeMillis() % Int.MAX_VALUE)).coerceAtLeast(0L) % Int.MAX_VALUE).toInt()
+        // `mode` and `cfg_scale` are optional in the published FLUX.2 Klein
+        // contract. Omit them: the live endpoint has returned 422 for both
+        // explicit fields on some deployments (extra_forbidden for mode and
+        // a cfg_scale minimum validation mismatch).
         val body = JSONObject()
-            .put("mode", "Image Generation")
-            .put("prompt", request.prompt.take(10_000))
+            .put("prompt", request.prompt.trim().take(10_000))
             .put("width", width)
             .put("height", height)
-            .put("cfg_scale", 0)
             .put("samples", 1)
             .put("seed", seed)
             .put("steps", request.steps.coerceIn(1, STEPS))
@@ -37,13 +39,12 @@ object NvidiaImageClient {
             maxRedirects = 3
         )
         if (response.status !in 200..299) {
-            val detail = runCatching { JSONObject(response.body).optString("detail") }.getOrDefault("")
             throw IOException(
                 when (response.status) {
                     401, 403 -> "NVIDIA FLUX rejected the saved API key."
                     404 -> "FLUX.2 Klein endpoint was not found for this NVIDIA key."
                     429 -> "NVIDIA FLUX is rate-limited or temporarily busy."
-                    422 -> detail.ifBlank { "FLUX.2 Klein rejected the prompt or image dimensions." }.take(240)
+                    422 -> NvidiaImageErrorParser.describeValidation(response.body)
                     else -> "NVIDIA FLUX returned HTTP ${response.status}."
                 }
             )

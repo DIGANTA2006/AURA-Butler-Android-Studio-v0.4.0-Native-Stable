@@ -152,6 +152,8 @@ data class ButlerSettings(
     val spokenReplies: Boolean = true,
     val backgroundReminders: Boolean = true,
     val wakeWordEnabled: Boolean = false,
+    /** Seconds to remain available for a follow-up after a manually started spoken reply; 0 disables. */
+    val followUpWindowSeconds: Int = 8,
     val ownerVoiceLockEnabled: Boolean = false,
     val ownerVoiceThreshold: Float = 0.56f,
     val speechLanguage: String = "auto",
@@ -164,14 +166,12 @@ data class ButlerSettings(
     val nvidiaApiKey: String = "",
     val aiModel: String = "openai/gpt-oss-20b",
     val localAiEnabled: Boolean = false,
-    val localAiEndpoint: String =
-        "https://diganta2006--aura-dual-model-server-qwentext-web.modal.run/v1/chat/completions",
-    val localAiModel: String = "Qwen/Qwen3-8B",
+    val localAiEndpoint: String = "https://api.openai.com/v1/chat/completions",
+    val localAiModel: String = "gpt-4o-mini",
     val localAiApiKey: String = "",
     val privateVisionEnabled: Boolean = true,
-    val privateVisionEndpoint: String =
-        "https://diganta2006--aura-dual-model-server-gemmavision-web.modal.run/v1/chat/completions",
-    val privateVisionModel: String = "google/gemma-3-4b-it",
+    val privateVisionEndpoint: String = "https://api.openai.com/v1/chat/completions",
+    val privateVisionModel: String = "gpt-4o",
     val allowAiPrivateContext: Boolean = false,
     val responseStyle: String = "professional",
     val analyzerEnabled: Boolean = true,
@@ -187,9 +187,8 @@ data class ButlerSettings(
     val notificationRetentionDays: Int = 7,
     val screenAnalysisEnabled: Boolean = true,
     val researchEnabled: Boolean = true,
-    val researchEndpoint: String =
-        "https://diganta2006--aura-dual-model-server-researchgateway-web.modal.run/v1/research",
-    val researchMode: String = "quick",
+    val researchEndpoint: String = "",
+    val researchMode: String = "standard",
     val temporalMemoryEnabled: Boolean = true,
     val smartCommandCorrection: Boolean = true,
     val aiCommandRepairEnabled: Boolean = true,
@@ -244,6 +243,7 @@ enum class AppTab {
     ANALYZER,
     PLANS,
     MEMORY,
+    CALL_HISTORY,
     MAINTENANCE,
     SETTINGS
 }

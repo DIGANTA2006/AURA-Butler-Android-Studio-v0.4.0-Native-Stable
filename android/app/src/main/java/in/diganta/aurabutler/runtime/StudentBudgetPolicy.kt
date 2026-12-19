@@ -3,7 +3,7 @@ package `in`.diganta.aurabutler.runtime
 import android.content.Context
 import android.util.AtomicFile
 import java.io.File
-import java.net.URI
+import java.net.InetAddress
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -98,18 +98,8 @@ object StudentBudgetPolicy {
         AiWorkload.AUXILIARY -> DAILY_AUXILIARY_LIMIT
     }
 
-    fun isMeteredEndpoint(endpoint: String): Boolean {
-        val host = runCatching { URI(endpoint.trim()).host }
-            .getOrNull()
-            ?.lowercase(Locale.ROOT)
-            .orEmpty()
-        return host !in setOf(
-            "localhost",
-            "127.0.0.1",
-            "::1",
-            "0:0:0:0:0:0:0:1"
-        )
-    }
+    fun isMeteredEndpoint(endpoint: String): Boolean =
+        !LocalEndpointClassifier.isLocalEndpoint(endpoint)
 
     /**
      * Evaluate budget for a workload.

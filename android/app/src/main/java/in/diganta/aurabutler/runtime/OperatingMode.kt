@@ -8,9 +8,9 @@ import `in`.diganta.aurabutler.model.ButlerSettings
  * - DEVICE_ONLY: Zero network calls. All work runs on-device (wake-word, Whisper, Piper,
  *   local commands, encrypted memory, reminders, weather, keyless news). Never blocked by
  *   StudentBudgetGuard or cloud quotas.
- * - PRIVATE_CLOUD: Authenticated calls to owner's Modal workload plane (QwenText, GemmaVision,
- *   ResearchGateway). Subject to server-side budgets and Modal limits.
- * - PUBLIC_CLOUD: Explicitly authorized external model APIs (NVIDIA Nemotron, Anthropic Claude).
+ * - PRIVATE_CLOUD: Authenticated calls to owner's configured direct API endpoints (NVIDIA Nemotron,
+ *   NVIDIA vision/research, OpenAI-compatible). Subject to provider budgets and rate limits.
+ * - PUBLIC_CLOUD: Explicitly authorized external model APIs (Gemini, Groq, OpenAI).
  *   Requires per-provider API keys and user consent.
  * - AUTOMATIC: Policy-driven selection. Prefers DEVICE_ONLY for local capabilities, escalates
  *   to PRIVATE_CLOUD for reasoning/vision/research, then PUBLIC_CLOUD only with explicit consent.

@@ -12,6 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 /** One source the answer can cite. [index] is the number used in the reply, like [1]. */
 data class WebSource(
@@ -215,4 +216,25 @@ object WebSearch {
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+
+    /**
+     * Heuristic: should we search the web for this query?
+     * Triggers on question words, fact-seeking patterns, and "deep think" mode.
+     */
+    fun shouldSearchWeb(query: String): Boolean {
+        val q = query.trim().lowercase(Locale.ROOT)
+        val triggers = listOf(
+            "who is", "who was", "who are", "who were",
+            "what is", "what was", "what are", "what were",
+            "when did", "when was", "when is", "when will",
+            "where is", "where was", "where are", "where did",
+            "why is", "why was", "why did", "why do",
+            "how to", "how does", "how did", "how many", "how much",
+            "which is", "which was", "which are",
+            "define ", "definition of", "meaning of",
+            "tell me about", "explain ", "describe ",
+            "search for", "look up", "find ", "lookup "
+        )
+        return triggers.any { q.startsWith(it) } || q.contains("?") || q.contains("wikipedia") || q.contains("wiki ")
+    }
 }

@@ -27,6 +27,40 @@ class StudentBudgetPolicyTest {
     }
 
     @Test
+    fun privateLanEndpointsDoNotConsumeCloudBudget() {
+        val localEndpoints = listOf(
+            "http://10.0.0.15:11434/v1/chat/completions",
+            "http://172.16.4.20:8000/v1/chat/completions",
+            "http://172.31.255.254:8000/v1/chat/completions",
+            "http://192.168.1.50:1234/v1/chat/completions",
+            "http://169.254.12.8:8000/v1/chat/completions",
+            "http://127.42.0.1:8000/v1/chat/completions",
+            "http://aura.local:8000/v1/chat/completions",
+            "http://modelbox.home.arpa:8000/v1/chat/completions",
+            "http://[fd12:3456:789a::10]:8000/v1/chat/completions",
+            "http://[fe80::1]:8000/v1/chat/completions",
+            "http://[::1]:8000/v1/chat/completions"
+        )
+        localEndpoints.forEach { endpoint ->
+            assertFalse("Expected local endpoint to be unmetered: $endpoint", StudentBudgetPolicy.isMeteredEndpoint(endpoint))
+        }
+    }
+
+    @Test
+    fun publicAndMalformedEndpointsRemainMetered() {
+        val meteredEndpoints = listOf(
+            "https://api.openai.com/v1/responses",
+            "https://example.modal.run/v1/chat/completions",
+            "https://192.0.2.10/v1/chat/completions",
+            "not-a-valid-endpoint",
+            "/relative/path"
+        )
+        meteredEndpoints.forEach { endpoint ->
+            assertTrue("Expected endpoint to remain metered: $endpoint", StudentBudgetPolicy.isMeteredEndpoint(endpoint))
+        }
+    }
+
+    @Test
     fun configuredTextLimitIsEnforcedOrExplicitlyUnlimited() {
         val limit = StudentBudgetPolicy.DAILY_TEXT_LIMIT
         val snapshot = BudgetSnapshot(

@@ -30,8 +30,11 @@ class HybridAiProvider(
     private val gemini: AiProvider = GeminiAiProvider(),
     private val groq: AiProvider = GroqAiProvider(),
     private val nvidia: AiProvider = NvidiaAiProvider(),
-    private val nvidiaTranslation: NvidiaTranslationProvider = NvidiaTranslationProvider()
+    private val nvidiaTranslation: NvidiaTranslationProvider = NvidiaTranslationProvider(),
+    private val modelRoutingKeyStore: ModelRoutingKeyStore? = null
 ) : AiProvider {
+
+    private val nvidiaProvider = if (nvidia is NvidiaAiProvider) nvidia else NvidiaAiProvider(modelRoutingKeyStore)
     private val circuitBreakers = mapOf(
         PROVIDER_LOCAL to ProviderCircuitBreaker(),
         PROVIDER_GEMINI to ProviderCircuitBreaker(),
@@ -62,10 +65,10 @@ class HybridAiProvider(
                 onDelta(translation)
                 return translation
             }
-            if (NvidiaAiProvider.isChatReady(settings)) {
+            if (NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)) {
                 var streamed = false
                 val text = try {
-                    nvidia.answerStreaming(message, context) { delta ->
+                    nvidiaProvider.answerStreaming(message, context) { delta ->
                         streamed = true
                         onDelta(delta)
                     }
@@ -86,9 +89,12 @@ class HybridAiProvider(
 
     /** Routes only explicit, supported language-pair translations to Riva; all other prompts stay on Nemotron. */
     private suspend fun tryNvidiaTranslation(message: String, context: ConversationContext): String? {
-        if (!NvidiaRules.isTaskApiReady(context.settings)) return null
         return try {
-            nvidiaTranslation.translateIfRequested(message, context)
+            nvidiaTranslation.translateIfRequested(
+                message = message,
+                context = context,
+                apiKeyOverride = modelRoutingKeyStore?.rivaTranslateApiKey
+            )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -102,9 +108,9 @@ class HybridAiProvider(
         context: ConversationContext,
         call: suspend (AiProvider) -> String?
     ): String? {
-        if (!NvidiaAiProvider.isChatReady(context.settings)) return null
+        if (!NvidiaAiProvider.isChatReady(modelRoutingKeyStore, context.settings)) return null
         return try {
-            call(nvidia)
+            call(nvidiaProvider)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -319,38 +325,60 @@ class HybridAiProvider(
     internal fun providerOrder(settings: ButlerSettings, operatingMode: OperatingMode = settings.operatingMode): List<String> {
         val allowCrossPublicFallback = settings.allowPublicAiFallback
         val selectedProvider = normalizeProvider(settings.aiProvider)
-        
+        val nvidiaReady = NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)
+
         // DEVICE_ONLY operating mode overrides everything — zero network calls
         if (operatingMode == OperatingMode.DEVICE_ONLY) {
             return listOf(PROVIDER_LOCAL)
         }
 
+        // New priority order: NVIDIA Nemotron → Gemini → Groq → Local
         return when (selectedProvider) {
             PROVIDER_LOCAL -> listOf(PROVIDER_LOCAL)
             PROVIDER_GEMINI -> buildList {
+                // User explicitly selected Gemini, but Nemotron has priority if available
+                if (nvidiaReady) add(PROVIDER_NVIDIA)
                 add(PROVIDER_GEMINI)
-                add(PROVIDER_LOCAL)
                 if (allowCrossPublicFallback) {
                     add(PROVIDER_GROQ)
                 }
+                add(PROVIDER_LOCAL)
             }
             PROVIDER_GROQ -> buildList {
+                // User explicitly selected Groq, but Nemotron has priority if available
+                if (nvidiaReady) add(PROVIDER_NVIDIA)
                 add(PROVIDER_GROQ)
-                add(PROVIDER_LOCAL)
                 if (allowCrossPublicFallback) {
                     add(PROVIDER_GEMINI)
                 }
-            }
-            PROVIDER_NVIDIA -> listOf(PROVIDER_LOCAL)
-            PROVIDER_AUTOMATIC -> buildList {
-                // Automatic mode: prefer local, then public providers with consent
                 add(PROVIDER_LOCAL)
+            }
+            PROVIDER_NVIDIA -> buildList {
+                // User explicitly selected NVIDIA (Nemotron)
+                add(PROVIDER_NVIDIA)
                 if (allowCrossPublicFallback) {
                     add(PROVIDER_GEMINI)
                     add(PROVIDER_GROQ)
                 }
+                add(PROVIDER_LOCAL)
             }
-            else -> listOf(PROVIDER_LOCAL)
+            PROVIDER_AUTOMATIC -> buildList {
+                // Automatic mode: NVIDIA Nemotron first (if configured), then Gemini, then Groq, then Local
+                if (nvidiaReady) add(PROVIDER_NVIDIA)
+                if (allowCrossPublicFallback) {
+                    add(PROVIDER_GEMINI)
+                    add(PROVIDER_GROQ)
+                }
+                add(PROVIDER_LOCAL)
+            }
+            else -> buildList {
+                if (nvidiaReady) add(PROVIDER_NVIDIA)
+                if (allowCrossPublicFallback) {
+                    add(PROVIDER_GEMINI)
+                    add(PROVIDER_GROQ)
+                }
+                add(PROVIDER_LOCAL)
+            }
         }
     }
 
@@ -361,11 +389,12 @@ class HybridAiProvider(
                 settings.localAiModel.isNotBlank()
             PROVIDER_GEMINI -> settings.geminiApiKey.isNotBlank()
             PROVIDER_GROQ -> settings.groqApiKey.isNotBlank()
+            PROVIDER_NVIDIA -> NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)
             else -> false
         }
 
     private fun displayName(provider: String): String = when (provider) {
-        PROVIDER_LOCAL -> "Private Qwen"
+        PROVIDER_LOCAL -> "OpenAI-compatible"
         PROVIDER_GEMINI -> "Gemini"
         PROVIDER_GROQ -> "Groq"
         else -> "AI"
@@ -413,7 +442,7 @@ class HybridAiProvider(
                     settings.localAiEnabled &&
                     settings.localAiEndpoint.isNotBlank() &&
                     settings.localAiModel.isNotBlank()
-                ) add("private-qwen")
+                ) add("openai-compatible")
                 if (
                     settings.geminiApiKey.isNotBlank() &&
                     publicProviderAllowed(settings, PROVIDER_GEMINI)
@@ -425,7 +454,7 @@ class HybridAiProvider(
                 if (settings.nvidiaApiKey.isNotBlank()) add("nvidia-nemotron")
             }
             return when (normalizeProvider(settings.aiProvider)) {
-                PROVIDER_LOCAL -> configured.firstOrNull { it == "private-qwen" }
+                PROVIDER_LOCAL -> configured.firstOrNull { it == "openai-compatible" }
                 PROVIDER_GEMINI -> configured.firstOrNull { it == "gemini" }
                 PROVIDER_GROQ -> configured.firstOrNull { it == "groq" }
                 PROVIDER_NVIDIA -> if (settings.nvidiaApiKey.isNotBlank()) "nvidia-nemotron" else null

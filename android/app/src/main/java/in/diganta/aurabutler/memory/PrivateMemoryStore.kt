@@ -18,6 +18,10 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** Thrown when existing encrypted memory cannot be decrypted safely; callers must not replace it with an empty store. */
+class MemoryStoreUnavailableException(message: String, cause: Throwable? = null) :
+    IllegalStateException(message, cause)
+
 /**
  * Private, bounded, searchable on-device memory.
  *
@@ -34,7 +38,7 @@ class PrivateMemoryStore(context: Context) :
     ) {
 
     private val lock = Any()
-    private val cipher = MemoryCipher()
+    private val cipher = MemoryCipher(::hasEncryptedRows)
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -87,6 +91,9 @@ class PrivateMemoryStore(context: Context) :
             .toList()
             .takeLast(MAX_MEMORIES)
 
+        // A missing/lost Keystore alias must never turn an unreadable database into an
+        // empty replacement. Decrypt every current row before any destructive pruning.
+        listLocked(MAX_MEMORIES)
         writableDatabase.beginTransaction()
         try {
             val keepIds = safeItems.mapTo(linkedSetOf(), MemoryItem::id)
@@ -205,7 +212,6 @@ class PrivateMemoryStore(context: Context) :
                 while (cursor.moveToNext()) {
                     val label = cipher.decrypt(cursor.getString(labelIndex))
                     val value = cipher.decrypt(cursor.getString(valueIndex))
-                    if (label == null || value == null) continue
                     add(
                         MemoryItem(
                             id = cursor.getString(idIndex),
@@ -265,6 +271,11 @@ class PrivateMemoryStore(context: Context) :
         )
     }
 
+    private fun hasEncryptedRows(): Boolean = readableDatabase.rawQuery(
+        "SELECT 1 FROM memories WHERE label_cipher LIKE 'v1:%' OR value_cipher LIKE 'v1:%' LIMIT 1",
+        null
+    ).use { it.moveToFirst() }
+
     private fun normalize(label: String, value: String): String =
         "${label.trim()}|${value.trim()}"
             .lowercase(Locale.ROOT)
@@ -284,10 +295,17 @@ class PrivateMemoryStore(context: Context) :
             .digest(value.toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
-    private class MemoryCipher {
+    private class MemoryCipher(private val hasEncryptedRows: () -> Boolean) {
         private val key: SecretKey by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: createKey()
+            (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: run {
+                if (hasEncryptedRows()) {
+                    throw MemoryStoreUnavailableException(
+                        "The AURA private-memory Keystore key is missing while encrypted rows still exist. Existing memory was preserved; AURA will not replace the key or pretend the memory is empty."
+                    )
+                }
+                createKey()
+            }
         }
 
         fun encrypt(plainText: String): String {
@@ -301,19 +319,28 @@ class PrivateMemoryStore(context: Context) :
             return "v1:$iv:$payload"
         }
 
-        fun decrypt(encoded: String): String? = runCatching {
-            if (!encoded.startsWith("v1:")) {
-                // Defensive compatibility for a never-released development DB.
-                return@runCatching encoded
+        fun decrypt(encoded: String): String {
+            try {
+                if (!encoded.startsWith("v1:")) {
+                    // Defensive compatibility for a never-released development DB.
+                    return encoded
+                }
+                val parts = encoded.split(':', limit = 3)
+                require(parts.size == 3)
+                val iv = Base64.decode(parts[1], Base64.NO_WRAP)
+                val payload = Base64.decode(parts[2], Base64.NO_WRAP)
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+                return String(cipher.doFinal(payload), StandardCharsets.UTF_8)
+            } catch (error: MemoryStoreUnavailableException) {
+                throw error
+            } catch (error: Exception) {
+                throw MemoryStoreUnavailableException(
+                    "AURA could not decrypt an existing private-memory record. The encrypted database was left untouched.",
+                    error
+                )
             }
-            val parts = encoded.split(':', limit = 3)
-            require(parts.size == 3)
-            val iv = Base64.decode(parts[1], Base64.NO_WRAP)
-            val payload = Base64.decode(parts[2], Base64.NO_WRAP)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-            String(cipher.doFinal(payload), StandardCharsets.UTF_8)
-        }.getOrNull()
+        }
 
         private fun createKey(): SecretKey {
             val generator = KeyGenerator.getInstance(

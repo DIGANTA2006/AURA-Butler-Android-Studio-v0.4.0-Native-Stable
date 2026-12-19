@@ -36,7 +36,7 @@ class TemporalMemoryStore(context: Context) : SQLiteOpenHelper(
     DATABASE_VERSION
 ) {
     private val lock = Any()
-    private val cipher = TemporalCipher()
+    private val cipher = TemporalCipher(::hasEncryptedRows)
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -141,8 +141,8 @@ class TemporalMemoryStore(context: Context) : SQLiteOpenHelper(
 
                 val safeLimit = limit.coerceIn(1, 80)
                 while (cursor.moveToNext() && size < safeLimit) {
-                    val label = cipher.decrypt(cursor.getString(labelIndex)) ?: continue
-                    val value = cipher.decrypt(cursor.getString(valueIndex)) ?: continue
+                    val label = cipher.decrypt(cursor.getString(labelIndex))
+                    val value = cipher.decrypt(cursor.getString(valueIndex))
                     val searchable = tokenize("$label $value")
                     val overlap = terms.intersect(searchable).size
                     if (overlap == 0) continue
@@ -187,8 +187,8 @@ class TemporalMemoryStore(context: Context) : SQLiteOpenHelper(
                 val valueIndex = cursor.getColumnIndexOrThrow("value_cipher")
                 val fromIndex = cursor.getColumnIndexOrThrow("valid_from")
                 while (cursor.moveToNext()) {
-                    val label = cipher.decrypt(cursor.getString(labelIndex)) ?: continue
-                    val value = cipher.decrypt(cursor.getString(valueIndex)) ?: continue
+                    val label = cipher.decrypt(cursor.getString(labelIndex))
+                    val value = cipher.decrypt(cursor.getString(valueIndex))
                     add(
                         MemoryItem(
                             id = cursor.getString(idIndex),
@@ -201,6 +201,11 @@ class TemporalMemoryStore(context: Context) : SQLiteOpenHelper(
             }
         }
     }
+
+    private fun hasEncryptedRows(): Boolean = readableDatabase.rawQuery(
+        "SELECT 1 FROM fact_versions LIMIT 1",
+        null
+    ).use { it.moveToFirst() }
 
     private fun recordLocked(
         item: MemoryItem,
@@ -309,10 +314,17 @@ class TemporalMemoryStore(context: Context) : SQLiteOpenHelper(
             .digest(value.toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
-    private class TemporalCipher {
+    private class TemporalCipher(private val hasEncryptedRows: () -> Boolean) {
         private val key: SecretKey by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: createKey()
+            (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: run {
+                if (hasEncryptedRows()) {
+                    throw MemoryStoreUnavailableException(
+                        "The AURA temporal-memory Keystore key is missing while encrypted fact history still exists. Existing history was preserved."
+                    )
+                }
+                createKey()
+            }
         }
 
         fun encrypt(plainText: String): String {
@@ -326,15 +338,24 @@ class TemporalMemoryStore(context: Context) : SQLiteOpenHelper(
             return "v1:$iv:$payload"
         }
 
-        fun decrypt(value: String): String? = runCatching {
-            val parts = value.split(':', limit = 3)
-            require(parts.size == 3 && parts[0] == "v1")
-            val iv = Base64.decode(parts[1], Base64.NO_WRAP)
-            val payload = Base64.decode(parts[2], Base64.NO_WRAP)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-            String(cipher.doFinal(payload), StandardCharsets.UTF_8)
-        }.getOrNull()
+        fun decrypt(value: String): String {
+            try {
+                val parts = value.split(':', limit = 3)
+                require(parts.size == 3 && parts[0] == "v1")
+                val iv = Base64.decode(parts[1], Base64.NO_WRAP)
+                val payload = Base64.decode(parts[2], Base64.NO_WRAP)
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+                return String(cipher.doFinal(payload), StandardCharsets.UTF_8)
+            } catch (error: MemoryStoreUnavailableException) {
+                throw error
+            } catch (error: Exception) {
+                throw MemoryStoreUnavailableException(
+                    "AURA could not decrypt existing temporal-memory history. The encrypted database was left untouched.",
+                    error
+                )
+            }
+        }
 
         private fun createKey(): SecretKey {
             val generator = KeyGenerator.getInstance(

@@ -2,11 +2,15 @@ package `in`.diganta.aurabutler.ui
 
 import android.Manifest
 import android.app.Activity
+import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.Cursor
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
@@ -113,6 +117,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import `in`.diganta.aurabutler.ui.CallHistoryScreen
 import `in`.diganta.aurabutler.ui.glass.GlassSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -265,11 +270,17 @@ fun AuraApp(viewModel: ButlerViewModel) {
         }
     }
 
+    var pendingDocumentUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingDocumentPrompt by remember { mutableStateOf("") }
+    var showDocumentPromptDialog by remember { mutableStateOf(false) }
+
     val documentPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            viewModel.attachDocumentUri(uri = uri, prompt = state.input)
+            pendingDocumentUri = uri
+            pendingDocumentPrompt = state.input
+            showDocumentPromptDialog = true
         } else {
             viewModel.showMessage("File selection was cancelled.")
         }
@@ -659,6 +670,7 @@ fun AuraApp(viewModel: ButlerViewModel) {
                         AppTab.ANALYZER -> "Analyze" to Icons.Rounded.Analytics
                         AppTab.PLANS -> "Plans" to Icons.AutoMirrored.Rounded.EventNote
                         AppTab.MEMORY -> "Memory" to Icons.Rounded.Psychology
+                        AppTab.CALL_HISTORY -> "Calls" to Icons.Rounded.Call
                         AppTab.MAINTENANCE -> "Health" to Icons.Rounded.Security
                         AppTab.SETTINGS -> "Settings" to Icons.Rounded.Settings
                     }
@@ -716,6 +728,10 @@ fun AuraApp(viewModel: ButlerViewModel) {
                 AppTab.MEMORY -> MemoryScreen(
                     memories = state.memories,
                     onRemove = viewModel::removeMemory
+                )
+
+                AppTab.CALL_HISTORY -> CallHistoryScreen(
+                    onBack = { viewModel.selectTab(AppTab.BUTLER) }
                 )
 
                 AppTab.MAINTENANCE -> MaintenanceScreen(
@@ -810,5 +826,62 @@ fun AuraApp(viewModel: ButlerViewModel) {
                 }
             }
         )
+    }
+
+    // Document attachment prompt dialog - allows adding a prompt before sending
+    if (showDocumentPromptDialog) {
+        pendingDocumentUri?.let { uri ->
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val displayName = context.contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "document"
+            AlertDialog(
+                onDismissRequest = {
+                    showDocumentPromptDialog = false
+                    pendingDocumentUri = null
+                    pendingDocumentPrompt = ""
+                },
+                title = { Text("Attach document") },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("File: $displayName ($mime)", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Add an optional prompt to guide AURA's analysis:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = pendingDocumentPrompt,
+                            onValueChange = { pendingDocumentPrompt = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = false,
+                            minLines = 2,
+                            maxLines = 4,
+                            label = { Text("Prompt (optional)") },
+                            placeholder = { Text("e.g., Summarize this document, extract key points, find action items...") }
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        showDocumentPromptDialog = false
+                        val prompt = pendingDocumentPrompt
+                        pendingDocumentUri = null
+                        pendingDocumentPrompt = ""
+                        viewModel.attachDocumentUri(uri = uri, prompt = prompt)
+                    }) { Text("Attach") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        showDocumentPromptDialog = false
+                        pendingDocumentUri = null
+                        pendingDocumentPrompt = ""
+                    }) { Text("Cancel") }
+                }
+            )
+        }
     }
 }

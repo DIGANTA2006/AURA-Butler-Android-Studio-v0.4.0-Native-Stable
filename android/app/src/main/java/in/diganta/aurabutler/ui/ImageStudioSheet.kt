@@ -69,6 +69,7 @@ fun ImageStudioSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = remember { ImageSettings(context) }
+    val routingKeys = remember { `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var mode by remember { mutableStateOf(ImageStudioMode.GENERATE) }
@@ -82,10 +83,9 @@ fun ImageStudioSheet(
     var sourcePreview by remember { mutableStateOf<ImageBitmap?>(null) }
 
     var showSetup by remember { mutableStateOf(false) }
-    var qwenKey by remember { mutableStateOf(settings.qwenEditKey) }
-    var qwenUrl by remember { mutableStateOf(settings.qwenEditEndpoint) }
-    var modalUrl by remember { mutableStateOf(settings.modalEndpoint) }
-    var modalToken by remember { mutableStateOf(settings.modalToken) }
+    // Use routingKeys as single source of truth for Qwen Edit key/endpoint
+    var qwenKey by remember { mutableStateOf(routingKeys.qwenEditApiKey) }
+    var qwenUrl by remember { mutableStateOf(routingKeys.qwenEditEndpoint) }
     var openAiKey by remember { mutableStateOf(settings.openAiKey) }
 
     var busy by remember { mutableStateOf(false) }
@@ -134,12 +134,12 @@ fun ImageStudioSheet(
 
             if (mode == ImageStudioMode.GENERATE) {
                 Text(
-                    "Auto uses the saved NVIDIA key for FLUX.2 Klein text-to-image, then falls back to Modal GPU, OpenAI, or Free.",
+                    "Auto uses the saved NVIDIA key for FLUX.2 Klein text-to-image, then falls back to OpenAI or Free.",
                     style = MaterialTheme.typography.bodySmall
                 )
             } else {
                 Text(
-                    "Pick any photo and switch between Gemini (existing Settings key), Qwen Image Edit (DashScope or custom NIM), OpenAI, or Modal GPU.",
+                    "Pick any photo and switch between Gemini (existing Settings key), Qwen Image Edit (DashScope or custom NIM), or OpenAI.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -237,23 +237,20 @@ fun ImageStudioSheet(
 
                 val keyHint = when (editProvider) {
                     ImageEditProvider.GEMINI ->
-                        if (geminiKey.isBlank()) "Gemini key is empty â€” add it in the Settings tab."
+                        if (geminiKey.isBlank()) "Gemini key is empty — add it in the Settings tab."
                         else "Using your saved Gemini key from Settings."
                     ImageEditProvider.QWEN ->
-                        if (qwenKey.isBlank()) "Qwen Edit key is empty â€” open Setup below to add your DashScope or NIM key."
+                        if (qwenKey.isBlank()) "Qwen Edit key is empty — open Setup below to add your DashScope or NIM key."
                         else "Qwen Image Edit key is configured."
                     ImageEditProvider.OPENAI ->
-                        if (openAiKey.isBlank()) "OpenAI key is empty â€” open Setup below to add it."
+                        if (openAiKey.isBlank()) "OpenAI key is empty — open Setup below to add it."
                         else "OpenAI key is configured."
-                    ImageEditProvider.MODAL_GPU ->
-                        if (modalUrl.isBlank() || modalToken.isBlank()) "Modal URL/token is empty â€” open Setup below to add it."
-                        else "Modal GPU is configured."
                 }
                 Text(keyHint, style = MaterialTheme.typography.bodySmall)
             }
 
             TextButton(onClick = { showSetup = !showSetup }) {
-                Text(if (showSetup) "Hide setup" else "Setup: Qwen Edit, Modal GPU, and OpenAI keys")
+                Text(if (showSetup) "Hide setup" else "Setup: Qwen Edit and OpenAI keys")
             }
             if (showSetup) {
                 OutlinedTextField(
@@ -275,21 +272,6 @@ fun ImageStudioSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = modalUrl,
-                    onValueChange = { modalUrl = it },
-                    singleLine = true,
-                    label = { Text("Modal image URL (https)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = modalToken,
-                    onValueChange = { modalToken = it },
-                    singleLine = true,
-                    label = { Text("Modal image token") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
                     value = openAiKey,
                     onValueChange = { openAiKey = it },
                     singleLine = true,
@@ -299,12 +281,9 @@ fun ImageStudioSheet(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
-                        settings.qwenEditKey = qwenKey
-                        settings.qwenEditEndpoint = qwenUrl
-                        settings.modalEndpoint = modalUrl
-                        settings.modalToken = modalToken
+                        routingKeys.qwenEditApiKey = qwenKey
+                        routingKeys.qwenEditEndpoint = qwenUrl
                         settings.openAiKey = openAiKey
-                        qwenUrl = settings.qwenEditEndpoint
                         status = "Setup saved on this phone."
                     }) {
                         Text("Save setup")
@@ -313,7 +292,7 @@ fun ImageStudioSheet(
                         enabled = !busy && qwenKey.isNotBlank(),
                         onClick = {
                             busy = true
-                            status = "Testing Qwen Image Edit key..."
+                            status = "Checking Qwen endpoint credentials/catalogue..."
                             scope.launch {
                                 val res = withContext(Dispatchers.IO) {
                                     `in`.diganta.aurabutler.data.ApiKeyChecker.checkQwenImageEdit(qwenKey, qwenUrl)
@@ -323,7 +302,7 @@ fun ImageStudioSheet(
                             }
                         }
                     ) {
-                        Text("Test Qwen key")
+                        Text("Check Qwen credentials")
                     }
                 }
             }
@@ -348,10 +327,12 @@ fun ImageStudioSheet(
                         val outcome = runCatching {
                             withContext(Dispatchers.IO) {
                                 if (mode == ImageStudioMode.GENERATE) {
+                                    // Use routingKeys for FLUX key resolution (single source of truth)
+                                    val fluxKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(routingKeys.fluxApiKey, nvidiaKey)
                                     ImageGenerator.generate(
                                         context = context,
                                         settings = settings,
-                                        nvidiaKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(`in`.diganta.aurabutler.data.ModelRoutingKeyStore(context).fluxApiKey, nvidiaKey),
+                                        nvidiaKey = fluxKey,
                                         request = ImageRequest(
                                             prompt = prompt.trim(),
                                             width = aspect.width,
@@ -367,6 +348,7 @@ fun ImageStudioSheet(
                                         context = context,
                                         settings = settings,
                                         geminiKey = geminiKey,
+                                        routingKeys = routingKeys,
                                         request = ImageEditRequest(
                                             prompt = prompt.trim(),
                                             sourceBytes = bytes,

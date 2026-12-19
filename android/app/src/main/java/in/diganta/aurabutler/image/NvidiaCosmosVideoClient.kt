@@ -11,20 +11,37 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
-/** Text-to-video using NVIDIA Cosmos3 Nano's documented synchronous media endpoint. */
+/** Text-to-video and video-to-video editing using the NVIDIA Cosmos3 Nano hosted endpoint. */
 object NvidiaCosmosVideoClient {
     private const val ENDPOINT = "https://ai.api.nvidia.com/v1/cosmos/nvidia/cosmos3-nano"
     private const val USER_AGENT = "AURA-Butler-Android/0.21.0"
     private const val MAX_RESPONSE_BYTES = SafeHttpClient.MAX_ALLOWED_RESPONSE_BYTES
+    // Base64 expands 8 MB to about 10.7 MB, staying inside SafeHttpClient's 16 MB request cap.
+    private const val MAX_INPUT_VIDEO_BYTES = 8 * 1024 * 1024
+    internal const val READ_TIMEOUT_MS = 300_000
 
-    fun generateAndSave(context: Context, apiKey: String, prompt: String): String {
+    suspend fun generateAndSave(
+        context: Context,
+        apiKey: String,
+        prompt: String,
+        inputVideoBytes: ByteArray? = null
+    ): String {
         val key = apiKey.trim()
         require(key.isNotBlank()) { "Add your NVIDIA API key in Settings first." }
         val cleanPrompt = prompt.trim()
         require(cleanPrompt.length in 8..2_000) { "Describe the video in 8 to 2,000 characters." }
+        if (inputVideoBytes != null) {
+            require(inputVideoBytes.isNotEmpty() && inputVideoBytes.size <= MAX_INPUT_VIDEO_BYTES) {
+                "Choose an MP4 video no larger than 8 MB. Trim or compress longer clips first."
+            }
+            require(Mp4ContainerValidator.isValidMp4(inputVideoBytes)) {
+                "The selected file is not a valid MP4 container. Choose or export a real .mp4 video."
+            }
+        }
 
+        val isVideoEdit = inputVideoBytes != null
         val body = JSONObject()
-            .put("model_mode", "text2video")
+            .put("model_mode", if (isVideoEdit) "video2video" else "text2video")
             .put("prompt", cleanPrompt)
             .put("num_inference_steps", 35)
             .put("guidance_scale", 6)
@@ -32,18 +49,21 @@ object NvidiaCosmosVideoClient {
             .put("fps", 24)
             .put("resolution", "480_16_9")
             .put("num_frames", 25)
-        val response = SafeHttpClient.postJsonFollowingTrustedRedirects(
+        inputVideoBytes?.let { bytes ->
+            body.put("input_reference", "data:video/mp4;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}")
+        }
+        val response = SafeHttpClient.postJsonFollowingTrustedRedirectsCancellable(
             endpoint = ENDPOINT,
             body = body.toString(),
             bearerToken = key,
             userAgent = USER_AGENT,
             connectTimeoutMs = 15_000,
-            readTimeoutMs = 240_000,
+            readTimeoutMs = READ_TIMEOUT_MS,
             maxResponseBytes = MAX_RESPONSE_BYTES,
             maxRedirects = 3
         )
         if (response.status == 202) {
-            throw IOException("Cosmos accepted the video job but did not return the MP4 yet. This AURA version handles completed synchronous responses; try again shortly.")
+            throw IOException("Cosmos accepted an asynchronous video job, but this AURA build does not have a verified job-result polling contract. Do not submit again immediately; that could create a duplicate job or charge.")
         }
         if (response.status !in 200..299) {
             val detail = runCatching {
@@ -56,7 +76,7 @@ object NvidiaCosmosVideoClient {
                     401, 403 -> "NVIDIA Cosmos rejected the saved API key."
                     404 -> "NVIDIA Cosmos3 Nano endpoint was not found for this key."
                     408, 504 -> "NVIDIA Cosmos video generation timed out. Try a shorter prompt."
-                    413 -> "The generated video response exceeded AURA's 8 MB safety limit."
+                    413 -> "Cosmos rejected the source video or request size. Trim or compress the MP4 and try again."
                     422 -> detail.ifBlank { "Cosmos rejected the prompt or generation settings." }.take(260)
                     429 -> "NVIDIA Cosmos is rate-limited or temporarily busy."
                     else -> detail.ifBlank { "NVIDIA Cosmos returned HTTP ${response.status}." }.take(260)

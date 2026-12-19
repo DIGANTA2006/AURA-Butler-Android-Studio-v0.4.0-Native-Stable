@@ -42,7 +42,7 @@ class SafeHttpClientCancellationTest {
             val job = launch(Dispatchers.IO) {
                 val connection = SafeHttpClient.open(
                     "http://127.0.0.1:${server.localPort}/stalled",
-                    allowLoopbackHttp = true
+                    allowLocalHttp = true
                 ).apply {
                     connectTimeout = 10_000
                     readTimeout = 10_000

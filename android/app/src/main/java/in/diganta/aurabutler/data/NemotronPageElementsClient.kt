@@ -1,13 +1,13 @@
 package `in`.diganta.aurabutler.data
 
 import android.util.Base64
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import `in`.diganta.aurabutler.runtime.SecretRedactor
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 
 data class PageBoundingBox(
@@ -39,6 +39,7 @@ object NemotronPageElementsClient {
     const val ENDPOINT = "https://ai.api.nvidia.com/v1/cv/nvidia/nemotron-page-elements-v3"
     private const val USER_AGENT = "AURA-Butler-Android/0.22.0"
     private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+    private const val MAX_INLINE_BASE64_CHARS = 262_000 // ~195 KB binary; NVIDIA's hosted limit is ~1 MB base64
     private const val MIN_CONFIDENCE = 0.25
 
     suspend fun detect(
@@ -56,36 +57,75 @@ object NemotronPageElementsClient {
             "image/png", "image/jpeg", "image/webp" -> mimeType.lowercase(Locale.US)
             else -> "image/jpeg"
         }
-        val b64 = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
-        val payload = """{"input":[{"type":"image_url","url":"data:$normMime;base64,$b64"}]}"""
+        val (uploadBytes, uploadMime) = prepareUploadImage(imageBytes, normMime)
+        val b64 = Base64.encodeToString(uploadBytes, Base64.NO_WRAP)
+        if (b64.length >= MAX_INLINE_BASE64_CHARS) {
+            throw IOException("The selected document image is too large for NVIDIA's hosted input limit. Crop the page and retry.")
+        }
+        val payload = """{"input":[{"type":"image_url","url":"data:$uploadMime;base64,$b64"}]}"""
 
         val targetUrl = endpoint.trim().ifBlank { ENDPOINT }
-        val connection = URL(targetUrl).openConnection() as HttpURLConnection
-        val (status, respBody) = try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 90_000
-            connection.setRequestProperty("Authorization", "Bearer $cleanKey")
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("User-Agent", USER_AGENT)
-            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else (connection.errorStream ?: connection.inputStream)
-            val bytes = if (stream != null) stream.use { readLimited(it) } else ByteArray(0)
-            code to String(bytes, Charsets.UTF_8)
-        } finally {
-            connection.disconnect()
-        }
-
+        // SafeHttpClient enforces HTTPS, bounds request/response sizes, and only follows trusted redirects.
+        val response = SafeHttpClient.postJsonFollowingTrustedRedirectsCancellable(
+            endpoint = targetUrl,
+            body = payload,
+            bearerToken = cleanKey,
+            userAgent = USER_AGENT,
+            connectTimeoutMs = 15_000,
+            readTimeoutMs = 90_000,
+            maxResponseBytes = MAX_RESPONSE_BYTES,
+            maxRedirects = 3
+        )
+        val status = response.status
+        val respBody = response.body
         if (status !in 200..299) {
-            throw IOException(
-                "Nemotron Page Elements v3 returned HTTP $status. " +
-                    respBody.replace(Regex("\\s+"), " ").take(200)
-            )
+            val detail = SecretRedactor.redact(respBody.replace(Regex("\\s+"), " ").take(200), 200)
+            throw IOException("Nemotron Page Elements v3 returned HTTP $status. ${detail.ifBlank { "Check the key and configured endpoint." }}")
         }
         parseDetections(respBody).copy(millis = System.currentTimeMillis() - started)
+    }
+
+    /**
+     * Keeps the hosted inline image data URI below NVIDIA's documented input limit.
+     * Large phone photos are resized/re-encoded in memory; the original file is never modified.
+     */
+    private fun prepareUploadImage(bytes: ByteArray, mimeType: String): Pair<ByteArray, String> {
+        if (Base64.encodeToString(bytes, Base64.NO_WRAP).length < MAX_INLINE_BASE64_CHARS) {
+            return bytes to mimeType
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw IOException("Page Elements could not decode the selected image.")
+        }
+        var sample = 1
+        while (bounds.outWidth / sample > 1800 || bounds.outHeight / sample > 1800) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtMost(16) }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            ?: throw IOException("Page Elements could not decode the selected image.")
+        try {
+            for (edge in intArrayOf(1600, 1400, 1200, 1000, 800, 640)) {
+                val scale = minOf(1.0, edge.toDouble() / maxOf(decoded.width, decoded.height))
+                val width = maxOf(1, (decoded.width * scale).toInt())
+                val height = maxOf(1, (decoded.height * scale).toInt())
+                val bitmap = if (width == decoded.width && height == decoded.height) decoded
+                    else Bitmap.createScaledBitmap(decoded, width, height, true)
+                try {
+                    for (quality in intArrayOf(88, 80, 72, 64, 56, 48)) {
+                        val output = ByteArrayOutputStream()
+                        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)) continue
+                        val candidate = output.toByteArray()
+                        val estimate = ((candidate.size + 2) / 3) * 4
+                        if (estimate < MAX_INLINE_BASE64_CHARS) return candidate to "image/jpeg"
+                    }
+                } finally {
+                    if (bitmap !== decoded) bitmap.recycle()
+                }
+            }
+        } finally {
+            decoded.recycle()
+        }
+        throw IOException("This page is too detailed for the hosted input limit. Crop it into smaller sections and retry.")
     }
 
     /** Pure Kotlin parser for NVIDIA nemotron-page-elements-v3 JSON payloads. */
@@ -181,19 +221,7 @@ object NemotronPageElementsClient {
         return sb.toString()
     }
 
-    private fun readLimited(input: InputStream): ByteArray {
-        val output = ByteArrayOutputStream()
-        val buffer = ByteArray(16_384)
-        var total = 0
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            total += count
-            if (total > MAX_RESPONSE_BYTES) throw IOException("Response exceeded limit.")
-            output.write(buffer, 0, count)
-        }
-        return output.toByteArray()
-    }
+
 
     private object MiniJson {
         fun parse(text: String): Any? = Parser(text).parseValue()

@@ -14,8 +14,13 @@ Verified on 28 July 2026:
 - Native ABI: `arm64-v8a`
 - Cleartext network traffic: disabled
 
-The APK contains the keyword detector, multilingual Whisper Tiny models, Piper
-Lessac model, eSpeak NG data, and the required arm64 sherpa-onnx runtime.
+The historical 28 July 2026 APK was reported to contain the keyword detector,
+multilingual Whisper Tiny models, Piper Lessac model, eSpeak NG data, and the
+required arm64 sherpa-onnx runtime. This historical statement applies only to
+that earlier APK; it does not describe the source ZIP audited on 1 December 2026.
+The current source ZIP contains no `.onnx`, `.aar`, or `.so` files. The Sherpa
+runtime is now declared as a Maven dependency, while the wake-word, Whisper, and
+Piper model weights must be provisioned separately. See the current audit below.
 
 The tests cover encrypted-memory intent handling, rejection of obvious secrets,
 reminder/calendar preparation, live-weather routing, multi-command parsing,
@@ -47,3 +52,28 @@ The working copy's Android CI workflow now defines an independent `voip_backend`
 
 
 The local Whisper quality gate now treats language-identification probability separately from segment text diagnostics. `avg_logprob`, `no_speech_prob` and `compression_ratio` are used only as conservative repeat heuristics, not calibrated confidence. Six independent unit tests cover this logic.
+
+
+## 1 December 2026 — uploaded source archive audit
+
+Archive reviewed: `AURA-Butler-Android-Studio-v0.4.0-Native-Stable-main (4).zip`.
+
+- 266 source files and 54,727 physical source lines (50,143 nonblank lines) in
+  Kotlin, Python, Android XML, YAML, Gradle Kotlin DSL, batch, and properties.
+- Python server test suite: 64 passed, plus 4 passing subtests.
+- Targeted Kotlin Image Studio harness: 9 passed. This harness compiles the image
+  routing and NVIDIA validation parser tests; it is not a complete Android build.
+- Python `compileall` passed for the server tree.
+- The archive contains no ONNX model files. AURA Doctor and Settings now check
+  every required asset group instead of implying that voice metadata means the
+  model is installed.
+- Android Gradle build, Android JUnit suite, lint, APK packaging/signing,
+  container runtime, real model inference, and physical-device behaviour were
+  not verified in this environment. Gradle 8.13 could not be downloaded and no
+  Android SDK/physical handset was available.
+- The new gateway budget ledger is process-local/in-memory. It is not suitable
+  for horizontally scaled production deployment until backed by a shared,
+  persistent store and authenticated user identity layer.
+
+This is a source-level audit checkpoint, not a claim that every product feature
+has passed end-to-end acceptance on a phone.

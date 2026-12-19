@@ -219,6 +219,33 @@ object RomanizedBengali {
         "cha" to "\u099A\u09BE",
         "kaj" to "\u0995\u09BE\u099C",
         "bhaloi" to "\u09AD\u09BE\u09B2\u09CB\u0987",
+        // Common eastern/colloquial Banglish tokens observed in real ASR transcripts.
+        "tora" to "\u09A4\u09CB\u09B0\u09BE",
+        "jabi" to "\u09AF\u09BE\u09AC\u09BF",
+        "tho" to "\u09A4\u09CB",
+        "tahole" to "\u09A4\u09BE\u09B9\u09B2\u09C7",
+        "chilo" to "\u099B\u09BF\u09B2",
+        "chhilo" to "\u099B\u09BF\u09B2",
+        "dite" to "\u09A6\u09BF\u09A4\u09C7",
+        "ba" to "\u09AC\u09BE",
+        "je" to "\u09AF\u09C7",
+        "kalke" to "\u0995\u09BE\u09B2\u0995\u09C7",
+        "kache" to "\u0995\u09BE\u099B\u09C7",
+        "aseni" to "\u0986\u09B8\u09C7\u09A8\u09BF",
+        "tai" to "\u09A4\u09BE\u0987",
+        "bollam" to "\u09AC\u09B2\u09B2\u09BE\u09AE",
+        "aktu" to "\u098F\u0995\u099F\u09C1",
+        "moja" to "\u09AE\u099C\u09BE",
+        "marchilam" to "\u09AE\u09BE\u09B0\u099B\u09BF\u09B2\u09BE\u09AE",
+        "marChilam" to "\u09AE\u09BE\u09B0\u099B\u09BF\u09B2\u09BE\u09AE",
+        "arokom" to "\u098F\u09B0\u0995\u09AE",
+        "erokom" to "\u098F\u09B0\u0995\u09AE",
+        "ragbe" to "\u09B0\u09BE\u0997\u09AC\u09C7",
+        "dekh" to "\u09A6\u09C7\u0996",
+        // Common ASR substitution: Bengali "dekh" is sometimes emitted as "dhak".
+        "dhak" to "\u09A6\u09C7\u0996",
+        "kotha" to "\u0995\u09A5\u09BE",
+        "bolle" to "\u09AC\u09B2\u09B2\u09C7",
     )
 
     private val LOANWORDS: Map<String, String> = mapOf(
@@ -256,6 +283,11 @@ object RomanizedBengali {
         "update" to "\u0986\u09AA\u09A1\u09C7\u099F",
         "file" to "\u09AB\u09BE\u0987\u09B2",
         "market" to "\u09AE\u09BE\u09B0\u09CD\u0995\u09C7\u099F",
+        "mail" to "\u09AE\u09C7\u0987\u09B2",
+        "poll" to "\u09AA\u09CB\u09B2",
+        "lab" to "\u09B2\u09CD\u09AF\u09BE\u09AC",
+        "sorry" to "\u09B8\u09B0\u09BF",
+        "but" to "\u09AC\u09BE\u099F",
     )
 
     private val DETECT_EXCLUDE: Set<String> = setOf("ache", "ar", "bon", "cha", "chure", "din", "ei", "eta", "gare", "ghar", "ghor", "hoy", "jol", "kal", "ke", "na", "oi", "ora", "ota", "raat", "se", "tar")

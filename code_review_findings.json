@@ -1,0 +1,72 @@
+[
+  {
+    "file": "android/app/src/main/java/in/diganta/aurabutler/data/NvidiaAiProvider.kt",
+    "line": 27,
+    "summary": "NvidiaAiProvider uses settings.nvidiaApiKey directly for Nemotron chat, ignoring the per-model routing keys added in ModelRoutingKeyStore. Users cannot configure a dedicated Nemotron key; the FLUX/Riva/Page Elements/Cosmos keys are unused for chat.",
+    "failure_scenario": "User sets a dedicated Nemotron API key in Model Routing settings but leaves the main NVIDIA key blank. Nemotron chat fails with 'Add your NVIDIA API key in Settings first' even though a valid dedicated key exists.",
+    "severity": "important"
+  },
+  {
+    "file": "android/app/src/main/java/in/diganta/aurabutler/data/NvidiaVisionClient.kt",
+    "line": 28,
+    "summary": "NvidiaVisionClient uses settings.nvidiaApiKey directly for vision analysis, ignoring ModelRoutingKeyStore. No per-model key override exists for vision models.",
+    "failure_scenario": "User configures a dedicated vision model key in Model Routing settings. Vision analysis (screenshots, document images) still uses the main NVIDIA key, which may be blank or have different permissions, causing 'Add your NVIDIA API key in Settings first' errors.",
+    "severity": "important"
+  },
+  {
+    "file": "android/app/src/main/java/in/diganta/aurabutler/chat/ChatThreadRepository.kt",
+    "line": 310,
+    "summary": "quarantineRaw() calls prefs.edit().putString(...).commit() and asserts the result with check(saved). When EncryptedPrefsRecovery is active (Keystore unavailable), prefs is a MemoryOnlySharedPreferences whose commit() returns false, causing the check to throw IllegalStateException and crash.",
+    "failure_scenario": "Android Keystore is temporarily unavailable (e.g., after lock screen, user not unlocked). Chat thread storage hits malformed JSON. App attempts to quarantine the corrupted entry but crashes with 'Chat storage corruption was detected, but its recovery copy could not be committed.'",
+    "severity": "important"
+  },
+  {
+    "file": "android/app/src/main/java/in/diganta/aurabutler/image/NemotronPageElementsClient.kt",
+    "line": 65,
+    "summary": "MAX_INLINE_BASE64_CHARS = 178,000 (~133 KB binary). prepareUploadImage() attempts resize/re-encode loop but throws IOException if it cannot compress under the limit. Complex document scans (dense tables, high-DPI photos) may exceed this even after aggressive downsampling.",
+    "failure_scenario": "User photographs a dense A4 document with small text. Image is 3 MB JPEG. Resize loop tries qualities 88→48 at multiple resolutions but Base64 estimate stays above 178K chars. App throws 'This page is too detailed for the hosted input limit. Crop it into smaller sections and retry.' User cannot scan the document.",
+    "severity": "important"
+  },
+  {
+    "file": "android/app/src/main/java/in/diganta/aurabutler/runtime/LocalEndpointClassifier.kt",
+    "line": 20,
+    "summary": "isLocalEndpoint() returns true for .local, .lan, .home.arpa hostnames and private IP ranges. SafeHttpClient uses this to allow HTTP and block redirects for local endpoints. Legitimate local inference servers that redirect (e.g., to a different port or path) are blocked with 'AURA does not follow redirects from a private HTTP inference endpoint.'",
+    "failure_scenario": "User runs a self-hosted NIM at http://inference.lan:8000/v1 which responds with 302 to http://inference.lan:8000/v1/. AURA blocks the redirect and fails the request, even though both endpoints are on the same private host.",
+    "severity": "important"
+  },
+  {
+    "file": "android/app/src/main/java/in/diganta/aurabutler/memory/PrivateMemoryStore.kt",
+    "line": 271,
+    "summary": "hasEncryptedRows() returns true if ANY row exists in the memories table, without checking for the 'v1:' encryption prefix. If legacy unencrypted rows exist (from a never-released dev build), a missing Keystore key incorrectly triggers MemoryStoreUnavailableException instead of creating a new key.",
+    "failure_scenario": "Database has 10 legacy plaintext rows (no 'v1:' prefix). User's Android Keystore key is lost. hasEncryptedRows() returns true. MemoryCipher.key throws MemoryStoreUnavailableException: 'The AURA private-memory Keystore key is missing while encrypted rows still exist.' Memory becomes inaccessible even though no encrypted data exists.",
+    "severity": "important"
+  },
+  {
+    "file": "android/app/build.gradle.kts",
+    "line": 131,
+    "summary": "DataStore Preferences downgraded from 1.1.1 to 1.0.0. Version 1.0.0 lacks bug fixes and coroutine APIs present in 1.1.1. The comment claims 'stable 1.0.0 with core artifacts that definitely exist' but 1.1.1 is also stable and available on Maven.",
+    "failure_scenario": "App uses DataStore Preferences 1.0.0. A known 1.1.1 fix for a coroutine cancellation race condition is missing. Under load, settings writes occasionally lose data or throw CancellationException not handled by 1.0.0 APIs.",
+    "severity": "nit"
+  },
+  {
+    "file": "android/app/build.gradle.kts",
+    "line": 123,
+    "summary": "sherpa-onnx dependency changed from local AAR (files(\"libs/sherpa-onnx-v1.13.4.aar\")) to JitPack Maven (com.github.k2-fsa:sherpa-onnx:1.13.4). Build now requires network access to JitPack and the artifact to exist there. Offline/CI builds without JitPack credentials will fail.",
+    "failure_scenario": "CI pipeline runs in air-gapped environment or JitPack is rate-limited/unavailable. Gradle sync fails with 'Could not find com.github.k2-fsa:sherpa-onnx:1.13.4'. Build cannot proceed without manual AAR installation.",
+    "severity": "nit"
+  },
+  {
+    "file": "android/app/build.gradle.kts",
+    "line": 167,
+    "summary": "kapt disabled for all UnitTest and AndroidTest tasks to avoid 'Kotlin 2.2+ compiler bug with DANGLING MODIFIER'. This disables annotation processing (Room, Dagger, etc.) in tests, potentially breaking tests that depend on generated code.",
+    "failure_scenario": "Unit test uses Room DAO or Hilt/Dagger injection. kapt not run for test sources → generated implementations missing → test fails with 'Unresolved reference' or 'No implementation found' errors.",
+    "severity": "nit"
+  },
+  {
+    "file": "android/app/src/main/java/in/diganta/aurabutler/image/NvidiaImageClient.kt",
+    "line": 20,
+    "summary": "Removed 'mode' and 'cfg_scale' fields from FLUX.2 Klein request body. Comment states live endpoint returned 422 for these fields, but no version detection or fallback exists. If endpoint changes or varies by deployment, requests may fail silently or with cryptic errors.",
+    "failure_scenario": "NVIDIA updates FLUX endpoint to require 'mode' field again (or a new deployment expects it). Requests return 422 'extra_forbidden' or validation error. App shows generic 'NVIDIA FLUX returned HTTP 422' without actionable guidance.",
+    "severity": "pre_existing"
+  }
+]

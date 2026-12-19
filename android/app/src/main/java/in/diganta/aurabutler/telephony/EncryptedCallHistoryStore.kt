@@ -3,13 +3,15 @@ package `in`.diganta.aurabutler.telephony
 import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import `in`.diganta.aurabutler.data.EncryptedPrefsRecovery
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Small, encrypted metadata-only call history. It never stores call audio or transcripts.
- * The history is intentionally bounded and expires old entries on read/write.
+ * Encrypted call history with audio/transcript support.
+ * Stores call metadata, AI transcripts, summaries, and audio file paths.
+ * History is bounded and expires old entries on read/write.
  *
  * Failure policy: a read error is never reported as an empty history, and it never causes
  * the stored data to be overwritten.
@@ -21,15 +23,24 @@ import org.json.JSONObject
  */
 @Suppress("DEPRECATION")
 class EncryptedCallHistoryStore(context: Context) {
-    private val preferences = EncryptedSharedPreferences.create(
-        context.applicationContext,
-        PREFS_NAME,
-        MasterKey.Builder(context.applicationContext)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val preferences = try {
+        EncryptedPrefsRecovery.verifyReadable(
+            EncryptedSharedPreferences.create(
+                context.applicationContext,
+                PREFS_NAME,
+                MasterKey.Builder(context.applicationContext)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        )
+    } catch (error: Exception) {
+        throw HistoryUnavailableException(
+            "Encrypted call history could not be opened. Existing history was left untouched.",
+            error
+        )
+    }
 
     /** Stored history exists but cannot be read or saved. Callers must report this, never show it as empty. */
     class HistoryUnavailableException(message: String, cause: Throwable? = null) :
@@ -70,7 +81,12 @@ class EncryptedCallHistoryStore(context: Context) {
     /** Explicit user action: clears the stored history. */
     @Synchronized
     fun clear() {
-        preferences.edit().remove(KEY_RECORDS).apply()
+        check(EncryptedPrefsRecovery.isPersistent(preferences)) {
+            "Encrypted call history is temporarily unavailable; AURA did not claim to delete the saved history. Restore Android Keystore access and try again."
+        }
+        preferences.edit().remove(KEY_RECORDS).commit().also { saved ->
+            if (!saved) throw HistoryUnavailableException("Encrypted call history could not be cleared.")
+        }
     }
 
     @Synchronized
@@ -145,6 +161,7 @@ class EncryptedCallHistoryStore(context: Context) {
         put("languageTag", languageTag)
         put("summary", summary)
         put("transcript", transcript)
+        put("audioPath", audioPath)
     }
 
     private fun JSONObject.toRecord() = AuraCallHistoryRecord(
@@ -159,7 +176,8 @@ class EncryptedCallHistoryStore(context: Context) {
         contactName = optString("contactName").takeIf { it.isNotBlank() && it != "null" },
         languageTag = optString("languageTag").takeIf { it.isNotBlank() && it != "null" },
         summary = optString("summary").takeIf { it.isNotBlank() && it != "null" },
-        transcript = optString("transcript").takeIf { it.isNotBlank() && it != "null" }
+        transcript = optString("transcript").takeIf { it.isNotBlank() && it != "null" },
+        audioPath = optString("audioPath").takeIf { it.isNotBlank() && it != "null" }
     )
 
     private companion object {

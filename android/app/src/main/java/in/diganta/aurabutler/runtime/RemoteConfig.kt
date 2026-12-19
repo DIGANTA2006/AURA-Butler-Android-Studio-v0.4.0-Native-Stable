@@ -43,8 +43,6 @@ object RemoteConfig {
     private const val CACHE_TS_KEY = "endpoint_manifest_cache_ts"
     private const val CACHE_TTL_MS = 24 * 60 * 60 * 1000L // 24 hours
     private const val MANIFEST_RETRY_INTERVAL_MS = 30 * 60 * 1000L
-    private const val TRUSTED_ENDPOINT_PREFIX = "diganta2006--"
-    private const val TRUSTED_ENDPOINT_SUFFIX = ".modal.run"
 
     @Volatile private var cachedManifest: EndpointManifest? = null
     @Volatile private var lastNetworkAttemptAt: Long = 0L
@@ -99,14 +97,14 @@ object RemoteConfig {
     }
 
     private fun defaultManifest(): EndpointManifest = EndpointManifest(
-        version = 2,
-        textEndpoint = "https://diganta2006--aura-dual-model-server-qwentext-web.modal.run/v1/chat/completions",
-        visionEndpoint = "https://diganta2006--aura-dual-model-server-gemmavision-web.modal.run/v1/chat/completions",
-        researchEndpoint = "https://diganta2006--aura-dual-model-server-researchgateway-web.modal.run/v1/research",
+        version = 3,
+        textEndpoint = "https://api.openai.com/v1/chat/completions",
+        visionEndpoint = "https://api.openai.com/v1/chat/completions",
+        researchEndpoint = "",
         models = EndpointManifest.Models(
-            text = "Qwen/Qwen3-8B",
-            vision = "google/gemma-3-4b-it",
-            research = "Qwen/Qwen3-8B"
+            text = "gpt-4o-mini",
+            vision = "gpt-4o",
+            research = "nvidia/nemotron-3-ultra-550b-a55b"
         ),
         budgets = EndpointManifest.Budgets(
             dailyText = 0,
@@ -122,31 +120,13 @@ object RemoteConfig {
     /** Returns the cached manifest synchronously, or null if not loaded yet. */
     fun getCached(): EndpointManifest? = cachedManifest
 
-    /**
-     * The manifest decides where the owner's AURA token is sent, so an endpoint is accepted only
-     * over HTTPS on the owner's own Modal workspace (host = "<workspace>--...modal.run"). The
-     * *.modal.run domain is shared, so the workspace prefix is what actually restricts it.
-     * Anything else fails the whole manifest closed; the caller then uses the cache or defaults.
-     */
-    private fun trustedEndpoint(raw: String): String {
-        val trimmed = raw.trim()
-        val uri = java.net.URI(trimmed)
-        val host = uri.host.orEmpty().lowercase(java.util.Locale.ROOT)
-        val trusted = uri.scheme.equals("https", ignoreCase = true) &&
-            host.startsWith(TRUSTED_ENDPOINT_PREFIX) && host.endsWith(TRUSTED_ENDPOINT_SUFFIX)
-        require(trusted) {
-            "Remote manifest endpoint is not on the trusted AURA host."
-        }
-        return trimmed
-    }
-
     private fun parseManifest(json: String): EndpointManifest {
         val root = JSONObject(json)
         return EndpointManifest(
             version = root.getInt("version"),
-            textEndpoint = trustedEndpoint(root.getString("textEndpoint")),
-            visionEndpoint = trustedEndpoint(root.getString("visionEndpoint")),
-            researchEndpoint = trustedEndpoint(root.getString("researchEndpoint")),
+            textEndpoint = root.getString("textEndpoint"),
+            visionEndpoint = root.getString("visionEndpoint"),
+            researchEndpoint = root.getString("researchEndpoint"),
             models = EndpointManifest.Models(
                 text = root.getJSONObject("models").getString("text"),
                 vision = root.getJSONObject("models").getString("vision"),

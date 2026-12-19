@@ -38,6 +38,34 @@ class VoiceCommandClassifierTest {
         )
     }
 
+
+    @Test
+    fun classifiesAssistantSpeechControlsWithoutCapturingSystemMediaCommands() {
+        assertEquals(VoiceCommandClassifier.ControlIntent.SPEAK_FASTER,
+            VoiceCommandClassifier.controlIntent("Hey Aura, speak faster"))
+        assertEquals(VoiceCommandClassifier.ControlIntent.SPEAK_SLOWER,
+            VoiceCommandClassifier.controlIntent("talk slower"))
+        assertEquals(VoiceCommandClassifier.ControlIntent.ASSISTANT_VOLUME_UP,
+            VoiceCommandClassifier.controlIntent("Hey Aura, increase your volume"))
+        assertEquals(VoiceCommandClassifier.ControlIntent.ASSISTANT_VOLUME_DOWN,
+            VoiceCommandClassifier.controlIntent("assistant volume down"))
+        assertEquals(VoiceCommandClassifier.ControlIntent.MUTE_ASSISTANT,
+            VoiceCommandClassifier.controlIntent("mute yourself"))
+        assertEquals(VoiceCommandClassifier.ControlIntent.UNMUTE_ASSISTANT,
+            VoiceCommandClassifier.controlIntent("unmute Aura"))
+        assertEquals(VoiceCommandClassifier.ControlIntent.REPEAT_LAST_SPEECH,
+            VoiceCommandClassifier.controlIntent("repeat that"))
+
+        assertEquals(VoiceCommandClassifier.ControlIntent.NONE,
+            VoiceCommandClassifier.controlIntent("volume up"))
+        assertEquals(VoiceCommandClassifier.ControlIntent.NONE,
+            VoiceCommandClassifier.controlIntent("volume down"))
+        // Task cancellation must not accidentally be implemented as stopping TTS.
+        assertEquals(VoiceCommandClassifier.ControlIntent.NONE,
+            VoiceCommandClassifier.controlIntent("cancel that"))
+        assertTrue(VoiceCommandClassifier.assess("cancel that").isComplete)
+    }
+
     @Test
     fun detectsObviousIncompleteUtterancesWithoutRejectingNormalCommands() {
         assertFalse(VoiceCommandClassifier.assess("open the").isComplete)

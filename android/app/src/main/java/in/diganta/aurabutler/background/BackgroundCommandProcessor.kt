@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Log
 import `in`.diganta.aurabutler.data.AiResponseFormatter
 import `in`.diganta.aurabutler.data.HybridAiProvider
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
 import `in`.diganta.aurabutler.data.KeylessLiveInfoProvider
 import `in`.diganta.aurabutler.data.SecureStore
 import `in`.diganta.aurabutler.domain.ActionExecutor
@@ -33,7 +34,7 @@ class BackgroundCommandProcessor(private val context: Context) {
     private val store = SecureStore(context)
     private val localButler = LocalButlerEngine(
         liveInfo = KeylessLiveInfoProvider(context),
-        generalAi = HybridAiProvider()
+        generalAi = HybridAiProvider(modelRoutingKeyStore = ModelRoutingKeyStore(context))
     )
     private val butler = ProductionButlerEngine(
         context = context,

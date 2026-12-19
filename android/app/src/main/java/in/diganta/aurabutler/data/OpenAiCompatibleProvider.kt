@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Private Qwen/Modal or owner-configured OpenAI-compatible reasoning bridge. */
+/** Owner-configured OpenAI-compatible reasoning bridge (OpenAI, OpenRouter, Groq, custom, etc.). */
 class OpenAiCompatibleProvider : AiProvider {
     override suspend fun answer(
         message: String,
@@ -161,7 +161,7 @@ class OpenAiCompatibleProvider : AiProvider {
                 output.write(body.toByteArray(StandardCharsets.UTF_8))
             }
             val status = connection.responseCode
-            // A cold Modal container can return its long-running result redirect
+            // A cold container can return its long-running result redirect
             // before SSE begins. The normal hardened path knows how to follow it.
             if (status == HttpURLConnection.HTTP_SEE_OTHER) {
                 return execute(endpoint, model, message, context)
@@ -302,8 +302,8 @@ class OpenAiCompatibleProvider : AiProvider {
     }
 
     companion object {
-        const val DEFAULT_MODEL = "Qwen/Qwen3-8B"
-        private const val USER_AGENT = "AURA-Butler-Android/0.17.2"
+        const val DEFAULT_MODEL = "gpt-4o-mini"
+        private const val USER_AGENT = "AURA-Butler-Android/0.21.0"
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 120_000
         private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024

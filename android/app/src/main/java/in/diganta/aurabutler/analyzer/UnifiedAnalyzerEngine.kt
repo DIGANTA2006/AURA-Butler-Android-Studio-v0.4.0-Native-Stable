@@ -3,19 +3,22 @@ package `in`.diganta.aurabutler.analyzer
 import android.content.Context
 import `in`.diganta.aurabutler.data.DetailedNewsProvider
 import `in`.diganta.aurabutler.data.DeepResearchProvider
+import `in`.diganta.aurabutler.data.DeepResearchProvider.LiteResearchEvidence
 import `in`.diganta.aurabutler.data.GeminiAiProvider
 import `in`.diganta.aurabutler.data.HybridAiProvider
-import `in`.diganta.aurabutler.data.LiteResearchEvidence
 import `in`.diganta.aurabutler.data.OpenAiCompatibleProvider
 import `in`.diganta.aurabutler.memory.TemporalMemoryStore
 import `in`.diganta.aurabutler.model.ActionKind
 import `in`.diganta.aurabutler.model.ActionRisk
 import `in`.diganta.aurabutler.model.ButlerAction
 import `in`.diganta.aurabutler.model.ButlerReply
+import `in`.diganta.aurabutler.model.ButlerSettings
 import `in`.diganta.aurabutler.model.ConversationContext
 import `in`.diganta.aurabutler.runtime.AiWorkload
+import `in`.diganta.aurabutler.runtime.OperatingMode
 import `in`.diganta.aurabutler.runtime.StudentBudgetGuard
 import `in`.diganta.aurabutler.runtime.runCatchingCancellable
+import `in`.diganta.aurabutler.data.NvidiaRules
 import kotlinx.coroutines.CancellationException
 import java.time.ZoneId
 import java.util.Locale
@@ -90,6 +93,19 @@ class UnifiedAnalyzerEngine(context: Context) {
                 return localReply(
                     "Enable Unified Analyzer in AURA Settings first.",
                     intent = "notification_analyzer_disabled"
+                )
+            }
+            if (!settings.notificationCaptureEnabled) {
+                return actionReply(
+                    text = "Notification capture is disabled. Enable it in AURA Settings to allow AURA to read and analyze notifications.",
+                    action = action(
+                        kind = ActionKind.OPEN_SYSTEM_SETTING,
+                        title = "Enable notification capture",
+                        summary = "Open AURA Settings and turn on Notification Capture.",
+                        risk = ActionRisk.LOW,
+                        payload = mapOf("setting" to "notification_capture")
+                    ),
+                    intent = "notification_capture_disabled"
                 )
             }
             if (!NotificationAccessState.isGranted(appContext)) {
@@ -173,6 +189,19 @@ class UnifiedAnalyzerEngine(context: Context) {
                     intent = "screen_analysis_disabled"
                 )
             }
+            if (!hasVisionProvider(settings)) {
+                return actionReply(
+                    text = "No vision provider is configured. Add an API key for NVIDIA Nemotron, Gemini, Groq, or enable a custom OpenAI-compatible vision endpoint in Settings.",
+                    action = action(
+                        kind = ActionKind.OPEN_SYSTEM_SETTING,
+                        title = "Configure vision provider",
+                        summary = "Open AURA Settings and add a vision API key or custom endpoint.",
+                        risk = ActionRisk.LOW,
+                        payload = mapOf("setting" to "vision_provider")
+                    ),
+                    intent = "vision_provider_not_configured"
+                )
+            }
             val prompt = buildScreenPrompt(message, normalized)
             val label = when {
                 normalized.containsAny("translate", "translation") -> "Translate the current screen"
@@ -185,7 +214,7 @@ class UnifiedAnalyzerEngine(context: Context) {
                 action = action(
                     kind = ActionKind.ANALYZE_SCREEN,
                     title = label,
-                    summary = "Capture one user-approved frame, recover visible text carefully, then analyze it with private Gemma first and the configured fallback only if needed.",
+                    summary = "Capture one user-approved frame, recover visible text carefully, then analyze it with OpenAI-compatible vision first and the configured fallback only if needed.",
                     risk = ActionRisk.MEDIUM,
                     payload = mapOf("prompt" to prompt)
                 ),
@@ -209,12 +238,25 @@ class UnifiedAnalyzerEngine(context: Context) {
                     intent = "image_analysis_disabled"
                 )
             }
+            if (!hasVisionProvider(settings)) {
+                return actionReply(
+                    text = "No vision provider is configured. Add an API key for NVIDIA Nemotron, Gemini, Groq, or enable a custom OpenAI-compatible vision endpoint in Settings.",
+                    action = action(
+                        kind = ActionKind.OPEN_SYSTEM_SETTING,
+                        title = "Configure vision provider",
+                        summary = "Open AURA Settings and add a vision API key or custom endpoint.",
+                        risk = ActionRisk.LOW,
+                        payload = mapOf("setting" to "vision_provider")
+                    ),
+                    intent = "vision_provider_not_configured"
+                )
+            }
             return actionReply(
                 text = "I prepared image analysis. Choose the image after approving the card.",
                 action = action(
                     kind = ActionKind.ANALYZE_IMAGE,
                     title = "Choose and analyze an image",
-                    summary = "Choose one image from this phone and analyze it with private Gemma first and the configured fallback only if needed.",
+                    summary = "Choose one image from this phone and analyze it with OpenAI-compatible vision first and the configured fallback only if needed.",
                     risk = ActionRisk.MEDIUM,
                     payload = mapOf(
                         "prompt" to "Describe this image, read visible text, explain important details and suggest useful next steps."
@@ -686,6 +728,24 @@ class UnifiedAnalyzerEngine(context: Context) {
                 append("\nNote: Lite Search could only use search-result excerpts for this fallback.")
             }
         }.trim()
+    }
+
+    /** Checks if at least one vision provider is configured for image/screen analysis. */
+    private fun hasVisionProvider(settings: ButlerSettings): Boolean {
+        val cloudAllowed = settings.aiEnabled && settings.operatingMode != `in`.diganta.aurabutler.runtime.OperatingMode.DEVICE_ONLY
+        // NVIDIA Vision (Nemotron)
+        val nvidiaVisionReady = cloudAllowed && `in`.diganta.aurabutler.data.NvidiaRules.isTaskApiReady(settings)
+        // Private/OpenAI-compatible Vision
+        val privateVisionReady = cloudAllowed && settings.privateVisionEnabled &&
+            settings.localAiApiKey.isNotBlank() &&
+            settings.privateVisionEndpoint.isNotBlank()
+        // Gemini Vision
+        val geminiVisionReady = cloudAllowed && settings.geminiApiKey.isNotBlank() &&
+            `in`.diganta.aurabutler.data.HybridAiProvider.publicProviderAllowed(settings, `in`.diganta.aurabutler.data.HybridAiProvider.PROVIDER_GEMINI)
+        // Groq Vision
+        val groqVisionReady = cloudAllowed && settings.groqApiKey.isNotBlank() &&
+            `in`.diganta.aurabutler.data.HybridAiProvider.publicProviderAllowed(settings, `in`.diganta.aurabutler.data.HybridAiProvider.PROVIDER_GROQ)
+        return nvidiaVisionReady || privateVisionReady || geminiVisionReady || groqVisionReady
     }
 
     private fun speechSummary(digest: NotificationDigest): String = when {

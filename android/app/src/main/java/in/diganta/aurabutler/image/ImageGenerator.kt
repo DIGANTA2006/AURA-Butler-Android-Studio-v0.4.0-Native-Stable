@@ -18,6 +18,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
+import `in`.diganta.aurabutler.runtime.LocalEndpointClassifier
 import java.net.URLEncoder
 
 data class ImageRequest(
@@ -45,11 +47,11 @@ data class GeneratedImage(
 
 /**
 - Makes or edits an image with the chosen provider and saves it to Pictures/Butler.
-- Modal GPU, Qwen Image Edit, Gemini, and OpenAI use your own accounts and keys.
+- Qwen Image Edit, Gemini, and OpenAI use your own accounts and keys.
  */
 object ImageGenerator {
     private const val USER_AGENT = "AURA-Butler-Android/0.20.0"
-    private const val MAX_RESPONSE_BYTES = 12 * 1024 * 1024
+    internal const val MAX_RESPONSE_BYTES = SafeHttpClient.MAX_ALLOWED_RESPONSE_BYTES
 
     suspend fun generate(
         context: Context,
@@ -62,7 +64,6 @@ object ImageGenerator {
         val candidates = ImageRouting.providerCandidates(
             choice = choice,
             nvidiaReady = nvidiaKey.isNotBlank(),
-            modalReady = settings.modalEndpoint.isNotBlank() && settings.modalToken.isNotBlank(),
             openAiReady = settings.openAiKey.isNotBlank()
         )
         var selectedProvider: ImageProvider? = null
@@ -72,7 +73,6 @@ object ImageGenerator {
             try {
                 generatedBytes = when (candidate) {
                     ImageProvider.NVIDIA -> NvidiaImageClient.generate(nvidiaKey, request)
-                    ImageProvider.MODAL_GPU -> generateOnModal(settings, request)
                     ImageProvider.OPENAI -> generateWithOpenAi(settings, request)
                     ImageProvider.AUTO, ImageProvider.FREE -> generateFree(request)
                 }
@@ -85,9 +85,9 @@ object ImageGenerator {
                 failures += "${candidate.label}: ${(error.message ?: error.javaClass.simpleName).take(160)}"
             }
         }
-        val bytes = generatedBytes ?: throw IOException(
+        val bytes = validateImageBytes(generatedBytes ?: throw IOException(
             "All automatic image providers failed. " + failures.joinToString(" | ").take(700)
-        )
+        ))
         val provider = selectedProvider ?: ImageProvider.FREE
         val mime = ImageRouting.mimeFor(bytes)
         val name = "aura_${System.currentTimeMillis()}.${ImageRouting.extensionFor(mime)}"
@@ -103,16 +103,16 @@ object ImageGenerator {
         context: Context,
         settings: ImageSettings,
         geminiKey: String,
+        routingKeys: `in`.diganta.aurabutler.data.ModelRoutingKeyStore,
         request: ImageEditRequest,
         choice: ImageEditProvider
     ): GeneratedImage = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
-        val editedBytes = when (choice) {
+        val editedBytes = validateImageBytes(when (choice) {
             ImageEditProvider.GEMINI -> editWithGemini(geminiKey, request)
-            ImageEditProvider.QWEN -> editWithQwen(settings, request)
+            ImageEditProvider.QWEN -> editWithQwen(routingKeys, request)
             ImageEditProvider.OPENAI -> editWithOpenAi(settings, request)
-            ImageEditProvider.MODAL_GPU -> editOnModal(settings, request)
-        }
+        })
         val mime = ImageRouting.mimeFor(editedBytes)
         val name = "aura_edit_${System.currentTimeMillis()}.${ImageRouting.extensionFor(mime)}"
         GeneratedImage(
@@ -192,10 +192,10 @@ object ImageGenerator {
         throw IOException(lastError)
     }
 
-    private fun editWithQwen(settings: ImageSettings, request: ImageEditRequest): ByteArray {
-        val apiKey = settings.qwenEditKey.trim()
+    private fun editWithQwen(routingKeys: `in`.diganta.aurabutler.data.ModelRoutingKeyStore, request: ImageEditRequest): ByteArray {
+        val apiKey = routingKeys.qwenEditApiKey.trim()
         require(apiKey.isNotBlank()) { "Add your Qwen Image Edit API key in Setup first." }
-        val endpoint = settings.qwenEditEndpoint.trim().ifBlank { ImageSettings.DEFAULT_QWEN_EDIT_ENDPOINT }
+        val endpoint = routingKeys.qwenEditEndpoint.trim().ifBlank { `in`.diganta.aurabutler.image.ImageSettings.DEFAULT_QWEN_EDIT_ENDPOINT }
         require(endpoint.startsWith("https://")) { "The Qwen Edit endpoint URL must start with https://." }
 
         if (endpoint.trimEnd('/').endsWith("/images/edits")) {
@@ -272,56 +272,34 @@ object ImageGenerator {
         )
     }
 
-    private fun editOnModal(settings: ImageSettings, request: ImageEditRequest): ByteArray {
-        val endpoint = settings.modalEndpoint.trim()
-        require(endpoint.startsWith("https://")) { "The Modal image URL must start with https://." }
-        require(settings.modalToken.isNotBlank()) { "Add the Modal image token in Setup first." }
-
-        val body = JSONObject()
-            .put("token", settings.modalToken)
-            .put("mode", "edit")
-            .put("prompt", request.prompt)
-            .put("image_base64", Base64.encodeToString(request.sourceBytes, Base64.NO_WRAP))
-            .put("width", request.width)
-            .put("height", request.height)
-
-        val response = SafeHttpClient.postJsonFollowingTrustedRedirects(
-            endpoint = endpoint,
-            body = body.toString(),
-            userAgent = USER_AGENT,
-            connectTimeoutMs = 15_000,
-            readTimeoutMs = 120_000,
-            maxResponseBytes = MAX_RESPONSE_BYTES,
-            maxRedirects = 3
-        )
-        if (response.status !in 200..299) {
-            throw IOException("The Modal image server returned HTTP ${response.status}.")
-        }
-        val json = JSONObject(response.body)
-        val serverError = json.optString("error")
-        if (serverError.isNotBlank()) throw IOException(serverError.take(200))
-        val encoded = json.optString("image_base64")
-        if (encoded.isBlank()) throw IOException("The Modal image server returned no edited image.")
-        return Base64.decode(encoded, Base64.DEFAULT)
-    }
-
     private fun postJsonRaw(
         endpoint: String,
         body: String,
         headers: Map<String, String>
     ): Pair<Int, String> {
+        val uri = runCatching { URI(endpoint.trim()) }.getOrElse { throw IOException("Image provider endpoint is invalid.") }
+        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() &&
+            uri.userInfo.isNullOrBlank() && uri.fragment == null) {
+            "Image provider endpoints must use HTTPS and must not embed credentials."
+        }
+        val bodyBytes = body.toByteArray(Charsets.UTF_8)
+        require(bodyBytes.size <= 16 * 1024 * 1024) { "Image edit request exceeds AURA's upload limit." }
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         return try {
             connection.requestMethod = "POST"
             connection.doOutput = true
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 15_000
             connection.readTimeout = 120_000
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("Accept", "application/json")
             connection.setRequestProperty("User-Agent", USER_AGENT)
             headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            connection.outputStream.use { it.write(bodyBytes) }
             val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else (connection.errorStream ?: connection.inputStream)
+            if (status in 300..399) throw IOException("The image provider attempted an untrusted redirect; no credentials were forwarded.")
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val bytes = if (stream != null) stream.use { readLimited(it) } else ByteArray(0)
             status to String(bytes, Charsets.UTF_8)
         } finally {
@@ -336,12 +314,22 @@ object ImageGenerator {
         request: ImageEditRequest,
         providerName: String
     ): ByteArray {
+        val uri = runCatching { URI(endpoint.trim()) }.getOrElse { throw IOException("Image edit endpoint is invalid.") }
+        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() &&
+            uri.userInfo.isNullOrBlank() && uri.fragment == null) {
+            "Image edit endpoints must use HTTPS and must not embed credentials."
+        }
+        require(request.sourceBytes.isNotEmpty() && request.sourceBytes.size <= 12 * 1024 * 1024) {
+            "The selected photo exceeds AURA's 12 MB edit upload limit. Choose a smaller image."
+        }
         val boundary = "----AuraEditBoundary${System.currentTimeMillis()}"
         val ext = ImageRouting.extensionFor(request.sourceMime)
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         val (status, respBody) = try {
             connection.requestMethod = "POST"
             connection.doOutput = true
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 15_000
             connection.readTimeout = 120_000
             connection.setRequestProperty("Authorization", "Bearer $bearerToken")
@@ -365,7 +353,8 @@ object ImageGenerator {
                 out.write("\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8))
             }
             val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else (connection.errorStream ?: connection.inputStream)
+            if (code in 300..399) throw IOException("The image editor attempted an untrusted redirect; no credentials were forwarded.")
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val bytes = if (stream != null) stream.use { readLimited(it) } else ByteArray(0)
             code to String(bytes, Charsets.UTF_8)
         } finally {
@@ -396,60 +385,41 @@ object ImageGenerator {
             trimmed.startsWith("data:image/") -> {
                 val comma = trimmed.indexOf(',')
                 if (comma < 0) throw IOException("Malformed base64 image response.")
-                Base64.decode(trimmed.substring(comma + 1), Base64.DEFAULT)
+                validateImageBytes(Base64.decode(trimmed.substring(comma + 1), Base64.DEFAULT))
             }
-            else -> Base64.decode(trimmed, Base64.DEFAULT)
+            else -> validateImageBytes(Base64.decode(trimmed, Base64.DEFAULT))
         }
     }
 
     private fun downloadImageUrl(url: String): ByteArray {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val uri = runCatching { URI(url.trim()) }.getOrElse { throw IOException("The image provider returned an invalid image URL.") }
+        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() &&
+            uri.userInfo.isNullOrBlank() && uri.fragment == null &&
+            !LocalEndpointClassifier.isLocalEndpoint(uri.toString())) {
+            "The image provider returned an unsafe image URL. Only public HTTPS image URLs are accepted."
+        }
+        val connection = URL(uri.toString()).openConnection() as HttpURLConnection
         return try {
             connection.requestMethod = "GET"
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 15_000
             connection.readTimeout = 90_000
+            connection.setRequestProperty("Accept", "image/*")
             connection.setRequestProperty("User-Agent", USER_AGENT)
             val status = connection.responseCode
+            if (status in 300..399) throw IOException("The image download attempted an untrusted redirect.")
             if (status !in 200..299) {
                 throw IOException("Downloading the edited image returned HTTP $status.")
+            }
+            val responseType = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
+            if (responseType.isNotBlank() && !responseType.startsWith("image/") && responseType != "application/octet-stream") {
+                throw IOException("The image provider URL did not return an image content type.")
             }
             connection.inputStream.use { readLimited(it) }
         } finally {
             connection.disconnect()
         }
-    }
-
-    private fun generateOnModal(settings: ImageSettings, request: ImageRequest): ByteArray {
-        val endpoint = settings.modalEndpoint.trim()
-        require(endpoint.startsWith("https://")) { "The Modal image URL must start with https://." }
-        require(settings.modalToken.isNotBlank()) { "Add the Modal image token in the setup section first." }
-
-        val body = JSONObject()
-            .put("token", settings.modalToken)
-            .put("prompt", request.prompt)
-            .put("width", request.width)
-            .put("height", request.height)
-            .put("steps", request.steps)
-        request.seed?.let { body.put("seed", it) }
-
-        val response = SafeHttpClient.postJsonFollowingTrustedRedirects(
-            endpoint = endpoint,
-            body = body.toString(),
-            userAgent = USER_AGENT,
-            connectTimeoutMs = 15_000,
-            readTimeoutMs = 120_000,
-            maxResponseBytes = MAX_RESPONSE_BYTES,
-            maxRedirects = 3
-        )
-        if (response.status !in 200..299) {
-            throw IOException("The Modal image server returned HTTP ${response.status}.")
-        }
-        val json = JSONObject(response.body)
-        val serverError = json.optString("error")
-        if (serverError.isNotBlank()) throw IOException(serverError.take(200))
-        val encoded = json.optString("image_base64")
-        if (encoded.isBlank()) throw IOException("The Modal image server returned no image.")
-        return Base64.decode(encoded, Base64.DEFAULT)
     }
 
     private fun generateWithOpenAi(settings: ImageSettings, request: ImageRequest): ByteArray {
@@ -496,10 +466,14 @@ object ImageGenerator {
         val connection = URL(url).openConnection() as HttpURLConnection
         return try {
             connection.requestMethod = "GET"
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 15_000
             connection.readTimeout = 90_000
+            connection.setRequestProperty("Accept", "image/*")
             connection.setRequestProperty("User-Agent", USER_AGENT)
             val status = connection.responseCode
+            if (status in 300..399) throw IOException("The free image service attempted an untrusted redirect.")
             if (status !in 200..299) {
                 throw IOException("The free image service returned HTTP $status. Try another provider.")
             }
@@ -510,6 +484,18 @@ object ImageGenerator {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun validateImageBytes(bytes: ByteArray): ByteArray {
+        if (bytes.isEmpty() || bytes.size > MAX_RESPONSE_BYTES) throw IOException("Image provider returned an empty or oversized image.")
+        val isJpeg = bytes.size >= 3 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte()
+        val isPng = bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4e.toByte() && bytes[3] == 0x47.toByte() && bytes[4] == 0x0d.toByte() &&
+            bytes[5] == 0x0a.toByte() && bytes[6] == 0x1a.toByte() && bytes[7] == 0x0a.toByte()
+        val isWebp = bytes.size >= 12 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+            String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP"
+        if (!isJpeg && !isPng && !isWebp) throw IOException("Image provider returned an unrecognized image format.")
+        return bytes
     }
 
     private fun readLimited(input: InputStream): ByteArray {

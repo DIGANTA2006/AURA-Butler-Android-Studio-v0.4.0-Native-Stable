@@ -12,11 +12,28 @@ Do not start a backend and do not paste a token. The old PowerShell filename is
 kept only as a harmless notice; the offline edition starts entirely from the
 Android app.
 
-## 2. Wait for Gradle
+## 2. Resolve Gradle dependencies and check voice assets
 
-Let the status bar finish both **Gradle Sync** and indexing. The first sync may
-take several minutes. The project includes its native speech library and voice
-models, so there is no model download during the first app launch.
+Let the status bar finish **Gradle Sync** and indexing. The Sherpa ONNX Android
+runtime is declared as a Maven dependency hosted through JitPack, so the first
+sync requires a working internet connection. The source archive does not include
+a local Sherpa AAR.
+
+**Important: the voice model weights are not included in this ZIP.** The archive
+contains some supporting text/eSpeak data, but no `.onnx` model files. In
+particular, the following required model files are absent:
+
+- Wake word: `voice/kws/encoder.int8.onnx`, `decoder.int8.onnx`,
+  `joiner.int8.onnx` (the keyword and token text files alone are insufficient).
+- Whisper: `voice/whisper/encoder.int8.onnx` and `decoder.int8.onnx`.
+- Piper: `voice/piper/model.onnx` (the token file and eSpeak data are present).
+
+Until legally redistributable, compatible model weights are installed at those
+paths (or a verified model installer is added), local wake-word detection,
+Whisper transcription, and Piper speech cannot run from this archive. Android's
+installed Text-to-Speech engine may still provide speech output, depending on the
+phone's installed voices. The in-app AURA Doctor checks model files and should
+report missing assets rather than treating text metadata as a usable model.
 
 ## 3. Connect the phone
 
@@ -27,12 +44,25 @@ models, so there is no model download during the first app launch.
 5. In Android Studio, select **vivo 1901 API 30**.
 6. Press **Run ▶** beside the `app` configuration.
 
-The app is large because Whisper, Piper, and their native runtime are inside the
-APK. Installation can take longer than an ordinary app.
+APK size depends on the resolved native dependencies and the assets you add.
+Do not expect the wake-word, Whisper, or Piper model weights to be present until
+you provision them as described above.
 
-## 4. Enable private voice
+## 4. Check available speech features
 
-On first launch:
+On first launch, open **Maintenance → AURA Doctor** and review the Wake model,
+Whisper model, and Piper voice checks. With the unmodified source ZIP, these model
+checks are expected to report missing files. Do not enable wake listening until
+the KWS model files are installed.
+
+For speech output without Piper, use the Android system TTS engine where
+available. Offline language support depends on which Android voices are installed
+on the device. A successful system TTS test does not mean that wake-word
+recognition or offline Whisper transcription is installed.
+
+After you provision all compatible speech model files, continue with the steps
+below:
+
 
 1. Allow the microphone.
 2. Open **Settings** in AURA.
@@ -102,14 +132,15 @@ Aura, tell me the weather and then remind me in one hour to call home.
 - Reopen AURA and save the wake switch again.
 - Check microphone permission.
 - Set Vivo battery/background use to Unrestricted/Allow.
+- Confirm AURA Doctor reports all required KWS model assets as present.
 - Say **Aura** as a clear two-syllable word, then wait for the tone.
 
 ### Microphone opens but no text appears
 
 - Speak closer to the phone in a quiet room.
 - Keep the command under 25 seconds.
-- Wait after speaking; Whisper runs locally and an older Vivo may need several
-  seconds to transcribe.
+- Confirm AURA Doctor reports the Whisper encoder and decoder assets as present.
+  Without those model weights, the offline transcription engine cannot start.
 
 ### Male voice does not play
 
@@ -118,8 +149,10 @@ Aura, tell me the weather and then remind me in one hour to call home.
 - Disable Bluetooth temporarily to check the phone speaker.
 - Version 0.4 routes Piper as 16-bit media audio for Vivo/Android 11
   compatibility.
-- The app falls back to an installed offline Android English voice if Piper
-  cannot start.
+- The app tries Android system TTS before the Piper fallback in the voice-service
+  path; actual language availability depends on installed Android voice packs.
+- Confirm AURA Doctor reports the Piper model and token assets before expecting
+  Piper to work. Those files are absent from this source ZIP.
 
 ### Weather or news fails
 

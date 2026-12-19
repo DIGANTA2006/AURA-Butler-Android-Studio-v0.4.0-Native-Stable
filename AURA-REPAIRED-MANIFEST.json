@@ -1,0 +1,3375 @@
+{
+  "schema": 1,
+  "product": "AURA Butler — audited repaired source package",
+  "source_archive": "AURA-Butler-Android-Studio-v0.4.0-Audited-Fixed(1).zip",
+  "created_utc": "2026-12-02",
+  "file_count": 673,
+  "files": [
+    {
+      "path": ".github/workflows/android-ci.yml",
+      "size_bytes": 2858,
+      "sha256": "226283efd74bd6f7feb7ab074a094489dfbc51e147c7ddab87e9242f3e263c7f"
+    },
+    {
+      "path": ".gitignore",
+      "size_bytes": 930,
+      "sha256": "3766a24008e586f9c25225ddfee93f8dd545dd8fd075ea33a2b611f0d05b7d9b"
+    },
+    {
+      "path": "AURA-NVIDIA-AUTO-ROUTING.md",
+      "size_bytes": 4861,
+      "sha256": "dbebaf9a8cc60a5d4603783548f4d0cfaf43fbcf7d04cf778086075a656d99ef"
+    },
+    {
+      "path": "AURA-PROJECT-LOGIC-INVENTORY-AND-UPGRADE-ROADMAP.md",
+      "size_bytes": 42842,
+      "sha256": "931bf7fcd9f9ff57eda9f946680100374709cd481e3bfc1396f009af921abef5"
+    },
+    {
+      "path": "PRIVACY.md",
+      "size_bytes": 1568,
+      "sha256": "4ba37aa58bad86b6309a55ab47ebc6a92ac5325e43a5cc85ae84b1ef6d3e938f"
+    },
+    {
+      "path": "README.md",
+      "size_bytes": 11609,
+      "sha256": "24aa252157d61dfc1dd34512066a571ea3f1b88674e4223649cd0383100773b1"
+    },
+    {
+      "path": "SECURITY.md",
+      "size_bytes": 1575,
+      "sha256": "a16f12d1165cda243552908b230c049f748ea53f9825bdeac4ca908d6705c7ac"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "size_bytes": 2056,
+      "sha256": "fc0a4708c06bf661bae30b30a76e4f4238989a3fcc73b8ae08ce016c40921a87"
+    },
+    {
+      "path": "android/app/build.gradle.kts",
+      "size_bytes": 5451,
+      "sha256": "fda1ff8c0a87e16a76a9925bb2d83fa8b4da1f890f2e91eab3c7127b6aa66e09"
+    },
+    {
+      "path": "android/app/proguard-rules.pro",
+      "size_bytes": 746,
+      "sha256": "0f72aa41a25c3111c1bd11a33369b6dcfccdd613173ae4f9dc0ed084e405cf42"
+    },
+    {
+      "path": "android/app/src/androidTest/java/in/diganta/aurabutler/background/WakeWordServiceForegroundContractTest.kt",
+      "size_bytes": 1185,
+      "sha256": "6bbbaa1a753c9655cac3bf8dc2d1330c7a5415a161f079af031c89569d175b88"
+    },
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "size_bytes": 6963,
+      "sha256": "2869eeb7934d1c3d2c20163484e688ecbf3fa82a924c718d7fd6308f5727cde3"
+    },
+    {
+      "path": "android/app/src/main/assets/nlu/intent_router.json",
+      "size_bytes": 119963,
+      "sha256": "2e429888e87b17c6e0d7fd72cd1d62f17ee7a41c88f81ce67edd9cf87246c93a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/kws/aura_keywords.txt",
+      "size_bytes": 427,
+      "sha256": "312ecbb906ca4ea44790f5753d3c945ed5d8f46eb75fa1e4e0b96e7870135cce"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/kws/tokens.txt",
+      "size_bytes": 5006,
+      "sha256": "fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/VOICE_NAME.txt",
+      "size_bytes": 41,
+      "sha256": "dcd99daeb38e09c12cbe785f9db3cbaed0b6c360f152c7c88761f2403925f6ca"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/af_dict",
+      "size_bytes": 121473,
+      "sha256": "25729d3bf4c4a0f08da60aea9eb5a0cf352630f83fab1ab0c3955b7740da1776"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/am_dict",
+      "size_bytes": 63878,
+      "sha256": "9954365860682c756c8c4459577d3aa0ab77ad0cba6798b746033ada5c3d4bea"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/an_dict",
+      "size_bytes": 6691,
+      "sha256": "6cf38cedb6693aade49e5a5d27a3c92516a5335125bf85fcae58282e66fb82fd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ar_dict",
+      "size_bytes": 478165,
+      "sha256": "72316426e797777fe4df9420935a3b6a79b37d7e3f3948537ba71cd7b21b2541"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/as_dict",
+      "size_bytes": 5005,
+      "sha256": "5bcb74ff4558a60c5ba1a48a2a92c01513ee2d29fe30c5a38dc5308c54f1cf49"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/az_dict",
+      "size_bytes": 43773,
+      "sha256": "e352b2dcf811662d79f4beaaa0c7750706cf669c0409fd815a9bd0244b1adfc7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ba_dict",
+      "size_bytes": 2098,
+      "sha256": "246c8c655ceed43d9ff44a65de5f933f16255489d0b181b1a46a83e1fd5a0354"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/be_dict",
+      "size_bytes": 2652,
+      "sha256": "232fb0debfc8fdca9b8f2494770ff23535f7f887bbebb0178abffc243490e798"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/bg_dict",
+      "size_bytes": 87051,
+      "sha256": "8fa3adec8e18a3e695b2bbea1d4780182e17222d8b9f8da9908a237828f6b063"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/bn_dict",
+      "size_bytes": 89979,
+      "sha256": "2b59ec34c07955ca5b7814fa5152c33fa357880590703eefab1f3081f031fdef"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/bpy_dict",
+      "size_bytes": 5226,
+      "sha256": "a4321d9ba80bd60f49e0bee5aae57f1ae9c49b7a1c3d4ba384338fe9bf3b6a92"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/bs_dict",
+      "size_bytes": 47068,
+      "sha256": "d5df564f511af082884719685db86ec4df23467cf012ce25e898540baf9de65b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ca_dict",
+      "size_bytes": 45566,
+      "sha256": "1be203855ecb0bdfe66578ef5552f83289e39972d78c52714d061b7f7493df4a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/chr_dict",
+      "size_bytes": 2859,
+      "sha256": "1853980c673015327bed3d4e5f7e88c2ee3bd8a922bcdd232a6497277e903bce"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/cmn_dict",
+      "size_bytes": 1566335,
+      "sha256": "109aaa7708d3727382acb3ae41d8e2094a7e2bb9f651a81835be22a6f08071fe"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/cs_dict",
+      "size_bytes": 49645,
+      "sha256": "5ec02aba90465007f20a5c8aeb889275834cfa8c8f621c3d9bee1ca90d21788d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/cv_dict",
+      "size_bytes": 1344,
+      "sha256": "8260837c8f18fbe5870905ebb2850dfd18e252150ad6c868b96d9d2c6398ea8a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/cy_dict",
+      "size_bytes": 43130,
+      "sha256": "31d74ccad218ab80b79566caeb8d21bcf0fe43326ed7c437fa736d39b85e603e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/da_dict",
+      "size_bytes": 245287,
+      "sha256": "fe0c21895b4844868612f9ea846bc6010e30b5dd1f4cb1567459d73d2792a8ac"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/de_dict",
+      "size_bytes": 68276,
+      "sha256": "e9ac048df5cde03b74907d591c7b29b45ee9ec5fcd4592b0b894f0083572fcfd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/el_dict",
+      "size_bytes": 72841,
+      "sha256": "5d9f759750131da777d2fd4f06aa602ed746d38f27b84dd9a2d4a550f2cd452e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/en_dict",
+      "size_bytes": 166944,
+      "sha256": "71bd330ba8a2e3e8076e631508208ef49449d6147c17b7bd2b4b1e1468292e35"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/eo_dict",
+      "size_bytes": 4666,
+      "sha256": "849f061abddd5388bac112b32e6f7bf747e15e1b3ae53fe91079381effff4cc9"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/es_dict",
+      "size_bytes": 49252,
+      "sha256": "3fa93e251eab80838a2d6207ee58c9c847270a65fe3fae98850e0185b5a2186c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/et_dict",
+      "size_bytes": 44263,
+      "sha256": "1a6734b4e6bc9de9a4c94cfb434873e0a7f4ae4ec89549b3137ae5491cf655da"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/eu_dict",
+      "size_bytes": 48841,
+      "sha256": "762a6eff63552ef72cd88bf1e92dc5a823eb378d50cb85c7917e8c5bba079137"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/fa_dict",
+      "size_bytes": 292423,
+      "sha256": "f92f35ce7eb1d97360016617d97786412a94af55b776a18f1c280dab4f43befd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/fi_dict",
+      "size_bytes": 43928,
+      "sha256": "dda999437bd4b37a7f7400a2230aace1200a52906ab0b1ff3507d44ab19d64b1"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/fr_dict",
+      "size_bytes": 63727,
+      "sha256": "e399ab924c4d10beef1fc310b30ea56e4ddfd8b4b64b8ed978e9c65394d49b2d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ga_dict",
+      "size_bytes": 52673,
+      "sha256": "b2db03d21f7900b697d7dbb8bec855cd1117e9867f19884faf11c4df626659f5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/gd_dict",
+      "size_bytes": 49121,
+      "sha256": "e92b47dcf9a001363ffee1e62863faf264ff5f16e10cd9cf1f1e83ca89ca14aa"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/gn_dict",
+      "size_bytes": 3248,
+      "sha256": "7640df272b192a68ba401294bf9197ab46d0b141da7a358ad1986e7f77e7f29a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/grc_dict",
+      "size_bytes": 3433,
+      "sha256": "488779493993d221b09e713e104a221ac1bb35765f826acc26d3d3c1aa3a35ed"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/gu_dict",
+      "size_bytes": 82480,
+      "sha256": "cb1fbfb53bab2ec6d9e44cd9d12ccb9b80de49f274d772314389c477eef530fd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/hak_dict",
+      "size_bytes": 3335,
+      "sha256": "e3075c7d281f95a2ce2264c01edbd09e962cb3ed29400766c5d2116a08a185c8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/haw_dict",
+      "size_bytes": 2443,
+      "sha256": "2b4e77b61cadfc5ee622aa8b1d23941e36101d9bdbf8d809e0fa1b442d2c3f74"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/he_dict",
+      "size_bytes": 6963,
+      "sha256": "a8bf0d939d630e9e5097ad361a7765297baf297fd7d06e89f48a79ead980869e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/hi_dict",
+      "size_bytes": 92143,
+      "sha256": "5a68c9532624e57ac845b26ce1e2e5034c4f6353bede46ecbe57e583ec8effd6"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/hr_dict",
+      "size_bytes": 49388,
+      "sha256": "5f98fcf05f97335a5436a8a9643677da6f158f2a9ee1d41bdda1725b1bb3527e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ht_dict",
+      "size_bytes": 1803,
+      "sha256": "d577219d15c29396db254aed958358456ec1501cdf62cb4ca5413752f2ee7cc1"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/hu_dict",
+      "size_bytes": 153785,
+      "sha256": "055d563b839d599db40be5b1cc2af9d31793795b328eb8d4f389ec7d38fe7e81"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/hy_dict",
+      "size_bytes": 62263,
+      "sha256": "8b808ad8f1d4cae32b3b785b96d1e27b3af28e32f4dddfed7c93e129d63b2587"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ia_dict",
+      "size_bytes": 331275,
+      "sha256": "1c665603a82beb81e0cef2878c9b44642ae6d519e301fbbd06326e03325febf3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/id_dict",
+      "size_bytes": 43458,
+      "sha256": "8fb3f23f80f71f023219cee7032223f3f6886cc5040eb4c8c507f79d1b84e98d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/intonations",
+      "size_bytes": 2040,
+      "sha256": "3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/io_dict",
+      "size_bytes": 2165,
+      "sha256": "0d9d6995fead1ccdd5512f7909ec8f9efc8ccc97f5c9d23ecae6b3ba77ffadbf"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/is_dict",
+      "size_bytes": 44354,
+      "sha256": "8eeab5b1ca3f75362881fae3de3316fcaff281179a4c51fceb0098f11ead96e0"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/it_dict",
+      "size_bytes": 152889,
+      "sha256": "111f968359c9ebe36b107a2565ba9f258bab337d3cbe37e44871980a8f21ce6b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ja_dict",
+      "size_bytes": 47652,
+      "sha256": "0d1135d3cdfed811d3eac7c90a2e277329fa6f060cdd23af287db161982cab44"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/jbo_dict",
+      "size_bytes": 2243,
+      "sha256": "71298417de1e5fd07df275270a5d47ca8820cb8c9f5dc2156c070b7a3ae7999c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ka_dict",
+      "size_bytes": 87775,
+      "sha256": "c8624947110a13bee72d4fc15b06026004df3f40c16c7b917d27e369ca122a32"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/kk_dict",
+      "size_bytes": 1859,
+      "sha256": "88dc0106629a57d0aca5073afb11db1a044799185355088a7ad4331c836affd3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/kl_dict",
+      "size_bytes": 2838,
+      "sha256": "ec441964d7fbd4622bb628327903d5c6c999c95d539b2e061884decf95ac30e3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/kn_dict",
+      "size_bytes": 87828,
+      "sha256": "c51e0385937b407b36c02fd2c85dfecdc5cac411398ee8a74eca15b35617af64"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ko_dict",
+      "size_bytes": 47523,
+      "sha256": "f629060f27d597e0fd52d8010609f41c8a0ec28f5c2bb0016850e00244950681"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/kok_dict",
+      "size_bytes": 6394,
+      "sha256": "52659dec01d1b119bfef56b622430f5525c50af0144c9f9688cb3c22cc02ed31"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ku_dict",
+      "size_bytes": 2265,
+      "sha256": "65de1c5429e8d193775b36fcf169a60fbbb9964ef13a4a1bab7ff0ce855cad20"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ky_dict",
+      "size_bytes": 64977,
+      "sha256": "def4427fd4070673c073b892c7b229f8c3f17eb1df36bea2ec7188ddcfb4d0ea"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/la_dict",
+      "size_bytes": 3806,
+      "sha256": "17818dd567936fde032404fbbd6177844b9f5fc5a915480f567272147936f917"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/aav/vi",
+      "size_bytes": 111,
+      "sha256": "3199c980f9e23a88a2aa693cd631bf4fcb0f3408c4272bc01b7ac0ff8e79d778"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/aav/vi-VN-x-central",
+      "size_bytes": 143,
+      "sha256": "b351f13c6ed0da37561df25f45579872ff9863920ad66b94e27327a2c611755b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/aav/vi-VN-x-south",
+      "size_bytes": 142,
+      "sha256": "c0a0a2c894cd57b0bbacf9ef4efb8d89bfaf9feb164830e1539f599e7cc4e021"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/eo",
+      "size_bytes": 41,
+      "sha256": "0254b93c8af79d9666a7667ca8b33b21a5453012da4ea0acd79660a9695f89d4"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/ia",
+      "size_bytes": 29,
+      "sha256": "8fb11718030f8b29146f773ca462b838a6c660f166933eb6f1498c361f2e958b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/io",
+      "size_bytes": 50,
+      "sha256": "8e8391c7f40b7f9d2307faff8018a40dd2b448df4bd581a2950ee8393a00cebf"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/jbo",
+      "size_bytes": 69,
+      "sha256": "d9529de82dccbd95f83c1de401f4ea661609bde644546e9ef421241b7043c00e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/lfn",
+      "size_bytes": 127,
+      "sha256": "90a808fd09b6c0376193e919789f0a778d17b1e355294189a65d0863e9a1c868"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/piqd",
+      "size_bytes": 56,
+      "sha256": "d1a559b714cd8dd0ea9e46c4574e06c4f451957fb17bf39b945a89b9586f8b97"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/py",
+      "size_bytes": 140,
+      "sha256": "59e54b95e8571417f43db37a7fd7e351af4e22a8c250cfb66af394f8ed6c4e9c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/qdb",
+      "size_bytes": 57,
+      "sha256": "52b83fc4f294580ebabd71df641ab5beec6b308758a3458b497124737589a7d8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/qya",
+      "size_bytes": 173,
+      "sha256": "78ae3f4d70208a9f69e2c26a6a3b5db28d7e6a58740fae937f51dd7fc9faeb1b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/art/sjn",
+      "size_bytes": 175,
+      "sha256": "61d85974b6841dfbfcc8cb92ad0742696cb87a6a85d5a28fe99895e46ef9de6f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/azc/nci",
+      "size_bytes": 114,
+      "sha256": "7bf70cb18e969398f74428b91c694a4483eaebd6733ecc437eb8714bbf7fff76"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/bat/lt",
+      "size_bytes": 28,
+      "sha256": "7691c7ca1e79fc9728c70a0d22830eb113a0124bf96807e2a1ace3c6bf0c2f89"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/bat/ltg",
+      "size_bytes": 312,
+      "sha256": "be716cbbdcb5fe319eed88abd4a44c3329a06e1dc468c8363d3f43cca2683a11"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/bat/lv",
+      "size_bytes": 229,
+      "sha256": "f08a801dacccace62f5b90166428e90e088818d92dd5f9333ebbe834b0f21c16"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/bnt/sw",
+      "size_bytes": 41,
+      "sha256": "271dd28b3ec41adeea53f1146249ba6cab61572963ab2743041114d95784e368"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/bnt/tn",
+      "size_bytes": 42,
+      "sha256": "2243a1fc208dfdc37e154e837c0e782afc325d4acfbacc22718b7f05583ace92"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/ccs/ka",
+      "size_bytes": 124,
+      "sha256": "68788b99dba7b82cdf8fc9dd05134bd72cf21f0b4c07b13b67b6f036e6294cba"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/cel/cy",
+      "size_bytes": 37,
+      "sha256": "67bc33b4a66041e6343dfb98e1950d1089eecb68731f346fcc4f47cd07e79970"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/cel/ga",
+      "size_bytes": 66,
+      "sha256": "29c2cc5736ceb2bd9ef745694d4abf7ed363a33569dfbe745811d4703b7b6cce"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/cel/gd",
+      "size_bytes": 51,
+      "sha256": "7da0ba464579c367089109826ec15c2584a17417cca4a2c66dae0318d33e3128"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/cus/om",
+      "size_bytes": 39,
+      "sha256": "b7c563f1effd83c08f3d229fb5a13d074513b85165ce4359a674ef30ca71786b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/dra/kn",
+      "size_bytes": 55,
+      "sha256": "c988a5226fa27ee6768b45566ce999ced9a4b68f8e79232b323d5903f4bb2258"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/dra/ml",
+      "size_bytes": 57,
+      "sha256": "aa7e1f1f239ba55a8a79ed1f3544e9a51b94efe53925de60d4ff737273660b5c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/dra/ta",
+      "size_bytes": 51,
+      "sha256": "5bc213eb163bbf069cbfe4f2e9f7e7db71a719d8c0a96e95401d94c992960ed7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/dra/te",
+      "size_bytes": 70,
+      "sha256": "176ca4a81feb2181393edff3e2d5c0253cb52239392c4b809c61501d60c69811"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/esx/kl",
+      "size_bytes": 30,
+      "sha256": "d08cf6ff60b99e6c2ceda549bcbb1a57580915d6a4d50c7f0f5d75289d9fb45a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/eu",
+      "size_bytes": 54,
+      "sha256": "a16e4e4d9b910a6e25a2a55913c812badc4fc3cbece0b8d49a64af112782d5a5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmq/da",
+      "size_bytes": 43,
+      "sha256": "e8dd5e0d30ff0694a7ee839faa8ed35c015eb927a737aba1f120c00005692eaf"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmq/is",
+      "size_bytes": 27,
+      "sha256": "16c077e6222acfc7702046fa3579bb5d6b57ece98646229e13be2233f9fdcbd7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmq/nb",
+      "size_bytes": 87,
+      "sha256": "d47966621312fb95570539f446982f6deb98fd46d9b71fec4a0005a6bace8f46"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmq/sv",
+      "size_bytes": 25,
+      "sha256": "02727d3b25fc82409bd2cd1ebb444fdb2d5d3f3de7f76b95fc9ed9164c3e59c3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/af",
+      "size_bytes": 123,
+      "sha256": "fb8ccc05f5eae1754b5aa7e92cb919defdd0810b70eec19f7c77cf836e51db09"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/de",
+      "size_bytes": 42,
+      "sha256": "f3cca92f94b70f8c25a29ee0a4c9ce4c7f1022241532e0647fa2b7f698bf104e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/en",
+      "size_bytes": 140,
+      "sha256": "4605d5330801de3641c6e366d15f129ea1f5ffbce8722642aba01ace07ab9c83"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/en-029",
+      "size_bytes": 335,
+      "sha256": "faeb8cb201056775f733acbd908c66555fe57bf01cb063920f178f389cbf85d3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/en-GB-scotland",
+      "size_bytes": 295,
+      "sha256": "1ce4282c1f4385dbaf0035e799b2ab1ee9e9a3ab4829100594a3047727b52353"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/en-GB-x-gbclan",
+      "size_bytes": 238,
+      "sha256": "2040e176f1f7f27bdce81c32d7e2b1662449d54d264afd3c0ed871b8e42b6e46"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/en-GB-x-gbcwmd",
+      "size_bytes": 188,
+      "sha256": "927a5ab891c65b30b4426b151d1623a01024f6b773a38497ba1c90cd77a95747"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/en-GB-x-rp",
+      "size_bytes": 249,
+      "sha256": "d0625af7f58561b1b8cf96fd7f93eee6553bcb3eadb9020ae0757bf96e5115e5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/en-US",
+      "size_bytes": 257,
+      "sha256": "41534c2a22df5dd4f1052ff9e1a33a3ea7bff5a26b5c02bdad5ba8ddb7524704"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/en-US-nyc",
+      "size_bytes": 271,
+      "sha256": "e8ee9168376d1f7d9e7dcda7c4644c36c529a8bea816e6380895364db46ea2e3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/lb",
+      "size_bytes": 31,
+      "sha256": "071beb0e769afeba32177796fc0f1386bdc89a3234bed2bf720e76cbf73f5b99"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/gmw/nl",
+      "size_bytes": 23,
+      "sha256": "56ae04fae28ae9371ed6db28193189e4ee962ba8236f0bcdeef6a06ea4dee374"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/grk/el",
+      "size_bytes": 23,
+      "sha256": "0b529c998af07c72bf516b5750709464f6258c56c6916b8b8f0c843be9836fca"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/grk/grc",
+      "size_bytes": 99,
+      "sha256": "319f950b1ad7b1f37efaa390540bf957bddac16d0557a6c3adaff27e0c64e12e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/as",
+      "size_bytes": 42,
+      "sha256": "3f58f5628f792b00a5ae6e8fe3bf8696f64af2838e5723799ddbab6027a0b378"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/bn",
+      "size_bytes": 25,
+      "sha256": "bc3ce23384b9d0bb3bac06a09d90f690fae32a492dcbb030f0e56ba67b5d656c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/bpy",
+      "size_bytes": 39,
+      "sha256": "e528d1189b995b94966cef4cc182469cc54f7da8efc5860375c4ecf186ce6146"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/gu",
+      "size_bytes": 42,
+      "sha256": "f938a755d270745188c2cf2aacba06642a96bb73ba2a0325384121b9d5ec5407"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/hi",
+      "size_bytes": 23,
+      "sha256": "3c1c3f916f57f2d6d6cbf7923c0f39a36ac2140e2a69ddffce917d7b8bf3ccab"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/kok",
+      "size_bytes": 26,
+      "sha256": "810ee23fbbe9c186a036bc12f4e5c0de674a132e2e099c9b3dece2a1c9cdb28a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/mr",
+      "size_bytes": 41,
+      "sha256": "29063ff3a5257d0d3d7c215dfd4c14deed39e1d48f15894202e6712459720efd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/ne",
+      "size_bytes": 37,
+      "sha256": "d53fda082ec174ef33ed3c3468fc973c43b4ef71aca8c1a28cb344668f4838dc"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/or",
+      "size_bytes": 39,
+      "sha256": "9b52ede7d19659f884854de3dff12597a96f4d6ec7cb4146d2f8dad1453c742f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/pa",
+      "size_bytes": 25,
+      "sha256": "eed3cf477f81d13559dbb367256f9532b20dad1432c15b206c777217b8f570ca"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/sd",
+      "size_bytes": 66,
+      "sha256": "65bfe0e37799029d42a370eb627cca5aa4108b967fba6c8141878d693c903619"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/si",
+      "size_bytes": 55,
+      "sha256": "8f0993b35ba5b075c38ae76640971256e560abfbd721b608d16a48588932596d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/inc/ur",
+      "size_bytes": 94,
+      "sha256": "5b7af7474fac265c7bd7d269111994a09610f954690698f55a8613f3fa973318"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/ine/hy",
+      "size_bytes": 61,
+      "sha256": "b6ad6129079c49ca915c3005ecb74a02bf5d69cbbc8ec3f8e0f6b949cb3a768f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/ine/hyw",
+      "size_bytes": 365,
+      "sha256": "26f8a863c74b3d19c9c42fcf16ae5151c12ac52ef8fab36cae1e5f0d4ad30e6a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/ine/sq",
+      "size_bytes": 103,
+      "sha256": "865fde9017b5af82acb844e5f9793998fed422a208ad8aaf9dedacad3bf27af1"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/ira/fa",
+      "size_bytes": 90,
+      "sha256": "0dc7e93be4d1fbdf7ff52de2fe8bcdc23304e6d86e012b4ab8276d626b5d980c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/ira/fa-Latn",
+      "size_bytes": 269,
+      "sha256": "a04cf8efed8db1ac33b306f1f8c6f42733dace87c9fc9f34a2d227b3bb291e28"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/ira/ku",
+      "size_bytes": 40,
+      "sha256": "57db3a210d73412a49e961dbed9b27077f5c7b967a19a0eb9f9363ea4b16cea5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/iro/chr",
+      "size_bytes": 569,
+      "sha256": "f0e2fb8549306c07f571d3e77c89b1d3e9022d448d58e5d424441e01ccce88be"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/itc/la",
+      "size_bytes": 297,
+      "sha256": "b70d13a264352eba2d22a5d0ef21730849509d18f7277320b008a56decc6efc2"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/jpx/ja",
+      "size_bytes": 52,
+      "sha256": "6fd980445bc52e0f593062929f5b62831448abaae2a92739beba49df27a79743"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/ko",
+      "size_bytes": 51,
+      "sha256": "c2dfbf88d9aa2ac9bf2f30e92e260120e4f2c21123a02265014ae98d59d5774e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/map/haw",
+      "size_bytes": 42,
+      "sha256": "b19f22efb6714354d8d1360f449e05f0f84d50d6fa3c98fcfd619ea1b4ba8996"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/miz/mto",
+      "size_bytes": 183,
+      "sha256": "e33aba5e8159730f62004b22518d627c796f7d039431e5d9217b498f10341976"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/myn/quc",
+      "size_bytes": 210,
+      "sha256": "76a75b77c672c432b56b84d517310d6aa75c4b3f9de580e290199804366174ea"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/poz/id",
+      "size_bytes": 134,
+      "sha256": "ce1fcddab3e756a7cdba3dd009ad24cd57e1fde29ce395698355da24e32a6075"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/poz/mi",
+      "size_bytes": 367,
+      "sha256": "2146cf3868c79b853bb5e41ddbf611d51b4b0a14087199f16194313562b98987"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/poz/ms",
+      "size_bytes": 430,
+      "sha256": "8a965182ee0c5a41357197c05cf047d21b96744775a57a344d831a961e30351b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/qu",
+      "size_bytes": 88,
+      "sha256": "3069e443ecf3421bcb3b35b864e1a89fa9465af072f86eedd46a415990aba6e6"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/an",
+      "size_bytes": 27,
+      "sha256": "ff8aa97c55286cc90531cad5df3cd36165abba11502a84d53b0fcd923f965f23"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/ca",
+      "size_bytes": 25,
+      "sha256": "787df034320467236292bb46f1f8781a2998a185f117d350c018b6cfcf360854"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/es",
+      "size_bytes": 63,
+      "sha256": "966aa015ea5646d79f0ca4807cf5da7339aabd3782b55cfa5eb0d8c3fc8fc588"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/es-419",
+      "size_bytes": 167,
+      "sha256": "ff0f84457ac40e3bcf61d6de58028312be74e0e6cbc3b742f31b3ce729c2aa0c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/fr",
+      "size_bytes": 79,
+      "sha256": "95f44834b48c075dad13eace54d2c98ff79b81aa0074dd67eebaf66c2909eef8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/fr-BE",
+      "size_bytes": 84,
+      "sha256": "72496a316e47b997f893500b8953dc01a10b86a2d4238e13c1260f50b47d792a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/fr-CH",
+      "size_bytes": 86,
+      "sha256": "b449b0fd99d9cd93261fe1c6b816448b99b4a10420bee3f301e669568ad0de55"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/ht",
+      "size_bytes": 140,
+      "sha256": "389bdf3e984a2f93b7060baad82452dac65b83bf4482d3884525a176ae0e0524"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/it",
+      "size_bytes": 109,
+      "sha256": "0d9069eb9a96db1c55c131b2bb7d1f5255c68fbddc2199ffd3295b52519a3256"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/pap",
+      "size_bytes": 62,
+      "sha256": "41a5b5e91482a5498a66711c05873a634bbd418786b0ba037032df846344cfc1"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/pt",
+      "size_bytes": 95,
+      "sha256": "a44060072f790e41912c57b7d52f7b6438c4383e0dabdb052f6fdb7aacc23493"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/pt-BR",
+      "size_bytes": 109,
+      "sha256": "84dd4e34c970fadbe32211eadecfdfaab52432479c0911e43300da88a33398ba"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/roa/ro",
+      "size_bytes": 26,
+      "sha256": "b12af10ffc3f89cb87767ca701c6fea0def8a712de63426a9c3d0bf2432467f8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sai/gn",
+      "size_bytes": 47,
+      "sha256": "ff82d2d163d3e06adb580254d89012e689b2615c46579883562838ab401fb5d5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sem/am",
+      "size_bytes": 41,
+      "sha256": "5970b16bf865528ee96a78c08498244bc8f54218fc2add499716b0e0c09969fb"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sem/ar",
+      "size_bytes": 50,
+      "sha256": "43f418f8140e5a7bd7096963da20ccba9247f6be1fcdb08cb53dd7967dd72eee"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sem/he",
+      "size_bytes": 40,
+      "sha256": "de9195e743b91fb7fbef7493bd5ddccad14c380a58d5aeb7c1d11d3419ef3b86"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sem/mt",
+      "size_bytes": 41,
+      "sha256": "d23f38fae3253b6fb42e3336760ab482e676893692455465448bc9fbc0ac3e83"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sit/cmn",
+      "size_bytes": 686,
+      "sha256": "a130a38e3b622735c2401cb37f6719f46995e84a133729185cef9a543ec0b072"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sit/cmn-Latn-pinyin",
+      "size_bytes": 161,
+      "sha256": "14c2fc097db280416b688c2bf97de2e5da532c279754020fde7bf6cd624cdd10"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sit/hak",
+      "size_bytes": 128,
+      "sha256": "c03c30b43e0b0abdfa689445baf9f442664a0373154a5d0ca75a33d30f46aeed"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sit/my",
+      "size_bytes": 56,
+      "sha256": "4b5ae2566cbf30aa59207020469e09832e66a7883818788f253996c534303dca"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sit/yue",
+      "size_bytes": 194,
+      "sha256": "83f3dac92af5b4aaecc119515698a6979524be236b28ea8f1024ec707d99ea5b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/sit/yue-Latn-jyutping",
+      "size_bytes": 213,
+      "sha256": "c56d45bb9a9cd97efb38edabe31c7dd3feb0518cc900aac6a891dcb6bd8eb428"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/tai/shn",
+      "size_bytes": 92,
+      "sha256": "f16bf2de219d3ae9a6aec263ce9c684d9cd3e61258d04c7948db0757c67e2c96"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/tai/th",
+      "size_bytes": 37,
+      "sha256": "6c8ac809868de659e06673f1fc2b56dbf4637ff9980da7a4726b846478b4cfe6"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/az",
+      "size_bytes": 45,
+      "sha256": "52b424332de4c443f3e9c5ce4de5aed6fbfd421269fc825756dfc6bcbd7e1ad8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/ba",
+      "size_bytes": 25,
+      "sha256": "a0cc3a06293962093c66533f9c1cffbccf083a2eb666751f2778a02a5316d98c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/cv",
+      "size_bytes": 40,
+      "sha256": "94baf6bacf581cc20337471c599f85ecbbe211f0b8476351ff19450c6541ea92"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/kk",
+      "size_bytes": 40,
+      "sha256": "2219f4d6de0fbb1dc9982157c6f3cc5f4c8abe5fcb605908a9d1054b9880cd51"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/ky",
+      "size_bytes": 43,
+      "sha256": "8239dfe8bdc6d4725880f5192b4eaf645f839e40cadfd145a4409c8387ac2d59"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/nog",
+      "size_bytes": 39,
+      "sha256": "e0e27fe61d406b6f4a4879fb8f81a14bc65997106666933991b818c7d79fabc1"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/tk",
+      "size_bytes": 25,
+      "sha256": "d78263398c135119909ad63a3ecb6ffe3aff08383212934dd03695222a9786d0"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/tr",
+      "size_bytes": 25,
+      "sha256": "490eb5a2f777a2f3396f3a824ed8021bd77a94be801214411461bde6689738c9"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/tt",
+      "size_bytes": 23,
+      "sha256": "8b9617a9b6c56f4a2fe2f59d9ce55426837196567962716f9330f70948f8f9b0"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/ug",
+      "size_bytes": 24,
+      "sha256": "65d0cdbc96efab4d9e3cd0095440752a31dc7f425edd3ba0a53c4dd33eac5d63"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/trk/uz",
+      "size_bytes": 39,
+      "sha256": "04fd711dfda1e00d17dc8b1b250c24d70cc3c498b27e35d31065ac47441a6759"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/urj/et",
+      "size_bytes": 237,
+      "sha256": "59c77747c4774e54a63ab74d2c6a95bc3c5b5b0a50d3781f187bd1fc3a613de5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/urj/fi",
+      "size_bytes": 237,
+      "sha256": "61f58ec3bba5b55a392aff7ecf8a84d024200aeaa404b5553fcfb47770936928"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/urj/hu",
+      "size_bytes": 73,
+      "sha256": "c575421d2ae397065d35af0eb4f79dff4e85f3435ccf45da874f46b3fee1338b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/urj/smj",
+      "size_bytes": 45,
+      "sha256": "3d709dec77bb633af0d57b89668dbaaa72d9be8688118d6909f7d457bec12a50"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zle/be",
+      "size_bytes": 52,
+      "sha256": "5beb002d15a36bf3d0d764ed0d483c75a1df6909eaa3b10fe5f6546700c9bfec"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zle/ru",
+      "size_bytes": 57,
+      "sha256": "9f52d00a279aaeaa45a786b4fd3a98b34e95fedbf823f8cdb9fecc1339751d3a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zle/ru-LV",
+      "size_bytes": 280,
+      "sha256": "980e379667ccb94abe33b9c9c660c08800e3f31e36fe4a939551398ab98457ae"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zle/ru-cl",
+      "size_bytes": 91,
+      "sha256": "200ea345b505ec9e7b8838490aeaf1822af41033429aeae4ea68159047f59f90"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zle/uk",
+      "size_bytes": 97,
+      "sha256": "df3d1a9f77bac0531e72f87be398d9eb1e903bd6f839d4f04ffec5abb4e34634"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zls/bg",
+      "size_bytes": 111,
+      "sha256": "9b91accccb0d53bb2a7bf21922846ba58c74bc082ba71ae32bf12cb0d092f853"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zls/bs",
+      "size_bytes": 230,
+      "sha256": "0820e7c78b68fbdaf86d83c782cdde1901b642d1cdbeae4181c6f5f5e21e5e89"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zls/hr",
+      "size_bytes": 262,
+      "sha256": "cef3ef0411c66f154e6c82f7decd95beffa8cbfbe953335658df9f125bdd6096"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zls/mk",
+      "size_bytes": 28,
+      "sha256": "6dbc2cfb8999141bd0782cd463d4880468161088190c6b4c9412f43552dc39e2"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zls/sl",
+      "size_bytes": 43,
+      "sha256": "e1c2bd1f75c0eeb86f64182472d5f597ce23e64ad7478c248c2f75b694655942"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zls/sr",
+      "size_bytes": 250,
+      "sha256": "0e076528d3566f6e59b807e16e274dee505e88a6d477da188ab8ec442eae44f4"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zlw/cs",
+      "size_bytes": 23,
+      "sha256": "1477cdba5ba3bce85db559accbbd8a24b86b3f6d9d9988bc587e89357c1c4431"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zlw/pl",
+      "size_bytes": 38,
+      "sha256": "83c586a2b724b24b9f98d21ade5022112c465ac446ca09930286980ceae1c781"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lang/zlw/sk",
+      "size_bytes": 24,
+      "sha256": "f46ff673c7d58c1646096c174d58da34047d893d0d2993dbca260ce54abe77ef"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lb_dict",
+      "size_bytes": 687931,
+      "sha256": "d819a062b9722334f187540d3530fac1de365cd200d4a466f5ecccd7e3c05772"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lfn_dict",
+      "size_bytes": 2793,
+      "sha256": "10281bc404f429165a330b800eb64674e37a135d1b4c689e57fb1d9e827d6924"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lt_dict",
+      "size_bytes": 49890,
+      "sha256": "68ef55aba9545d27ce73e7d4aca1c2fa51d2c3d3d626152fbc22bf5a90fbff11"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/lv_dict",
+      "size_bytes": 66337,
+      "sha256": "3e246c76b7da924235ffb75925070865e669da2ce3e41e98395e99be1f8db9f7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/mi_dict",
+      "size_bytes": 1346,
+      "sha256": "401621fdf61da47d0513e80279134a3515ced898aaadd5205b82cced0f2df042"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/mk_dict",
+      "size_bytes": 63859,
+      "sha256": "e4960ff4e74e1096ff1c3bccab62ce0429fa4faa725e546cd5d33e43f45225be"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ml_dict",
+      "size_bytes": 92345,
+      "sha256": "b12687557c38f9bcd17417854253ddde3781e3b0c16f9470d732205818e7cd38"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/mr_dict",
+      "size_bytes": 87391,
+      "sha256": "f712a7525db108ef9769aee53fdd1cd141f0df372778924691b89623aa6fc22f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ms_dict",
+      "size_bytes": 53541,
+      "sha256": "74b01897385ba1f018de44c0268048fa5be588bbbb702a900bb35c691a466707"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/mt_dict",
+      "size_bytes": 4384,
+      "sha256": "1f76761bdfd481a984b15d07522df23c9444f4ac21ea9671917e08bbffa7f8d3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/mto_dict",
+      "size_bytes": 3960,
+      "sha256": "6d51cb6be959dba045d41d3d63ff662a7363e1287cce2c633b071295ce55d560"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/my_dict",
+      "size_bytes": 95948,
+      "sha256": "e7f9c2dc672e1388f6941ac6def956b8ab2d622adb00d0ed6640dee4b7acc96b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/nci_dict",
+      "size_bytes": 1534,
+      "sha256": "38c7201e7726c8d508f8f8611349cbc44fcc4684a0fee4db7285d83e808a5b69"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ne_dict",
+      "size_bytes": 95377,
+      "sha256": "43831c3f53ea6e939cac37b5ae5bd7a2ea8237aa46f0e7f2441ab772a3c51dba"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/nl_dict",
+      "size_bytes": 65979,
+      "sha256": "d28641049f98c76b460c3dddde3e2edecb7782c4eb9a3f242391301ff526c83f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/no_dict",
+      "size_bytes": 4178,
+      "sha256": "43b828f8c1709e7abb23a0cc6416fb32e4814e3f1ff1db4baf2935bf7c77c9ff"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/nog_dict",
+      "size_bytes": 3294,
+      "sha256": "8b921398a2f1907b43c07b96a72277d8d3d8545e385955eebae5f340aae33bd2"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/om_dict",
+      "size_bytes": 2302,
+      "sha256": "3624e67ef8d9c20d894db0adccaccc61ee852977cb77d5fe5801e7b4a528fcf5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/or_dict",
+      "size_bytes": 89246,
+      "sha256": "e0dd737e9104da63a27d86cd464cf7764837625b1513169b8d28fca1bd3c8c3b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/pa_dict",
+      "size_bytes": 79953,
+      "sha256": "cee0e2a2bfb166e602ff84e185351a8ac311571ccdf46e1831c7a25245563c10"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/pap_dict",
+      "size_bytes": 2128,
+      "sha256": "770039bbf4ea8c5a3ffddd98c4831ca02c9f39e1ff6b3de7729fa71a8f3bc0f1"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/phondata",
+      "size_bytes": 550424,
+      "sha256": "4e0288957874029a8c3c9f41a8f517ad4bf18127046decbdd4b9d1d6807ce3a3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/phondata-manifest",
+      "size_bytes": 21821,
+      "sha256": "7b387af0702c7cf0b61f0bead68feded0bd8e1620729b0b252e76acbc30d3813"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/phonindex",
+      "size_bytes": 39074,
+      "sha256": "3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/phontab",
+      "size_bytes": 55796,
+      "sha256": "886f3fa402cb0ba73d483aa8ad000af47a6b7cc06293c75a97913fba68a530f6"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/piqd_dict",
+      "size_bytes": 1710,
+      "sha256": "33004a36210c33291aef8a838d477667eed7af52ff5093152891379b1774188d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/pl_dict",
+      "size_bytes": 76730,
+      "sha256": "0e0ce6cfe4eba41a1223362a046390dca359a3e597af8243adaac84d624ef18f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/pt_dict",
+      "size_bytes": 67817,
+      "sha256": "7e8398f15fa4a21db39a213381f28ec0d302b22663c644e865abb61a09c1b004"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/py_dict",
+      "size_bytes": 2409,
+      "sha256": "2255348879547940e8b49e0ca1b80452748f142cb6e267e49cab0560c720129a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/qdb_dict",
+      "size_bytes": 3028,
+      "sha256": "c9b7f307ffe54f4aaf323290eca1c620572919035b0eb268e5c94f5d7a430058"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/qu_dict",
+      "size_bytes": 1919,
+      "sha256": "d50659c2a14f43e01fdef0b668eb083025a00cac481b49dfb068e0220e0ed945"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/quc_dict",
+      "size_bytes": 1450,
+      "sha256": "458c1ca6dcfa288ea2584915d206c5127512501174d82655de2cf031378e6dfd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/qya_dict",
+      "size_bytes": 1939,
+      "sha256": "e56ae297ebac26ed6c77a9718812e087f0bd198241dac3c0d964f36510984783"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ro_dict",
+      "size_bytes": 68538,
+      "sha256": "b14f68866b0440c4b0d95fb7da3b7ffd3c59b693e8593d188474fabfc9a1117d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ru_dict",
+      "size_bytes": 8532392,
+      "sha256": "f0f6181bbbf9e53cd1e8f9d26bde8fc62119c4f78181948f961cb29866e5e585"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/sd_dict",
+      "size_bytes": 59928,
+      "sha256": "398c876b52213a6e7dd54c68d0560d2a1c164c6bfb23b9ec1c044266cdcf2217"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/shn_dict",
+      "size_bytes": 88172,
+      "sha256": "121b6682a9b49700232b3a05cc2289d8d4b9c1027e6c2db5c3f552804ad3d04a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/si_dict",
+      "size_bytes": 85384,
+      "sha256": "a241437d4b64fd328ac4a3e786c9465c60488f6fa31cbba04153f628cdc61f27"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/sjn_dict",
+      "size_bytes": 1783,
+      "sha256": "eb70510144230f6791574d86bae0918b4191b076dd66c555e6ae3d5637daadf7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/sk_dict",
+      "size_bytes": 50002,
+      "sha256": "58b9bc11c9a95d81e96966242367009f8d02ab7a3f8f4fd77e3581ed4159f0a8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/sl_dict",
+      "size_bytes": 45047,
+      "sha256": "9cb2bcbf616a5e7dd7ca769e7d222a48c613299ef1d76e44c08b002f8c22861a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/smj_dict",
+      "size_bytes": 35095,
+      "sha256": "815270ce38a59c192ef5aa8801119d9b3ed973d9e23dfa6da8d5d27ded5a9cd6"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/sq_dict",
+      "size_bytes": 45003,
+      "sha256": "6b74bef94c3319407c27e44d944e765d036a88b30b4c17f30bbc182dbffcc4ce"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/sr_dict",
+      "size_bytes": 46832,
+      "sha256": "770cae9c516e48af7896629faf4abefaf041e1fd4ae184011aad07b97196f613"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/sv_dict",
+      "size_bytes": 47836,
+      "sha256": "565f058b14f1c89c6bfa44fc3700793886a39c7818f1037ad1f4961fa7517509"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/sw_dict",
+      "size_bytes": 47804,
+      "sha256": "375fab2ccd0d669177ad406b20b0cdb5851a1e86f093672f24f72c29fec8a815"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ta_dict",
+      "size_bytes": 209553,
+      "sha256": "8f3d855c8d7a35ad0e2b22bc7c15a8830e5fc235492894e5db40458655076ecd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/te_dict",
+      "size_bytes": 94837,
+      "sha256": "640407c66a5bb975671243325de616c221f90bb2842d3a36278facb68c0772f8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/th_dict",
+      "size_bytes": 2301,
+      "sha256": "dd5d3e6268a381920f21c769f52daf3a8e610ae83f7995e56f15e9d4de18d653"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/tk_dict",
+      "size_bytes": 20868,
+      "sha256": "b3cd4a246f014f0564ec9efae79731c0fe73ffe1cd1617359dd8d5344ee3f9c8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/tn_dict",
+      "size_bytes": 3072,
+      "sha256": "67f68dc336e7c65b946c95414cc8ae96cd10d241783bf857b3f990ac73221b2b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/tr_dict",
+      "size_bytes": 46793,
+      "sha256": "311b0557059f2dab5ee2faabb51361f5033368f0e2a54c4bdfe45e730674f26e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/tt_dict",
+      "size_bytes": 2121,
+      "sha256": "60d138d38330e44a78b4224cbea452bfca22bce6734c8ce3f640c0216ce14001"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ug_dict",
+      "size_bytes": 2070,
+      "sha256": "7c4567ffe6bd8d5224b6b3fd8fab65b1343254636e6228d738ae3a708428e8e7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/uk_dict",
+      "size_bytes": 3492,
+      "sha256": "a779bb0f51ce5cebb650a4e2282162fc8c44609210a2baa700f81f3e83e6e10c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/ur_dict",
+      "size_bytes": 133556,
+      "sha256": "74b60e4331f532810ccfc70751ad07ab440647550a2d25823f44663a0dfa86fb"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/uz_dict",
+      "size_bytes": 2540,
+      "sha256": "790d42ac417b26dd7b1bbfed4be72329c16ed1839dd75f55f7c962eb7bd5857a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/vi_dict",
+      "size_bytes": 52608,
+      "sha256": "bbf7cab4ba733b2f5d9d3b61eb1194ef745232fa3adebb4bc92456e948cb3722"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Alex",
+      "size_bytes": 128,
+      "sha256": "1cf9874567f4fa8109329f084e9ad9ed788fb2362298921d0a04a57b24f1141f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Alicia",
+      "size_bytes": 453,
+      "sha256": "38c70dced8a2bf16f09db7901a208a86d0cf0818bcadef97a5a094b1afff96f0"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Andrea",
+      "size_bytes": 357,
+      "sha256": "6ca52734ec2cf7c419d2d3ad7c3449cd1a1776342c4d152ea12c5b1e72801e89"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Andy",
+      "size_bytes": 301,
+      "sha256": "6fb7911e31ba77e1de90dbfa53ae63a0f1baf8859708da0f722c9dade16e7881"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Annie",
+      "size_bytes": 298,
+      "sha256": "29fd281b9ad5369561a38884691b93d4061be3585c688d62bc29fe160a4d5dcf"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/AnxiousAndy",
+      "size_bytes": 342,
+      "sha256": "90d89c21d69f087c325daaaa63ed5c82ca690e7c3a3b844eaa05e7378d044ae1"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Demonic",
+      "size_bytes": 3793,
+      "sha256": "c1cc5ac04d2e0b1ea86899efc787fc5b89419a2c35222c4efa115c24c0688aba"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Denis",
+      "size_bytes": 286,
+      "sha256": "81afe9e13c2abc943325fe139fa38743f93a76e61744b2ae498346a7c6dbb8eb"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Diogo",
+      "size_bytes": 379,
+      "sha256": "a4a17c453d13242b48783c247816bff8d2cf7bc8931c3f8237887d88a2881b18"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Gene",
+      "size_bytes": 264,
+      "sha256": "2cf02c0a190704ca8d9051e51cfb8ce05fb8c0ceca5a6d2c7692011eb2855f41"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Gene2",
+      "size_bytes": 266,
+      "sha256": "9670061055bbf9e85a8b307955ecd584bafddb54c9a2a6beae6884b69ed2a406"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Henrique",
+      "size_bytes": 381,
+      "sha256": "5c6bf1cf5b6bc7c7d48f2a8368ae348c6ff64232c047f40f9d9a6e6824b4ce6a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Hugo",
+      "size_bytes": 378,
+      "sha256": "906acbef890dc4da67cb54b5b0ddc2cab7ee308a95d350c899f0b0cb6a83dd5f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Jacky",
+      "size_bytes": 250,
+      "sha256": "7f46cbe7e1f1af7d2bcd2e4c8274cd19e4dbb42c23e1a7647cb6526620f2994a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Lee",
+      "size_bytes": 318,
+      "sha256": "0f174fc9a7c8f606391eb1424a84d4b9fe00facd98439692c79bbe4d44276a6c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Marco",
+      "size_bytes": 444,
+      "sha256": "5fbf6394e4f352376f476e4f3e27cfb6d1063567f696540c338e8782b02e1625"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Mario",
+      "size_bytes": 253,
+      "sha256": "08898d77dd933a4e9f122501e7627a221904aa7908cf37c78ca8df4d4519b2f3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Michael",
+      "size_bytes": 253,
+      "sha256": "b56041014e395cdcc01a898bf953d0f76acc96989f59e542dc6d8ccc829535d3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Mike",
+      "size_bytes": 112,
+      "sha256": "8999b264606c0af23d346a877e10ca05aa757f7ea433e6cfcb3bef50a56ba2cf"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Mr serious",
+      "size_bytes": 3143,
+      "sha256": "c4522fbc0acdc8f3ec43e2927bca7c7a9141f619eac5858291ad5505f7307689"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Nguyen",
+      "size_bytes": 280,
+      "sha256": "4f3d557d9c045080f56022a96e5b3659c4d1caa5fa1d702e12d3ef6bec2e3a45"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Reed",
+      "size_bytes": 202,
+      "sha256": "727dbc3f6bff0be4dd7d0438f66d3bb82cff68ed148cf52cb58e73314aaec1e4"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/RicishayMax",
+      "size_bytes": 233,
+      "sha256": "7ddc7a57711ccd7a736540f14271adadf1e2e0422941ecaa7cc43ab87f8e2017"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/RicishayMax2",
+      "size_bytes": 435,
+      "sha256": "3de5e414d4b2ef082a7b974bb7ede94937e93b5b873d2b2f7928b19d30745180"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/RicishayMax3",
+      "size_bytes": 435,
+      "sha256": "36d20550b68a8c229d34d956657b7d642929962f7e5d4fddd6396af9e5378b56"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Storm",
+      "size_bytes": 397,
+      "sha256": "4b11444cf3cc949f44ebf08e86b61adf189ff9f5e382ebaa768dd5c097834bf7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/Tweaky",
+      "size_bytes": 3139,
+      "sha256": "d42853c6b5cb9c4d6715f4ce04a9e9da620d79624edcce45007b72bd4c189a78"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/UniRobot",
+      "size_bytes": 398,
+      "sha256": "c9c276ee984bccae4780d2017049cb237919565f3914d821c9e9585257699189"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/adam",
+      "size_bytes": 75,
+      "sha256": "b21efbf56fd7d58470e7ce4759c6ef9f23949706b269f2d777832204658ee0dd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/anika",
+      "size_bytes": 493,
+      "sha256": "228771ce84cad16a089e0b23efe2e69edf25f1ab7c0cb3a50d366ac70e82fbbd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/anikaRobot",
+      "size_bytes": 512,
+      "sha256": "3ba724be6aab2fc1a084b25cdb16f469250eb9de4c6c0924a18788d0246fc32f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/announcer",
+      "size_bytes": 300,
+      "sha256": "4af6a6748c720cbbaac1e3dcac17bb3bc7a4c553499ec7ee69e054db51a50de3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/antonio",
+      "size_bytes": 381,
+      "sha256": "c90477080cd9aa9c384770c0ec18901d01e9851f1bc7d15526a2565a3b0c4da5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/aunty",
+      "size_bytes": 339,
+      "sha256": "a917590bd972ff8dba753cda37cfe5adc9faa93a23d7611345e0768049508490"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/belinda",
+      "size_bytes": 340,
+      "sha256": "9bd791b7115820e25ada82b4911134d5116e8238b4fd4d214dfccf162576141c"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/benjamin",
+      "size_bytes": 201,
+      "sha256": "3fa10b0d865fc751fd9c8ed1dabac4bb9b011ea2b95064d4d25a8c719f7785d8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/boris",
+      "size_bytes": 209,
+      "sha256": "0368580bd2b0d2eb3d674216018c79fd2873c3037a86973a2239fd65e5d0efa4"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/caleb",
+      "size_bytes": 57,
+      "sha256": "bcde145ec713eae6d3451a6f25dbbdc0b6756fd44e9e092b7aef89f2cff25be8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/croak",
+      "size_bytes": 93,
+      "sha256": "2906a2c6f7b7687db2f1c862164a9b80435d5afc3ba16d74619728bf8c3a8ca7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/david",
+      "size_bytes": 112,
+      "sha256": "50b5cb5f61a50f5ff5299dd22e5d645446746dbc36909595f6ae47bac0bda9c3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/ed",
+      "size_bytes": 287,
+      "sha256": "12ddb6355b40a2e39a3b6cef66a2bf4db15a25045769b330a9a3b344a608026d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/edward",
+      "size_bytes": 151,
+      "sha256": "b7a12bcb2af280c40e4be4280b675001024619ed529262dbf3e819db53b5b310"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/edward2",
+      "size_bytes": 152,
+      "sha256": "59d166f7adfee4515a492993405e95432889050aaa47b6cd7eaeeb457fbca227"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/f1",
+      "size_bytes": 324,
+      "sha256": "7cdef453c6b0391d50a02b8f35392e6f41249cea65df1021affd68a64917b85f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/f2",
+      "size_bytes": 357,
+      "sha256": "62b17f6c8f94add0310db032f5e463c13510c5ff83ef1f21e8894ccbf00b00e3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/f3",
+      "size_bytes": 375,
+      "sha256": "d0342ee8ceebe3047831774634d234e90281ec73ce2aed8dd0bdd915ccf500fc"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/f4",
+      "size_bytes": 350,
+      "sha256": "ff9e2907a818920e3b976232c90eabaf270fff0de0b8a479af9a3633e9b7921f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/f5",
+      "size_bytes": 432,
+      "sha256": "6c76406d94540d59dee16de11520c37124a1f6dfc236981e483877075f0271b3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/fast",
+      "size_bytes": 149,
+      "sha256": "fa2f9c2918f351499037f6bffb25294d9b781b2785d9772a8ae3293c0c0037fe"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/grandma",
+      "size_bytes": 263,
+      "sha256": "e033d57ba9b098971fdb995c13830f9c709206add081c586daaec323ff69a392"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/grandpa",
+      "size_bytes": 256,
+      "sha256": "f25627887b95e8bccac5e6ce99cb97c6e34290ff0bf919febe64a9987138796d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/gustave",
+      "size_bytes": 253,
+      "sha256": "5fa89cf8625cd460b9309748eca019ab5b325a04dccbd29f1a9b2a00caa2e848"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/ian",
+      "size_bytes": 3117,
+      "sha256": "71941d5c3234a610332b14483de809bdee88af2fc5a2d345a9ccd91a3a3245c5"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/iven",
+      "size_bytes": 261,
+      "sha256": "10ab9de8365ff7bf5a20621d08f1a2019d4bf5521f3c6f65447c9256057406c8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/iven2",
+      "size_bytes": 279,
+      "sha256": "f94830e5abe118dc4c0909630d66637ba2a7c94957279c31fd78e313374054cd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/iven3",
+      "size_bytes": 262,
+      "sha256": "27ccf2d2f7bb8f1ff28c705c39cf6ff575eb2458c39a518ed33741ad9c1af252"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/iven4",
+      "size_bytes": 261,
+      "sha256": "11b3d46c01d4307eedcb60bd8dbcc73a40f3eb86c289176d6fd5bb418223b92f"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/john",
+      "size_bytes": 3136,
+      "sha256": "ee96974df48c36afa08060dd131cd8235e157a2c3a7cd6b1dd95f04ef59624f9"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/kaukovalta",
+      "size_bytes": 346,
+      "sha256": "2ca787d1828da0384649f9d570028808d4106425340eb80b92515b8e3a38eb46"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/klatt",
+      "size_bytes": 38,
+      "sha256": "9abb6d05d0ca354831c570e14323dd4e821459b53166d96395875a48bacdbde2"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/klatt2",
+      "size_bytes": 38,
+      "sha256": "afab662a55953532ff8d6f9c615b824ecec87f7aef6790a58c4ccbc4505a742a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/klatt3",
+      "size_bytes": 39,
+      "sha256": "f1c0cd147bd656f6c4830b3341c9694483438c43aea15c982dcc1945dbb334b9"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/klatt4",
+      "size_bytes": 39,
+      "sha256": "3459c15aa8fa7d7218ac34388dfc0833c850ffc923013949308c2f643f3daad2"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/klatt5",
+      "size_bytes": 39,
+      "sha256": "44397d8282454a2974078d25509caa470bceb093e484e727843a5147b4193e60"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/klatt6",
+      "size_bytes": 39,
+      "sha256": "7d3930cd97ef7a0732f2e19f53f84e480f2d441d263390647b92bb0b4c645d05"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/linda",
+      "size_bytes": 350,
+      "sha256": "df06b4c29f5953034e7815ea7062e356917266f8fab576f76c036045525c8e28"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/m1",
+      "size_bytes": 335,
+      "sha256": "7f2de023bdfe18651d2d0453d2e7ff5e8ade9f094912a79247336ddc90fd7783"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/m2",
+      "size_bytes": 264,
+      "sha256": "6eb925eb6691621a6de66c87596c6ed879c80a04215a9a8437dffc28fcfa14dd"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/m3",
+      "size_bytes": 300,
+      "sha256": "7a4ac872387439814ddd65f5e1ff73017122975911df6b5dc62c5709e6fdb611"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/m4",
+      "size_bytes": 290,
+      "sha256": "6bef82cea3538da1246b7a2c203206e90155cbb4af86faa8ef03366c3119ceee"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/m5",
+      "size_bytes": 262,
+      "sha256": "08590ef7ce37630a6875d9cbe200dc473a9054b4184287808a4fd1c8e27dd02a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/m6",
+      "size_bytes": 188,
+      "sha256": "fc0e01af458a96d43f55878010d3abcbbda85e846922b25361a78d27c3a9ca00"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/m7",
+      "size_bytes": 254,
+      "sha256": "bdfc54a3558ca98f9ca082479c5211034a824d8721db91804f9d77867db6fab3"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/m8",
+      "size_bytes": 284,
+      "sha256": "060130540e2fae5f8acfb19bcd4ef3dc5dc8f8d2134c502bb57af277fd4cc491"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/marcelo",
+      "size_bytes": 251,
+      "sha256": "3238a933a17c40c61cdd385c0e742bf54c42c008f4110d4b0353a6ae72a5d1a0"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/max",
+      "size_bytes": 210,
+      "sha256": "347152de7a2376c9b087be62537fa0bde7d141c206f2dfd15820d2bad3d8e50a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/michel",
+      "size_bytes": 382,
+      "sha256": "2a1192b8d8a1770575bb1289063cadc6b6e56d6b68e9a389d959fb9a1e1ace20"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/miguel",
+      "size_bytes": 382,
+      "sha256": "9c8c2bbe9fba6d1f06eb63ee67d98d7ebb8846b2bf13847a9b359c90ba9fa8fe"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/mike2",
+      "size_bytes": 188,
+      "sha256": "274ebc5df252b3258e8996f1276137b2cf9d6e5006e1145a5172997284f1dba0"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/norbert",
+      "size_bytes": 3139,
+      "sha256": "bbbc4a2894c18be4b9e56880949373bdd2646728da28028e2f2d9e2918c953b0"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/pablo",
+      "size_bytes": 3142,
+      "sha256": "053a85c8a6d7e7a0f6432a3158fe73fa9accf06202e5d69c273d4e5bae8bafc8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/paul",
+      "size_bytes": 284,
+      "sha256": "75fb8098bea28859513de6ce033092307382d6f20455e71b051193dfc0793d5e"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/pedro",
+      "size_bytes": 352,
+      "sha256": "7429792ba833fa2446bec6db790068f5862b9ed099392002cd0e724ec6ab2a66"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/quincy",
+      "size_bytes": 334,
+      "sha256": "83ea85df121ceba98edc5cd574db2a46684031eb106528b8fba5f70301fd9bb6"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/rob",
+      "size_bytes": 248,
+      "sha256": "607b68ffd5ed015dd86fa18816de23ecd438fe9e1097424ca3c4955481044d54"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robert",
+      "size_bytes": 257,
+      "sha256": "002af12747ae0c942156da2052b9ba50237fa74dc18725cb4b48843ed5d18635"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robosoft",
+      "size_bytes": 451,
+      "sha256": "ce2820edd349f3fbc734bfe94095518f10ecbefdb304560109f37106f9f4d2fa"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robosoft2",
+      "size_bytes": 454,
+      "sha256": "249a44f4069b323640e6b532ff6a9bc30dca35f5f9a5f666b647937cbc58c685"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robosoft3",
+      "size_bytes": 455,
+      "sha256": "f8543efe18019c735ebad99d1cab4e06e0efd565ac269a895415dfebf342c383"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robosoft4",
+      "size_bytes": 447,
+      "sha256": "d5f728e0d0a9d27f604f34e835e059590fd01411fd467c91328b573c7597bb2d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robosoft5",
+      "size_bytes": 445,
+      "sha256": "39da0efe1768e14eefe05a7019fab416795bbffb222fce23ad7f963991447f7b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robosoft6",
+      "size_bytes": 287,
+      "sha256": "46426971d76c34266580133fad2c26ab829395a71c1713e6205d9d46b0871672"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robosoft7",
+      "size_bytes": 410,
+      "sha256": "e19c1045259d9cfb078c229d5d1372f7c5af971d0e2536a41b89c40ca3e23ede"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/robosoft8",
+      "size_bytes": 243,
+      "sha256": "389230461647836c1b66c51939c0a493e3fbc81e2b7afc01c6f88b8f9da21e2b"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/sandro",
+      "size_bytes": 530,
+      "sha256": "1b8c36a3ce35a27cbbabf4679df0264cd37f4c79b66aa1f4c310eb31b9c80490"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/shelby",
+      "size_bytes": 280,
+      "sha256": "5e96565045bcdd5b42e7ad0eab2bbd670c67cf5c9e3f2ac6b50b30580fb92be4"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/steph",
+      "size_bytes": 364,
+      "sha256": "78186aeddce4c449348f368046b2665375b1a492e948d739249b0c964f082861"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/steph2",
+      "size_bytes": 367,
+      "sha256": "ca88414b48553fed1fd409389548a94ea90cf282d6340e3cb968c8538a2ac2ec"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/steph3",
+      "size_bytes": 377,
+      "sha256": "a7d796211b6969ba92213f89de54b053890306af774424ee38fb02ace45e852d"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/travis",
+      "size_bytes": 360,
+      "sha256": "31484ad79535a92d682d228e128b81deaa3476256655367e83b75bd198b32435"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/victor",
+      "size_bytes": 253,
+      "sha256": "a880a8083ac5eaadf94f71c63b51f34c1426d4bfe0a26f6761ddec5c6e9a5c76"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/whisper",
+      "size_bytes": 186,
+      "sha256": "1e3534c843768898cea47a3f83b2fd91720c0775b438ea5c0134676940a66e96"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/whisperf",
+      "size_bytes": 392,
+      "sha256": "7fea42b10114f1bfd2004181e6b0eb626997cca987893e23d24b5c616aac89d7"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/voices/!v/zac",
+      "size_bytes": 260,
+      "sha256": "f9a0b66a29bc9b7d2def01d7947d5a279d3b1b2e12d6542a2d4596612a981df1"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/espeak-ng-data/yue_dict",
+      "size_bytes": 563571,
+      "sha256": "1d26afa203034698772107abfff1b53acbee30434700a4d2b75dee98951588f8"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/piper/tokens.txt",
+      "size_bytes": 954,
+      "sha256": "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a"
+    },
+    {
+      "path": "android/app/src/main/assets/voice/whisper/tokens.txt",
+      "size_bytes": 816730,
+      "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/AuraApplication.kt",
+      "size_bytes": 2447,
+      "sha256": "2d2abdc6240934d4e32bb5fedfd246fe3a3eea9c035636a0505490d316c968a1"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ButlerViewModel.kt",
+      "size_bytes": 84533,
+      "sha256": "41fef50a78e4573644dcf1645b15c8f5f394d6af98da64951860222c673744f6"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/MainActivity.kt",
+      "size_bytes": 2676,
+      "sha256": "3662320ce00d18436c0ac5012ad91188541d1e1cfc291dca17f7344035995fe9"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/AnalyzerModels.kt",
+      "size_bytes": 1826,
+      "sha256": "a1ade9b318d34a18784ffe3d38635199c92e3931a6e92c51f94b1f80913f83d5"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/AuraNotificationListenerService.kt",
+      "size_bytes": 7970,
+      "sha256": "83cd43928f449d3b838ec69c70fd811cf0f8cb277fd8af8644561a261260209a"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/ImportantMessageSentinel.kt",
+      "size_bytes": 8351,
+      "sha256": "89ff5bd37795df6341e0519853ba8bd8438a3a75746c2d360ee2e49df6360b78"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/NotificationAccessState.kt",
+      "size_bytes": 352,
+      "sha256": "194a48abeffca14132bf176a544827464e2bd42471071bbe4d39dc05e0a49dfe"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/NotificationAnalyzer.kt",
+      "size_bytes": 10663,
+      "sha256": "77e5a9455b40a342c8585278c15ecd82bbd0161ec4f967049c538dbf3edd25e2"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/NotificationClassifier.kt",
+      "size_bytes": 4823,
+      "sha256": "9fdb5feb2f948606c19176c653a0826bbd2a788821fc9344ad08f5e88cb3c72f"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/NotificationVault.kt",
+      "size_bytes": 14019,
+      "sha256": "a07dd6a89f099f350eaf6f7d985965149b0ffa6075ff9f5383fdc5e2f0cadc9c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/ProactiveAlertManager.kt",
+      "size_bytes": 2744,
+      "sha256": "024d93f87e2b4ea6c30d6fc98d1ddef7dc38357acb4004edc5764ef18df693ab"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/analyzer/UnifiedAnalyzerEngine.kt",
+      "size_bytes": 31994,
+      "sha256": "3692fe87faaeb9af9d4b8448da1f0d4e14ee43a7b39fa64a54e4fb1810b9fc53"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/background/AnalyzerDigestWorker.kt",
+      "size_bytes": 4735,
+      "sha256": "1a11e2db4234244658358a144c83eb0a3ae9921b9bc8e79e6d4f86613b10135d"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/background/BackgroundCommandProcessor.kt",
+      "size_bytes": 8552,
+      "sha256": "341ff4aef881612d9b0c132a5748806b97244ed85033cec2ea65c93abb635c0c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/background/ReminderWorker.kt",
+      "size_bytes": 3315,
+      "sha256": "8175447e0bdfe1c9388893ae1b82f252bc868646bbb0d277949d9998ce368eac"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/background/WakeWordService.kt",
+      "size_bytes": 63683,
+      "sha256": "9a6f7fe83e82d727470df6e53635f08a40e56c9ffb871ab9760ca4dc97ff37b1"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/chat/ChatText.kt",
+      "size_bytes": 1693,
+      "sha256": "2f480c16cb0177658f461c439307a6c7ffa8fd263eb5fcb3df953f6f1bd4c097"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/chat/ChatThreadRepository.kt",
+      "size_bytes": 15128,
+      "sha256": "ce9be15cc018b1b2b223636771a37605ff96b19846844cb99579284e66723fc3"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/AiProvider.kt",
+      "size_bytes": 661,
+      "sha256": "0500bf82bdb0e5a1d690ae6700583054daa1d422dc7f04a434f81aece941b4f3"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/AiResponseFormatter.kt",
+      "size_bytes": 2987,
+      "sha256": "94622bf5a7f4a9de336125c20dfaa2687ef236a8101f104598d2e6768bedc9c5"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/ApiKeyChecker.kt",
+      "size_bytes": 8958,
+      "sha256": "37def5bca19ccbedece8851c442750d6391832955e341a8869bd77e350743f2e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/AuraIdentity.kt",
+      "size_bytes": 5369,
+      "sha256": "6686e274d1979e33ce4217f4f58c1373ce9c812038e58b538007516a801e8e06"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/ButlerSystemPrompt.kt",
+      "size_bytes": 9202,
+      "sha256": "c0be1a7b43f76daff17343fa6744cb4c99fda943ace5ef4980e31ee1c1ce6112"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/ChatMediaAutoRouter.kt",
+      "size_bytes": 809,
+      "sha256": "5cc09a86b168c31f19e0164800e51af50ecaa60ea1f866c9bfc0012a818a5ce6"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/DeepResearchProvider.kt",
+      "size_bytes": 14062,
+      "sha256": "896c6d09db4416500be4e70eec089c5a1c8296f36e01a9e866b478d1a1ce40bb"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/DetailedNewsProvider.kt",
+      "size_bytes": 5900,
+      "sha256": "394a316870810ec563a3b57686fc3a3999ea868a12a6eca95c62e98d4b38e0cc"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/EncryptedPrefsRecovery.kt",
+      "size_bytes": 6929,
+      "sha256": "83f72dbed48245f5302789327031de26be1bbc6ab34cfc221386ec00885a3b7b"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/FreeNewsProvider.kt",
+      "size_bytes": 9303,
+      "sha256": "66fc88c52c031fec4a75f0adff6bd38fe199afe705030f238fdf18111e247f40"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/GeminiAiProvider.kt",
+      "size_bytes": 19494,
+      "sha256": "a012445444968be794c51a8bc60e25d074cd6d22ec02e708ed63a57506878b8e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/GeminiAnalyzerProvider.kt",
+      "size_bytes": 13786,
+      "sha256": "d0f0fd614a3336c97311f097525d2f2bccf211825672d7b46085d00c0bfa7f8e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/GeminiCommandInterpreter.kt",
+      "size_bytes": 9444,
+      "sha256": "c1589f994dfd3b0eef6805a4a32bb8ff14c3e1518ace8255e5abb807615f2264"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/GroqAiProvider.kt",
+      "size_bytes": 12750,
+      "sha256": "8a6aef4193b4d8d0f67497f8b155b39756bb085382228b907a887d99cc6c7af8"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/GroqVisionClient.kt",
+      "size_bytes": 6995,
+      "sha256": "b5c1aef3a45061ccb4cdea86ee655d6d8bd54965f8761b3f4a4329238372f5ae"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/HybridAiProvider.kt",
+      "size_bytes": 20093,
+      "sha256": "229019c5e3b3a1a7dc9e49613e9ac632e22d0182b534923df7c02e50752bbe55"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/KeylessLiveInfoProvider.kt",
+      "size_bytes": 15536,
+      "sha256": "b16512886f9b5ea8e6299a4402d5ba8ee38bc2a5e198632cd667421927250245"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/MediaReasonerClient.kt",
+      "size_bytes": 13036,
+      "sha256": "49dfdb09b0c07e465ad6f58edaa51edc44f4b97083d3c164ad4d50db3da70481"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/ModelRoutingKeyStore.kt",
+      "size_bytes": 5278,
+      "sha256": "b53cf9c3c49d6f43de5b4d10abbf3ffba372ba1756d56463eb9b754232753a21"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/NemotronPageElementsClient.kt",
+      "size_bytes": 13859,
+      "sha256": "a14ce927138d1e78e9d926da5a61494048e760e991e5bfa4e4823e6e5030348c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/NvidiaAiProvider.kt",
+      "size_bytes": 13723,
+      "sha256": "1a756ee43f3844d467352aed6ffff2547ae91b6053dab90ac41824e7015908b9"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/NvidiaRules.kt",
+      "size_bytes": 2007,
+      "sha256": "65162d2ab0069828ace250c8d40ac24036e08e01f03751a0f1038c7e777de616"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/NvidiaTranslationProvider.kt",
+      "size_bytes": 7626,
+      "sha256": "69dd1d0b6ad304ca4c79be101d9cfe29d57865122e35ca5596bf8ef32b1d37bb"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/NvidiaVisionClient.kt",
+      "size_bytes": 6135,
+      "sha256": "3a08975ab61908a58d25b4a090275fc05bfc830fe9c61ddb194572dc2a00539a"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/OpenAiCompatibleProvider.kt",
+      "size_bytes": 14607,
+      "sha256": "d84561d97c9f21e9742adf748f12328e6598d629b908d17554b9fbd435fa7a8b"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/PrivateDocumentProvider.kt",
+      "size_bytes": 5494,
+      "sha256": "04b66fdc03eb117309339fafb3bc6e663879e6a2f1fcb689b5f9595fa069b9bc"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/PrivateVisionProvider.kt",
+      "size_bytes": 8254,
+      "sha256": "2d9aab1e9cc60285a9a0ba9f29f6d5e35c5a5cd42ef848d155cf3cf1cfdf6613"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/SafeHttpClient.kt",
+      "size_bytes": 15704,
+      "sha256": "c518d1f39acf6fad70e328da053ebbcaecc4a8d9a7f9dfa48607845d1f983b18"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/SecureStore.kt",
+      "size_bytes": 42178,
+      "sha256": "beebeec8175a1ed766d90099aa8e18b0872cf35b4b37e749a63b901a2e702b08"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/StructuredAgentProvider.kt",
+      "size_bytes": 4671,
+      "sha256": "6a66c5516fa752d4a5746ef826fec8025e431a91686c474b2805c18444b94b1e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/YouTubeVideoResolver.kt",
+      "size_bytes": 8305,
+      "sha256": "eddd6089c7dc61e3f984b6d4cb264022fb15d4a5b0826f4b8a80dd668cea980b"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/data/repository/AttachmentsRepository.kt",
+      "size_bytes": 1848,
+      "sha256": "b1a121dc732b258e4888742f0e5ae6ed938f3faea81a920d16c5c1dda1289075"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/device/DeviceHealthManager.kt",
+      "size_bytes": 4874,
+      "sha256": "c0c305eb53d124156d3f18fe30da86e5cb965ba6bc7ac3be03f6fbbf9854a215"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/document/DocumentInputReader.kt",
+      "size_bytes": 11877,
+      "sha256": "000cb6fa690a0b1704e64d37fdffe8427fec95c86ef1098c5eeb26692e3166e7"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/document/RepositoryIntelligence.kt",
+      "size_bytes": 17642,
+      "sha256": "8db2f957ffdaeb52edfe429555eef627d861db3d7677b108c664685d8a20aacc"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/ActionExecutor.kt",
+      "size_bytes": 30057,
+      "sha256": "72139562bf21286789e12718bc28eff108fb2b5f7ceac21690c687532e9e9435"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/ActionSafetyPolicy.kt",
+      "size_bytes": 11749,
+      "sha256": "2ee2f0da501ae8cc38d071b8dcf2fca4e48be358c267add33bf11b3d04ed641b"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/ButlerPersona.kt",
+      "size_bytes": 3056,
+      "sha256": "fb33b74e2de234dcb7a1f99231c1e20a406f4899b3e56c7a847f0ce66ea32012"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/CommandNormalizer.kt",
+      "size_bytes": 19485,
+      "sha256": "6740861cecc9e812077f8f0b2e29f72e03726466d8cdf65814f7baa06e1a54d2"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/DeviceCommandEngine.kt",
+      "size_bytes": 12379,
+      "sha256": "e44ed30af2183973c819b43009dece2a3a6643bdc00604cfdc7dc5100a2b8beb"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/DirectActionPolicy.kt",
+      "size_bytes": 1182,
+      "sha256": "ed3f3e14941b2f3b00565cb0522da1176db48f403030f0b8ca4da7a56cb83db3"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/EnhancedButlerEngine.kt",
+      "size_bytes": 8969,
+      "sha256": "8ec95d934eed4a72fac10a11f2248192a354e147233113a29c5f8898239ccd8e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/ForecastDayParser.kt",
+      "size_bytes": 1396,
+      "sha256": "b5a03949c96c63e0642e424900cbcea5ea050d7365dd0efe3f138427a975aa6b"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/LiveInfoProvider.kt",
+      "size_bytes": 765,
+      "sha256": "9c111df9f2fb4ed052e94f00cc95551d67a2e3ff605429849efca858f7c4a85e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/LocalButlerEngine.kt",
+      "size_bytes": 50175,
+      "sha256": "51bd14061a220b3c52d5a2816183bcf6456f488833bd8e6424238d7efdb81e86"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/MultilingualCommandBridge.kt",
+      "size_bytes": 4414,
+      "sha256": "595a98d63da26103758d315a9aa8b60b2fef3260d229b23b6acf7c7042e052f3"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/NewsCommandEngine.kt",
+      "size_bytes": 13761,
+      "sha256": "deab10c5f7a6b5c360994c47cd25d2ef064a30134a44fdae155fe53fa3ac84ca"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/NewsCommandParsing.kt",
+      "size_bytes": 3317,
+      "sha256": "8c51523dde56893cde5bc5a59cc6556eac1ab921dac9994e464f3b222a97ae9e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/ProductionButlerEngine.kt",
+      "size_bytes": 33726,
+      "sha256": "f811f3fe7280f865a005226eba46cb8c04102e442996423c928479df0409f905"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/SafeCalculator.kt",
+      "size_bytes": 4969,
+      "sha256": "b1dcdae2abae5263506a2610d054c7a8cc135cdadab36ae63ebe1db6f009225e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/domain/YouTubeAutoplayEngine.kt",
+      "size_bytes": 9744,
+      "sha256": "6e75333ffeffb6507dac2ca729d71ab1fe86fc1d927d076750feedff79bc73c7"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/files/FileMath.kt",
+      "size_bytes": 1454,
+      "sha256": "02cab1ba4b24e8dc55556cb8754933f8638a82f4a63c1a615791db7bb46116e6"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/files/FileTools.kt",
+      "size_bytes": 19472,
+      "sha256": "dcfa1c42b451aa8a0838a3a809d07195f49686048a866939177b043d5c45b1c2"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/image/ImageGenerator.kt",
+      "size_bytes": 28953,
+      "sha256": "ab483b5ea2b2922a7d4cf40d953a49c57d71b9d50a0beba5505d80e17fa948c8"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/image/ImageRouting.kt",
+      "size_bytes": 2897,
+      "sha256": "a7aad501b821bce2c44f6c0f9cef2db9e73f2b193b0159ffd89d113251fc9b72"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/image/ImageSettings.kt",
+      "size_bytes": 4988,
+      "sha256": "00eb2e72d7b02b5bd157b23a9dce49513e59116670c72d9df8717f9f0d77d4da"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/image/Mp4ContainerValidator.kt",
+      "size_bytes": 3110,
+      "sha256": "50f416c240c17bd2604a3be8a95de1e0fc9994665d0b5c5bddb8e56889f17727"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/image/NvidiaCosmosVideoClient.kt",
+      "size_bytes": 6450,
+      "sha256": "79cf4b01bdf075392a04b3da3d2cf09b93ea371214f5d5c459cd189edd0502cf"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/image/NvidiaImageClient.kt",
+      "size_bytes": 4612,
+      "sha256": "22d688d3703a98e9c683593a4782db398796d8fe726b0901f784b75515be5a2d"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/image/NvidiaImageErrorParser.kt",
+      "size_bytes": 1342,
+      "sha256": "05f30e353f8ca59fba3977b9312ef3242a9dac67a973900437fc61b5c0cee123"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/intelligence/AndroidProactiveActionHandler.kt",
+      "size_bytes": 11584,
+      "sha256": "7c10f49c5570380613cb7dba13b77587077c9e2737ca45d2099c4f1a32203fb2"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/intelligence/AndroidProactiveContextProvider.kt",
+      "size_bytes": 2947,
+      "sha256": "8a52d4a30a7bf3290588d8d9c5bb73332412b31140ad2a5c73b310a1d966b310"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/intelligence/AndroidProactiveScheduler.kt",
+      "size_bytes": 1918,
+      "sha256": "b5a051042e6d6f408364b564339bdd318643de80db4050086e071c1fec4bb8b4"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/intelligence/EncryptedProactivePersistence.kt",
+      "size_bytes": 17230,
+      "sha256": "e284dbec7a812cbd9c0803cec651b26de374b9f1904d1938e5e2f30e8a4af1c5"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/intelligence/IntelligenceCoordinator.kt",
+      "size_bytes": 21253,
+      "sha256": "4139eddeed8091700dc790bcb00cead3f707cff7d65f8190df0ccaf569570ebc"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/intelligence/ProactiveAgentWorker.kt",
+      "size_bytes": 5521,
+      "sha256": "cc6e0c3b7591fc7adb7efb257caf71c16960b31de426e24d53fba9f7ba8f081a"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/intelligence/ProactiveEngine.kt",
+      "size_bytes": 55243,
+      "sha256": "4a062e5f56f4c1ee62a0b6a92e888a4e5df70b0348d90f7654076303604cf52d"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/intelligence/ReasoningEngine.kt",
+      "size_bytes": 17348,
+      "sha256": "e0e0ee155afe5ff21abd881a8c64992964d34f069873a83da91e2fc70183b146"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/AttachmentSafetyInspector.kt",
+      "size_bytes": 7607,
+      "sha256": "c0089ccce9c9890c411fe56c10b17d6fb049f54d1ad222a39fb3fa9052c7db34"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/AuraDoctor.kt",
+      "size_bytes": 7549,
+      "sha256": "83ec6f175113915290570be71d14cc73ad065d39aa319ad8c1e1145344371115"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/CacheCleaner.kt",
+      "size_bytes": 1636,
+      "sha256": "d925bb8c500518d69bbd3da11518f9bcb6d61c79516de053de205fca0b7b49fd"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/DeviceSecurityAudit.kt",
+      "size_bytes": 4983,
+      "sha256": "f30fe00718ef69839b5b4479a468a83250ae6ffab662008961e8cd94b7f1970a"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/DiagnosticReportWriter.kt",
+      "size_bytes": 2400,
+      "sha256": "dcb1d0867c81cbf531a28412ce63acb46f787509a1a62d769e96811aeb0c7308"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/LinkSafetyChecker.kt",
+      "size_bytes": 5415,
+      "sha256": "aa93ba47a39e811f7a3e02b21eb5b0a430dc8adf754d8b46cd94f284193a2141"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/LinkSafetyMonitor.kt",
+      "size_bytes": 5834,
+      "sha256": "b8e2c253d4c3f0ac0e9b96c8d6b77bcd4bd0d79678eb5825d7a3e2ad80a8cf67"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/MaintenanceDiagnostics.kt",
+      "size_bytes": 40995,
+      "sha256": "42bd4f0d90c74f5ee3b2b68727847494019fa502b514b7d7a75a159ecd7ebed4"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/maintenance/ThermalWorkloadGuard.kt",
+      "size_bytes": 5474,
+      "sha256": "7a9fe15affbe5d7b6f58bd74cb04bb780b9b5fa4a361802d1db41f8c97e79380"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/media/SongFinder.kt",
+      "size_bytes": 1683,
+      "sha256": "4c033cd8f1abf40de16d0a2757fc45fe4e8fe9656b6909f6da31baf31dc1d0d4"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/memory/EmbeddingModelDownloadWorker.kt",
+      "size_bytes": 14027,
+      "sha256": "17a3d2e600715ae6f04cbc0a5c5313a446e6eaf9104603624937831ef3d66b4b"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/memory/EncryptedSemanticMemoryPersistence.kt",
+      "size_bytes": 11318,
+      "sha256": "af6cd60d80e75caf99af27aaaa04dfce029ae85b4fdc404329b234a6433fc578"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/memory/HybridRetrievalScorer.kt",
+      "size_bytes": 4320,
+      "sha256": "a53a7d424a0adc393a98db5badc4fe74e65e47d5b8fdfb626fd12fed3bbdf1a1"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/memory/OnnxSentenceEmbeddingProvider.kt",
+      "size_bytes": 11282,
+      "sha256": "ef23a8957ae572f4a570f5003e7c06f9da0d25e6629a8618336733e91031f460"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/memory/PrivateMemoryStore.kt",
+      "size_bytes": 13864,
+      "sha256": "0976b992742dd3dc22574cf1b810f9e21294a952f5e5d2b2b9f9cc9a14d5c9e6"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/memory/SemanticMemory.kt",
+      "size_bytes": 38922,
+      "sha256": "f0e28ab3094124a888055976dc7213a1fce9549c858e03b8bd2a35c9329e9c22"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/memory/TemporalMemoryStore.kt",
+      "size_bytes": 14684,
+      "sha256": "7e52ed914c357a378a7e6448bc9a96129363fa357187a28ead476935686ef59a"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/model/Models.kt",
+      "size_bytes": 10663,
+      "sha256": "399c7467c3398e2a0109b2915da314c057de7ceb3843c1b4188b6c0bf9e32657"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/planning/AndroidPlanningRuntime.kt",
+      "size_bytes": 2535,
+      "sha256": "b0c4b2658e2a6b1f60a58def30504bd3fe00188df381ac2cbf8ccd73a56173d2"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/planning/EncryptedPlanStorePersistence.kt",
+      "size_bytes": 16120,
+      "sha256": "3ee8e9ff12d8b47a46cbc14207dbe72c27d8009c6f3984f4a49ab82206a10296"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/planning/ProductionTaskExecutor.kt",
+      "size_bytes": 16482,
+      "sha256": "7d004b6966559b262b9ac1a716ad5fd041f5dbcb4fb9dc6ca3ca7d8e04d18f03"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/planning/TaskPlanner.kt",
+      "size_bytes": 44126,
+      "sha256": "0cbd116afaf8fdf20a65f88a39fb06c0ba92f6a86adb1cd23377e1cc5109eaff"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/ActionAuditLog.kt",
+      "size_bytes": 1732,
+      "sha256": "09f6151002c925eba0e3ddd136ddafc25613007c00ccbf3b349a7a97c3934a20"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/AdaptiveResourceGovernor.kt",
+      "size_bytes": 19925,
+      "sha256": "8923229431ff5306dbd21584c28c097426e3c5a44d59abb9d7dc55fbb2fb0a6c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/AuraRuntimeState.kt",
+      "size_bytes": 10048,
+      "sha256": "6a81b590af3b12801cff7883ced591b9bb22fba84dbb3f67977d6e1a1a0aedd9"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/CapabilityPolicy.kt",
+      "size_bytes": 1325,
+      "sha256": "b3a613cbb8c45e341a3b22a09aa52d56e1c1a0eee3fcbb3d3fd2cf8e32d8301c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/CoroutineSafety.kt",
+      "size_bytes": 551,
+      "sha256": "b92cd04b3561c90a0e87dffd1646b86f9df6d30e6d6bcf30caa9860658b0cb95"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/LocalCrashJournal.kt",
+      "size_bytes": 1466,
+      "sha256": "edaabd71644c338ae6726cb396d4bdc0a7db135f9f005a6ffc49419bf436a463"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/LocalEndpointClassifier.kt",
+      "size_bytes": 3075,
+      "sha256": "bfb0ed46a4d2eaf6d6ba1f4fd7ae9fd9cfa437d577827222aeff88b80295ba0c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/OperatingMode.kt",
+      "size_bytes": 3747,
+      "sha256": "3bd288acf40afec39c31cc080d8558f8843790b8074773a8284e41c0545fc6d2"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/ProductionIntentRouter.kt",
+      "size_bytes": 8582,
+      "sha256": "7dd17c8d755e336338f1b8ad15c0cddc3897f4177f6b8055752f2415b24f2163"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/PromptInjectionGuard.kt",
+      "size_bytes": 1286,
+      "sha256": "0c2f2dffd3e1e4d8dbf4726c2273902135e8a2244fb15bfed841e356b17032d0"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/RemoteConfig.kt",
+      "size_bytes": 7543,
+      "sha256": "a2c9774d2417376eb44956dd3919e39b1966ec6fa277e6f69023f29fcf2dbc35"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/ResponseQualityGate.kt",
+      "size_bytes": 1811,
+      "sha256": "3809056009a467abdd99db2c1637d2784b61da4c0e1903c14cfc8f48a43d413f"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/SafeEndpointValidator.kt",
+      "size_bytes": 13150,
+      "sha256": "b4a120ffbe31568091900bbcc12e4462d013563e54d0eaebd32046d13e09c282"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/SecretRedactor.kt",
+      "size_bytes": 2791,
+      "sha256": "39a1c5505f42f21491f640805c94764709ecc92d681a6f035d84a7bcd349a92e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/StudentBudgetConfig.kt",
+      "size_bytes": 3372,
+      "sha256": "ebffa1415d95dd3d99cb688b971efcb4d5aaf242d1670bea4829b84f5c209ac1"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/runtime/StudentBudgetPolicy.kt",
+      "size_bytes": 13753,
+      "sha256": "766b72db61c938c283f7badff7ab3ad1b28aa596afb0bb70a203ee74ece85d7c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/screen/ImageInputReader.kt",
+      "size_bytes": 2987,
+      "sha256": "055e0910c33475d7fcf2f65ae176a0afbed594f6943a20deed7d721ee342ce60"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/screen/ScreenCaptureService.kt",
+      "size_bytes": 11073,
+      "sha256": "569ae681d6a1fd89eb8431cdcc18ae2aed259461927fd8bc247194480dea6c91"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraCallActionReceiver.kt",
+      "size_bytes": 946,
+      "sha256": "aa2192d5c3e24f61a5e67130889243c8c3a060d6bf9382a03a869dc7ba022995"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraCallModels.kt",
+      "size_bytes": 2104,
+      "sha256": "0c5a5918d994fff7abea72fdb68357f8cfe4f909d32ad661422fa1244c4e7537"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraCallNotifications.kt",
+      "size_bytes": 7410,
+      "sha256": "914e57395196db403ac70bb83993f098a39cff0c70a1693a2ec636ed26a56d4b"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraCallRegistry.kt",
+      "size_bytes": 13625,
+      "sha256": "a7b8538d6c71dbff411daf3bb4cc4cac96f5c45504ecbbbf825e3de11c72b685"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraInCallService.kt",
+      "size_bytes": 2236,
+      "sha256": "58157f3823efde00dea47dd2b2048114e84bc6187b4d29b33e804dc2aea43a02"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraPhoneActivity.kt",
+      "size_bytes": 23892,
+      "sha256": "e561e409e081dc420af912fd85a8fc4fdd86aa883fd358d33c7358432d2809a9"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraVoipCallManager.kt",
+      "size_bytes": 15328,
+      "sha256": "9ac547d67802938c466b84f5ae9fab28585f5960b1363e09e21019eda3789c56"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraVoipCard.kt",
+      "size_bytes": 9475,
+      "sha256": "cb43cbb0cd35606fa1731bd9a8914185d355b69fd35595824738feb144f238ce"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraVoipConfigStore.kt",
+      "size_bytes": 2399,
+      "sha256": "2e0ccde8e44250eb11c280fa262e33afa157a8d1377411489a8e1af683acdeb6"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraVoipForegroundService.kt",
+      "size_bytes": 4466,
+      "sha256": "6eca91f1404555522a9d96ad3465d9c306e07fba7e22c76e934c11d0831f9c40"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraVoipModels.kt",
+      "size_bytes": 3434,
+      "sha256": "8320fc437e820fd4f604f87312e1b2d348333057a68167c6d3d9df055df43064"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraVoipSignalingClient.kt",
+      "size_bytes": 4514,
+      "sha256": "6b663c549063a9393ca4642db3967c57b3bf085a2675f259ae133c3187fc5435"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/AuraWebRtcAudioPeer.kt",
+      "size_bytes": 11050,
+      "sha256": "31898439172c1f7db5b1acb06c1c55065ab4895510c3b36e8f314cf0df2432c9"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/telephony/EncryptedCallHistoryStore.kt",
+      "size_bytes": 8167,
+      "sha256": "a6b5164cd9d4f99f492576c1fdebd70e18841d5cc2e2aea6fdc30ac1a16773b5"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/AnalyzerScreen.kt",
+      "size_bytes": 16949,
+      "sha256": "5909e892158ab38af7541b2f1067981dacdd8a95096e66d8733708e513e7be71"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/AuraApp.kt",
+      "size_bytes": 35722,
+      "sha256": "3944e68a7308861eb1cae3e9b63bd061ee2411b6905457de89605919af14ecd3"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/ButlerScreen.kt",
+      "size_bytes": 28978,
+      "sha256": "ac0e73c5718ae4b7f0305a91eda0ff12f90fbb8dd674db938d338574811b9379"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/ChatHub.kt",
+      "size_bytes": 19080,
+      "sha256": "ea66b1d97afc0ba1c81ed9edff6d148216323d55a562d484fb8a713bcd53e81b"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/ChatRouteBadge.kt",
+      "size_bytes": 1375,
+      "sha256": "b9eaab50b78b967c5b0eae5a491bb8272fb5d5ec5367fbe38995c990f65f6c73"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/CommonComponents.kt",
+      "size_bytes": 11369,
+      "sha256": "0a3e5e65bfd432e3a0959305c6eb676a6dd2c005e548fd1fd65508a3e0831468"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/CosmosVideoStudioSheet.kt",
+      "size_bytes": 9832,
+      "sha256": "69b6112e2342cd2bfd00e5c05289c25f21252b91c291bbce8df02912d47da320"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/FileToolsSheet.kt",
+      "size_bytes": 10859,
+      "sha256": "9f55272aa1aa921cf95b179ecea96d3c6287a06cf8a7f2c17a16a23352810c0c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/ImageStudioSheet.kt",
+      "size_bytes": 20543,
+      "sha256": "f2339288c063fc9b040f9be8f1f187c9df29e2d11cca1fd81fb67fb329b3d02a"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/MaintenanceScreen.kt",
+      "size_bytes": 19032,
+      "sha256": "96bfbc9143a671029ce697492d668644da06b2db671badf05833cb98ac020de3"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/MediaDocStudioSheet.kt",
+      "size_bytes": 20461,
+      "sha256": "bf90973bdcfb1a7793612787b6a6f3f93ae04e4aed8963acb8e9a944228c3916"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/MemoryScreen.kt",
+      "size_bytes": 10256,
+      "sha256": "740d19f1a3aebbce865fd16e9b63ec871ac3c1e2c890c9001944c83bd38a2cbd"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/ModelRoutingKeysCard.kt",
+      "size_bytes": 10015,
+      "sha256": "84a547aacf05e6e1aaedb085f4bda424a928a4886ce2f0a9c833844f9dd41679"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/PlansScreen.kt",
+      "size_bytes": 11530,
+      "sha256": "db562b2826e1de1eb61079794b7fb677c759a27944e6f9a6a4bd3a155c581979"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/PrivacyCenter.kt",
+      "size_bytes": 8320,
+      "sha256": "e9f6602ac82db813b88cc93bcd4ceecfd54416b01fa583293e824360d3209ed7"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/SettingsScreen.kt",
+      "size_bytes": 68798,
+      "sha256": "ddaf1efc218b8df5aa148584a7c981753c047ae035a240cd990bd15ee218f0e5"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/glass/AuraBackdrop.kt",
+      "size_bytes": 3814,
+      "sha256": "dcfc1fb136e56325e86c1182c4a649d04bfe6e4a0701bb145cb0037c2dbf5b6a"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/glass/GlassSurface.kt",
+      "size_bytes": 4036,
+      "sha256": "4b094483676d855855ce5918e8537f46367e360c1faf1289bc2e69d30d83d7eb"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/glass/Tilt3D.kt",
+      "size_bytes": 3057,
+      "sha256": "bd085f51ca7ca4d56013aa1e639f0407d7572f1192d7e1ae7c963ceb98f794fd"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/ui/theme/Theme.kt",
+      "size_bytes": 3040,
+      "sha256": "77ab1233d6464fea0759666e4fa75f8167f3cf3ee4856a299ed22f1a1cf3e244"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/AdaptiveSpeechDetector.kt",
+      "size_bytes": 3228,
+      "sha256": "5bc26cac3361db4af3477ade30bf16be8e7fea917d8d2d3a7ab23f6e2df56c31"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/AssistantSpeechPreferences.kt",
+      "size_bytes": 3795,
+      "sha256": "56d8a4e762d8d9cc063b79d1f8974159c35f6fb034e20e6c420ae3f472ab9444"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/AudioCaptureEffects.kt",
+      "size_bytes": 2324,
+      "sha256": "7477fc58493139242049ccd4d7f19d60deeb273135f423e25d5978603b2fe622"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/AuraVoiceRuntime.kt",
+      "size_bytes": 3410,
+      "sha256": "5be2c5fd171ccad582b76be5226aa106bbe2175604ca74015dad1221bcbeb1ee"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/FastSystemSpeaker.kt",
+      "size_bytes": 11214,
+      "sha256": "af635b59e0d9c11e44f6acbce179ae4673bd94f7549ba1e1017d9a5aeead3e9f"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/FollowUpWindowPolicy.kt",
+      "size_bytes": 1515,
+      "sha256": "e68a6837a3a23d967bed4c5fa35199138248c7bca0f19c869788427531f22a90"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/OfflineWhisperEngine.kt",
+      "size_bytes": 2815,
+      "sha256": "2fef9795eff83f574c20d0575d6467a173a25f8bc01d1507b1c2e0d6fa0118ab"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/OwnerVoiceGuard.kt",
+      "size_bytes": 16292,
+      "sha256": "51abf17308c50b5d49c587953e4a8c96a3859f12f758558636def4f127459793"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/PiperSpeaker.kt",
+      "size_bytes": 8900,
+      "sha256": "e973a63c8f1ae2658e90dce91975fe06f7c120e2bd5ec67789345ca164d1604c"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/RomanizedBengali.kt",
+      "size_bytes": 15194,
+      "sha256": "d85c3627d3618a12269d6ccb8abc9c805c8a5100b34724aa5d0ea14cbe5ca456"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/Speaker.kt",
+      "size_bytes": 5203,
+      "sha256": "25ae12aa2c06b44c72ec40adbfc7f4e5b6e681a917b9fb713771d280e553616e"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/SpeechContinuationStack.kt",
+      "size_bytes": 1136,
+      "sha256": "b31d008dc21c8cc81b30720c0625907ed0aba6f0747713688aeafc735cbffff1"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/SpeechLanguageSupport.kt",
+      "size_bytes": 2839,
+      "sha256": "4b6515686eb5f55b2c92f2a594b871201d16f4a6c9354230e4c14210187cbf22"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/SpeechTextSanitizer.kt",
+      "size_bytes": 6064,
+      "sha256": "bc6bf61a76c5a811c0d28fadf62cadcedb5612c98d5fa8882b51c34a0246c9cd"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/TranscriptGuard.kt",
+      "size_bytes": 3581,
+      "sha256": "cff911f51c479f9b20c0d68e15e02127653ee72f635f9f0a978c0a3c0dbe5b88"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/VoiceAudioRecorder.kt",
+      "size_bytes": 3551,
+      "sha256": "baaf661a33f86334699e30b45155aff518ede0259feebdf6d9e2dbf5bf256833"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/VoiceCommandClassifier.kt",
+      "size_bytes": 7054,
+      "sha256": "dceb3a260a6b21a4292b697d91ae3473694b7cc505e27f86583bfd2ce1a22e69"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/VoiceDiagnostics.kt",
+      "size_bytes": 5217,
+      "sha256": "15ec73417dd1da66c3c329f6ff426fe9dcbbb1b8585df1ba6db444bfcc7e31d8"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/VoiceManager.kt",
+      "size_bytes": 6985,
+      "sha256": "1d034efdfe56a590fe042ee52adafbb27988f1520eb20abbd754baf03ab770ea"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/voice/VoiceTimingDiagnostics.kt",
+      "size_bytes": 5674,
+      "sha256": "8968f919e1832aef70bc63fcd954548b44444c47aa37448d1de4516fff64445d"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/web/DeepThink.kt",
+      "size_bytes": 2098,
+      "sha256": "819ca8d88474f41b3e102db518fbefa545b920c058edaf964bbb3badc2e68091"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/web/WebRanking.kt",
+      "size_bytes": 4130,
+      "sha256": "70496f85b4ef428716807d2f03314f4ede4ae6d6a3c1445f7889ba66fa338f64"
+    },
+    {
+      "path": "android/app/src/main/java/in/diganta/aurabutler/web/WebSearch.kt",
+      "size_bytes": 9170,
+      "sha256": "37ee3542f098fccfc95d0c2a174ef266d35b3a7350e3d17d5ab6b982c4df8102"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_aura.xml",
+      "size_bytes": 491,
+      "sha256": "6b0383a765de2895adbf45ca2020b85478552b47326611fa8fad8230181def84"
+    },
+    {
+      "path": "android/app/src/main/res/values-night/themes.xml",
+      "size_bytes": 446,
+      "sha256": "204a5866d75a65da871102f0932505b7d92dc5a28cb6314fd132c9a09a757a40"
+    },
+    {
+      "path": "android/app/src/main/res/values/strings.xml",
+      "size_bytes": 75,
+      "sha256": "c5664712404681a1ba97e92a9910ffaf4847bba332a2cb1a6c96a6aa006b7313"
+    },
+    {
+      "path": "android/app/src/main/res/values/themes.xml",
+      "size_bytes": 451,
+      "sha256": "a1672041bbf6e7f5acc47acae075bcdbbd75643440d099a13309583491f7b844"
+    },
+    {
+      "path": "android/app/src/main/res/xml/data_extraction_rules.xml",
+      "size_bytes": 966,
+      "sha256": "b78f317a483621e457ca44e7d4651c819a9582fcc66893e820cd6b159627f5df"
+    },
+    {
+      "path": "android/app/src/main/res/xml/network_security_config.xml",
+      "size_bytes": 342,
+      "sha256": "c869d1fafdd3261c25f2973afa1d7f77e4e0f476d3dbfe5cfe00028fe81a513a"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/analyzer/ImportantMessageSentinelFilterTest.kt",
+      "size_bytes": 2798,
+      "sha256": "c8e0cf03e1c44c5071051ac62ef7ee6ad13468b641e0b11c7f88a191ed0efa39"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/analyzer/NotificationClassifierTest.kt",
+      "size_bytes": 1972,
+      "sha256": "35974fd3208dfd9d476e00e6162426fd60b98b52db7b30bf63b916e12417a4a1"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/chat/ChatTextTest.kt",
+      "size_bytes": 1298,
+      "sha256": "9226112526090c1e3080bacd5eaa9cccb7ae7c7f1a7a7badb1f1a4a8ef462caa"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/ButlerSystemPromptTest.kt",
+      "size_bytes": 2703,
+      "sha256": "9b3b8c5f3d0d966d39cd8ddff7f9e2e6e0fcb22f75b9af1ef442dfdb6e79b90d"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/DeepResearchProviderTest.kt",
+      "size_bytes": 986,
+      "sha256": "0d2f00f7707fd474b052ceac26d7fd59f9fe920aa2048ab17395035c321a90fc"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/HybridAiProviderRoutingTest.kt",
+      "size_bytes": 9990,
+      "sha256": "68339f5208e573b201b7e943937838be3e46805db1594f273e02e46cdc9c715b"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/NvidiaRulesTest.kt",
+      "size_bytes": 2479,
+      "sha256": "105cdaec50e34c2a2e81134fbd202f3978e27101bca438f8c48172e3c483d713"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/NvidiaTranslationRoutingTest.kt",
+      "size_bytes": 1660,
+      "sha256": "4c8359a1687a1c3d05132d923c7673d07b621fd23b7b8d5d98a54f22a96d599f"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/Phase8AutoRouterAndCheckerTest.kt",
+      "size_bytes": 2841,
+      "sha256": "55478eefe384eb191707413b6c811f9e7dfb04017295170f1dcc37e7a25f04aa"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/Phase9ModelRoutingKeysTest.kt",
+      "size_bytes": 947,
+      "sha256": "507e91030ddebdaf82817c4c189e6096af0a0c1e77f0efa23365e78fd91ca912"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/SafeHttpClientCancellationTest.kt",
+      "size_bytes": 3250,
+      "sha256": "7a74e490a942a46006aeb78f60a0e631a7610ccbd10c0b1bb54f38f3e698ba04"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/SafeHttpClientTest.kt",
+      "size_bytes": 2387,
+      "sha256": "24cd9c504228930ad8ab9b6d90636ead8010eaa638b42061d7ce700e34b726c8"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/data/YouTubeVideoResolverTest.kt",
+      "size_bytes": 1040,
+      "sha256": "7a94d94bc23f2840ad6cf7f3e24aaa02522bf0195acb2c56550f3f8a00513d73"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/document/RepositoryIntelligenceTest.kt",
+      "size_bytes": 2235,
+      "sha256": "ade993741c2000973666f44b6b24aed13943c7f3d88cfe481afaa11f56892faf"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/ActionSafetyPolicyTest.kt",
+      "size_bytes": 3582,
+      "sha256": "013358b8d95a606033a4cfeffa6b437639ec0863ab983bd98e0ed7eb8524144a"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/AppCommandParsingTest.kt",
+      "size_bytes": 1354,
+      "sha256": "795b82d4b6fce840d6f6ea631c78944552e44f3493ea8b611ead79a99886ce1a"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/ButlerPersonaTest.kt",
+      "size_bytes": 934,
+      "sha256": "d798a285d83c7954e67ea1c3f3c6f32fcc60f5981badc434cdbd8445d122bf5e"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/CommandNormalizerTest.kt",
+      "size_bytes": 5921,
+      "sha256": "85df637b63059504b73fa1552188faa059fadfefcab4a10467d1658263284a78"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/DirectActionPolicyTest.kt",
+      "size_bytes": 3749,
+      "sha256": "b2f0776cb1cc9a81ffbb08c3a7cd9db5ae92849d3d1e937a512df0f46363a4ed"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/ForecastDayParserTest.kt",
+      "size_bytes": 723,
+      "sha256": "6c0f80d95443f6968465337f4fecde84565152b44bf4fe5bc4c1aed1df857432"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/LocalButlerEngineTest.kt",
+      "size_bytes": 8792,
+      "sha256": "f72f35574a7fcab10c4b68650b3618c442bea5c0d99900ee8bce23bd492bc1a2"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/MultilingualCommandBridgeTest.kt",
+      "size_bytes": 1636,
+      "sha256": "7f015fc842e189602fa28119408e5b6a47c03bfca2b84963730270e30ce148a6"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/NewsCommandParsingTest.kt",
+      "size_bytes": 1492,
+      "sha256": "35ef5309fdf4ce8473b5de092d87c8ea93f20bfa27d01a4eb9c35da9de3c80b8"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/SafeCalculatorTest.kt",
+      "size_bytes": 708,
+      "sha256": "cb2d5f1c1558fb94479b8058bef05677419abc47c82b680a5b55ea12884c2137"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/domain/YouTubeAutoplayParsingTest.kt",
+      "size_bytes": 777,
+      "sha256": "e9bca95ef54df6e9346006e6e708b2d1b66e385e7f722515e86a375e46e7700e"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/files/FileMathTest.kt",
+      "size_bytes": 1490,
+      "sha256": "842365cb816fd1eefb4125e7be89f2c24a56da428f860b65ff7187553c4596a6"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/image/ImageRoutingTest.kt",
+      "size_bytes": 3504,
+      "sha256": "aa16e88646acbe82bfc068058a628440ff48b7895ad1fa640c66e1e7b96fe13e"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/image/Mp4ContainerValidatorTest.kt",
+      "size_bytes": 1654,
+      "sha256": "13bad62b0cfd4d5f89edfda7d890c1ceba6396c8fa496772722ceae2f8e7d855"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/image/NvidiaImageDimensionTest.kt",
+      "size_bytes": 745,
+      "sha256": "88058c3626c9105c827df796af26dbf9c9cb61f35c2f1c1847ef07a4ad8ef488"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/image/NvidiaImageErrorParserTest.kt",
+      "size_bytes": 985,
+      "sha256": "c46a0d2ffb0d1ff670ba8fee73679ae6a128e6af0a3d758e269932b10ea252f0"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/image/Phase6And7RoutingTest.kt",
+      "size_bytes": 3409,
+      "sha256": "03892c7a35f826d58fbbe6c355fab7c688cb7d38722c743ce4242f55b63b10cb"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/intelligence/IntelligenceTestSuite.kt",
+      "size_bytes": 22787,
+      "sha256": "bff2c8995733dcca26d571c2f9a2500c57d7e67f18a994a59e71176f90aa98c2"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/intelligence/ProactiveEngineLifecycleTest.kt",
+      "size_bytes": 10940,
+      "sha256": "3e52343d6e4776d36131c51ea6c351d2689d7a66dc7df4ea58d2c1d1f5e4282d"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/maintenance/LinkSafetyCheckerTest.kt",
+      "size_bytes": 1233,
+      "sha256": "1c8dee77c1c60b7b32e80247ef57fe844ae7ecd4758eb19b3100bd29178dccc3"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/memory/HybridRetrievalScorerTest.kt",
+      "size_bytes": 2121,
+      "sha256": "49fcc4d0aad0e0b29701809070211a6f50c94ac5da9c3b60bef5f0af03f66787"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/memory/MemoryStorePersistenceTest.kt",
+      "size_bytes": 2820,
+      "sha256": "65f0544366e59d8b293f0b7cb4a2b9c74553c00e2dc9bf9fa918d27d578565ec"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/memory/OnnxEmbeddingTokenizerTest.kt",
+      "size_bytes": 1594,
+      "sha256": "e352a012f3557a84bf0a09cd888f5c67bfe428a261b10e638dd6cbd5db49c657"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/memory/SemanticMemoryFeatureVectorTest.kt",
+      "size_bytes": 6869,
+      "sha256": "f6a53103fbe5e8466e933050584c31c28301eff58ad0c553035afb3935ffa2b5"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/model/ButlerActionExpiryTest.kt",
+      "size_bytes": 1202,
+      "sha256": "4f619f769594d14fc8d3d37f3ee31c1268937e530bdb044c12d9b3503ae893f9"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/planning/PlanStorePersistenceTest.kt",
+      "size_bytes": 3719,
+      "sha256": "2cddfc78764651eab1ad7dbf6558be574c6bcf2a36bc9b44aacc2396c270f4ef"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/planning/ProductionTaskExecutorTest.kt",
+      "size_bytes": 4650,
+      "sha256": "dff3b9318015e1c53b82f62179a93d2d5dd77a1ffff54b1403dea3a90ea97acd"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/runtime/AdaptiveResourceGovernorTest.kt",
+      "size_bytes": 9572,
+      "sha256": "1acf5c033b805ebe7c92a12d530cdd558753d1fe90c820f91f1124f8604bb694"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/runtime/CoroutineSafetyTest.kt",
+      "size_bytes": 1050,
+      "sha256": "788995de1b6d8d0b1a0be23eaf323c326cc9a7534047fee1a06ddbabdd2ebd36"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/runtime/LocalEndpointClassifierTest.kt",
+      "size_bytes": 2361,
+      "sha256": "f7a0b75b497094952a70fb78880fa583d301eebf22e48e270a36d55cadde9236"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/runtime/PromptInjectionGuardTest.kt",
+      "size_bytes": 850,
+      "sha256": "734f5bb6ee950e56dad221bfcd0fa8fa29e858e81056e937fd3209a4ab3ac1d0"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/runtime/ResponseQualityGateTest.kt",
+      "size_bytes": 1960,
+      "sha256": "57abd8b797451ead0d19868ecd1032ec00b891c1322a1b74454da424dc475817"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/runtime/SafeEndpointValidatorTest.kt",
+      "size_bytes": 2459,
+      "sha256": "2468859fd6f7112f724c4f2a265de470ddfd4f205f14878a6962386bc037cb92"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/runtime/SecretRedactorTest.kt",
+      "size_bytes": 785,
+      "sha256": "e4f8295321b068be83e587ba47dc8b0deb42e20c242feab928e0dedbe33f0116"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/runtime/StudentBudgetPolicyTest.kt",
+      "size_bytes": 4513,
+      "sha256": "48bdc31b35b1dbbc00beb59cfe8ff0d755b2b4c8da0aa1b1ce361fb0ca6d5a5a"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/telephony/AuraCallModelsTest.kt",
+      "size_bytes": 1017,
+      "sha256": "09fc8c03d90d403e2cca97560b9582d3313b4d019edd6151465b0c1d0251f348"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/voice/AdaptiveSpeechDetectorTest.kt",
+      "size_bytes": 3012,
+      "sha256": "81efeaf68375319535b721555eca9dcadc0405860df7589f96abcbe0bcea6c19"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/voice/AudioCaptureEffectsTest.kt",
+      "size_bytes": 659,
+      "sha256": "a927202f4ecb81e9d0f209c3378278cc1a9c93f296ba02dbdc86abfb4611421e"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/voice/FollowUpWindowPolicyTest.kt",
+      "size_bytes": 2014,
+      "sha256": "6f999df1345f8a810511e8627fcff87c4c20b12a3ea46e6aeca62c387cad6403"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/voice/RomanizedBengaliTest.kt",
+      "size_bytes": 3327,
+      "sha256": "9bbc8d8826e984975ae67f7a2400882797c16576840e16f22dd47bc61604204e"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/voice/SpeechTextSanitizerTest.kt",
+      "size_bytes": 2737,
+      "sha256": "e790a1b0e4a32bdaff3c71adeeee4ecfe0b2e624eef331d8f756126763e0952b"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/voice/TranscriptGuardTest.kt",
+      "size_bytes": 1571,
+      "sha256": "9fba105cb3c11bbb945f369c244fe71fee896fd8c017c6cf043c2ce5977d4d29"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/voice/VoiceCommandClassifierTest.kt",
+      "size_bytes": 5238,
+      "sha256": "861f970ed7378c9a1e1b6b1f830d30218a48f6ba5e917d3318b317ac13f1cbe1"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/web/DeepThinkRulesTest.kt",
+      "size_bytes": 1411,
+      "sha256": "f54d5ff1a7123ac9f17bd24a9d14c4bc713b19dd10385a2533f214e854179176"
+    },
+    {
+      "path": "android/app/src/test/java/in/diganta/aurabutler/web/WebRankingTest.kt",
+      "size_bytes": 1626,
+      "sha256": "161b3eb4d99d2cf041e9395d6907e601f13ec3386609dcadec23c22a316d3de6"
+    },
+    {
+      "path": "android/build.gradle.kts",
+      "size_bytes": 219,
+      "sha256": "c3ca59787be47a7dd58c93277c067afab8d0f5fa58170c71ea36b4e5367932cb"
+    },
+    {
+      "path": "android/gradle.properties",
+      "size_bytes": 125,
+      "sha256": "d82940fdbfc2da3b86a72a15aa1520144adbcd7b028ec731222fedb3c4cfd4fb"
+    },
+    {
+      "path": "android/gradle/wrapper/gradle-wrapper.jar",
+      "size_bytes": 43705,
+      "sha256": "81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f"
+    },
+    {
+      "path": "android/gradle/wrapper/gradle-wrapper.properties",
+      "size_bytes": 338,
+      "sha256": "3b6b8df392b92f86332d907707f3d952a32c8d6e1fedabafe2b5ec3d933a78c4"
+    },
+    {
+      "path": "android/gradlew",
+      "size_bytes": 8752,
+      "sha256": "734b3879d3501dce471cf0522d3bcbafe76873d9fc5129345b67fb43bd15e933"
+    },
+    {
+      "path": "android/gradlew.bat",
+      "size_bytes": 2872,
+      "sha256": "2209f919a22528af59a2af2ad97e8d056cca18e39f7d87aa3fd549a73b180150"
+    },
+    {
+      "path": "android/settings.gradle.kts",
+      "size_bytes": 367,
+      "sha256": "790047d2b06cfe74b00e833e81a07819f4ca0aa403a4302c4ff478f90c7f2f31"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "size_bytes": 4421,
+      "sha256": "5886ee72b5cca06c01796af39c04d77fc2485fc0f9ee8a688bc2183d38383fc1"
+    },
+    {
+      "path": "docs/AURA-CODE-AUDIT-2026-12-01.md",
+      "size_bytes": 11707,
+      "sha256": "7c223039aa9c103f6e413a0d14229649df5bcfda04c3dd6e0a34e019447b2d50"
+    },
+    {
+      "path": "docs/AURA-FULL-AUDIT-AND-REPAIR-2026-12-02.md",
+      "size_bytes": 11718,
+      "sha256": "ca7502e57cd8bfe1de1af3c4a3cf6df7220350b49ad85a8e7c1b4040c7e7727f"
+    },
+    {
+      "path": "docs/AURA-HANDOVER-0.20.0.md",
+      "size_bytes": 5687,
+      "sha256": "8e31b65a020b250e9f70c4c34527ab8aab8fa90f28b68c486fbe5c12f9985cbb"
+    },
+    {
+      "path": "docs/AURA-TELEPHONE-BUTLER-IMPLEMENTATION-REPORT-2026-11-24.md",
+      "size_bytes": 16891,
+      "sha256": "6bfa362f947a7d44fb4686eed9c3fa449c004fce305c62efa242a5dce6bb3546"
+    },
+    {
+      "path": "docs/AURA-ZERO-PAID-TELEPHONE-BUTLER.md",
+      "size_bytes": 18407,
+      "sha256": "572563b3399869527524de87b339c72eeb67e0c54bb978d6e4ef24c7e730bbc8"
+    },
+    {
+      "path": "docs/AURA82_PORT.md",
+      "size_bytes": 1631,
+      "sha256": "86cfbf118a3d4cd66bbd89d655a8a5fb8fd0138ff3bcf03c74214c77e99bb2c0"
+    },
+    {
+      "path": "docs/DEVICE-TEST-CHECKLIST.md",
+      "size_bytes": 4420,
+      "sha256": "6f8537662288d0cc6b2856d0d473f02134b6cc2418c31259c13d2af74de551d1"
+    },
+    {
+      "path": "docs/ONNX_EMBEDDING_MODEL_NOTICE.md",
+      "size_bytes": 1425,
+      "sha256": "1ddc0fdb8b91835ca0fae14664dfb08d79f42c24235a0ed13fb7b79fb856290c"
+    },
+    {
+      "path": "docs/ROADMAP.md",
+      "size_bytes": 3694,
+      "sha256": "f53abcfcf18a8f2b10485b1a841faf22ae663a7152ad2869f4019ca02f94f8bc"
+    },
+    {
+      "path": "docs/SETUP.md",
+      "size_bytes": 6409,
+      "sha256": "c771be05e412f81ad8f38e4fe18bc7b40e1e15021e958c125ec5bffdde887ee7"
+    },
+    {
+      "path": "docs/STUDENT_ARCHITECTURE.md",
+      "size_bytes": 2700,
+      "sha256": "cb599cb5da3b81f7558575bb3814c9f9264ce708518af96f1c6af10d6b67d6cb"
+    },
+    {
+      "path": "docs/UI-LIQUID-GLASS.md",
+      "size_bytes": 2669,
+      "sha256": "257d865f8413f82676d808b8682b51ffebb2574391b8aff2cb07b96211b01ae4"
+    },
+    {
+      "path": "docs/VERIFICATION.md",
+      "size_bytes": 5643,
+      "sha256": "1bd2cb41e96d860bde8aa181eedb2e696133d3bfa689baffaab492c984fed20c"
+    },
+    {
+      "path": "endpoint-manifest.json",
+      "size_bytes": 579,
+      "sha256": "8156ff7b5cc3b89c07226f4a3d9ff6bdd4b98e2d5ad914df65e47e53970e976c"
+    },
+    {
+      "path": "scripts/VERIFY-AURA-TELEPHONE.md",
+      "size_bytes": 1076,
+      "sha256": "b9311d2281b755f8d8eeaf208e66543ab6b5a1fc83e7f0dea88309f2593affcd"
+    },
+    {
+      "path": "server/gateway/.env.example",
+      "size_bytes": 975,
+      "sha256": "d62bc171add219f2d4d2ae69d45ca0c1b1107615a539d45d8eaf74c28ac0f23d"
+    },
+    {
+      "path": "server/gateway/README.md",
+      "size_bytes": 1911,
+      "sha256": "4ae34dabd1f8f698513b6191e1afd89dd4e902ab42274d7acd15cb5c94b785dd"
+    },
+    {
+      "path": "server/gateway/conftest.py",
+      "size_bytes": 644,
+      "sha256": "b2df21aec03bd550dc77b5522b5cd7366e9a754b24325b3cf015124234bf8bbe"
+    },
+    {
+      "path": "server/gateway/main.py",
+      "size_bytes": 30890,
+      "sha256": "bda12a81980c7547fb997349e7bb4cfca4c437dbfc20349f726fd3077c7ed5ff"
+    },
+    {
+      "path": "server/gateway/requirements.txt",
+      "size_bytes": 219,
+      "sha256": "0b66f737e96cbc2f0f4cb46a12063d9ed595997d6d2390148e46e440f3d42714"
+    },
+    {
+      "path": "server/gateway/test_budget_ledger.py",
+      "size_bytes": 6814,
+      "sha256": "51b6a2acbd49d843544974351eae5952621d81d2363494bbb545d49437abe5cf"
+    },
+    {
+      "path": "server/gateway/test_gateway_integration.py",
+      "size_bytes": 6577,
+      "sha256": "b2673ed2a6200e7c9ca31e34e599dbe4ee337cb72992642ef2052d77f95165c1"
+    },
+    {
+      "path": "server/gateway/test_redirect_validator.py",
+      "size_bytes": 5025,
+      "sha256": "dd08881a1cbde8ec0c895621f20ba6f8e9305130851ba0ca6ab87576e7f91ab7"
+    },
+    {
+      "path": "server/image/aura_image_server.py",
+      "size_bytes": 4818,
+      "sha256": "f5446cb27d327cafe3a1b7a2ac1295d3571ef54598f11aec7212863076c9f542"
+    },
+    {
+      "path": "server/image/image_processing.py",
+      "size_bytes": 3196,
+      "sha256": "205bd876982875aebe2107e13a272d6f052426b5722fd43f5d9e6bfa271bfe53"
+    },
+    {
+      "path": "server/image/test_image_processing.py",
+      "size_bytes": 1617,
+      "sha256": "82a7045574317278246c08700d48a5f8624a0c906eb9600f705317d0599035b0"
+    },
+    {
+      "path": "server/voip/.dockerignore",
+      "size_bytes": 94,
+      "sha256": "ef014ca3f95fcc6a55a63e4081e5b4df30731fd12aaafd69beb5b70a7943d34d"
+    },
+    {
+      "path": "server/voip/.env.example",
+      "size_bytes": 799,
+      "sha256": "5588a16330859b9b563e1164baafd58171adc91bd8917e1a99615dd51bd2fa98"
+    },
+    {
+      "path": "server/voip/.gitignore",
+      "size_bytes": 111,
+      "sha256": "c5e6c9b16387a4c54da670de0c3e1ddea56ca6696aefd256fa1aca8fc830426c"
+    },
+    {
+      "path": "server/voip/Caddyfile.example",
+      "size_bytes": 73,
+      "sha256": "48b44456d2dd4c0934852b09e99553bea1cc986e55b58856d4e07e9c471a1b77"
+    },
+    {
+      "path": "server/voip/Dockerfile",
+      "size_bytes": 713,
+      "sha256": "90ad592abc0c85fd42cdacbc4be5e3fd831e09023285ceace935a514ef4b9fd5"
+    },
+    {
+      "path": "server/voip/LICENSES.md",
+      "size_bytes": 1348,
+      "sha256": "fa94fcee8530ae435142dad42cf5c0880978414867a917b2eb01f3117a815bfb"
+    },
+    {
+      "path": "server/voip/README.md",
+      "size_bytes": 9068,
+      "sha256": "c2a4531c6b26337b62c005cc9c0234773a29a6ded4e27bdce0ac1b1526b21ff6"
+    },
+    {
+      "path": "server/voip/aura_asr_quality.py",
+      "size_bytes": 1429,
+      "sha256": "7da84bb6b018bac9cfd6e800153155536e6d8b31759a3e7e9054b28d4e772491"
+    },
+    {
+      "path": "server/voip/aura_privacy.py",
+      "size_bytes": 4647,
+      "sha256": "599364b867030e2d4cb4171cda3acb09e2d2387896fc0d19f9bce04739919834"
+    },
+    {
+      "path": "server/voip/aura_security.py",
+      "size_bytes": 3011,
+      "sha256": "158dfb0fba4cb2eda388fac6a24ac898fc6ea6e61f046080f44184b95b767ec5"
+    },
+    {
+      "path": "server/voip/certs/.gitkeep",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "server/voip/create_device_token.py",
+      "size_bytes": 653,
+      "sha256": "57963b96eb86bc55ba90b9977dffebc1d751fb74d421f77b5126210c15e86757"
+    },
+    {
+      "path": "server/voip/docker-compose.yml",
+      "size_bytes": 2465,
+      "sha256": "779141709e513658603a66adb150148d99f7ce622e1d777b03b5b2162e317530"
+    },
+    {
+      "path": "server/voip/requirements.txt",
+      "size_bytes": 251,
+      "sha256": "72f697493bd752ec48580e0e987229ee62d7d4f1eade61c5c6fcb6ec73eb4df7"
+    },
+    {
+      "path": "server/voip/server.py",
+      "size_bytes": 46337,
+      "sha256": "fe02cdf3faedcf6d8e9e856a62494fe3946eb888e70b2c34da7786abc39eb4e6"
+    },
+    {
+      "path": "server/voip/test_aura_asr_quality.py",
+      "size_bytes": 1337,
+      "sha256": "58a44ae6e69684517623f783e4c9b535094540d319cde3bd3989ba9622c4eb56"
+    },
+    {
+      "path": "server/voip/test_aura_privacy.py",
+      "size_bytes": 3177,
+      "sha256": "b9d8db04b645da949e17a1a7fdc96dc293a582229a5b1b1a9c6da88ff5b53fe1"
+    },
+    {
+      "path": "server/voip/test_aura_security.py",
+      "size_bytes": 3653,
+      "sha256": "778a01bb8be08ec7d1f902e9eceaf532dbe5a4de7ef8f5a9dc5b7b12b6672b33"
+    }
+  ],
+  "excluded": "Git metadata, local configuration, secrets, signing keys, generated caches and build outputs. The installer preserves eligible local files from the existing project and retains the complete old project as a dated sibling backup."
+}

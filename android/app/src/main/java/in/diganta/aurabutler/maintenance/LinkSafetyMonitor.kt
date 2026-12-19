@@ -6,13 +6,16 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import `in`.diganta.aurabutler.MainActivity
 import `in`.diganta.aurabutler.R
 import androidx.core.app.NotificationCompat.MessagingStyle
+import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -99,7 +102,17 @@ object LinkSafetyMonitor {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(key.hashCode(), notification) }
+        
+        // Check POST_NOTIFICATIONS permission on Android 13+ before posting
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED
+            ) {
+                runCatching { NotificationManagerCompat.from(context).notify(key.hashCode(), notification) }
+            }
+        } else {
+            runCatching { NotificationManagerCompat.from(context).notify(key.hashCode(), notification) }
+        }
     }
 
     private fun createChannel(context: Context) {
@@ -118,7 +131,7 @@ object LinkSafetyMonitor {
     }
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(value.toByteArray(Charsets.UTF_8))
+        .digest(value.toByteArray(StandardCharsets.UTF_8))
         .take(12)
         .joinToString("") { "%02x".format(it) }
 }

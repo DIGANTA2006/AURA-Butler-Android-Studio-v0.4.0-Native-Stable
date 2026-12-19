@@ -18,8 +18,7 @@ class Phase6And7RoutingTest {
             listOf(
                 ImageEditProvider.GEMINI,
                 ImageEditProvider.QWEN,
-                ImageEditProvider.OPENAI,
-                ImageEditProvider.MODAL_GPU
+                ImageEditProvider.OPENAI
             ),
             ImageEditProvider.entries
         )

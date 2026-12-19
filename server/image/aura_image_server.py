@@ -19,6 +19,7 @@ import io
 import os
 
 import modal
+from image_processing import decode_edit_image_base64
 
 MODEL_ID = os.environ.get("AURA_IMAGE_MODEL", "stabilityai/sdxl-turbo")
 MIN_SIDE = 256
@@ -57,7 +58,7 @@ class ImageGenerator:
     @modal.enter()
     def load_model(self):
         import torch
-        from diffusers import AutoPipelineForText2Image
+        from diffusers import AutoPipelineForImage2Image, AutoPipelineForText2Image
 
         self.torch = torch
         self.pipe = AutoPipelineForText2Image.from_pretrained(
@@ -67,6 +68,8 @@ class ImageGenerator:
             use_safetensors=True,
             token=os.environ.get("HF_TOKEN") or None,
         ).to("cuda")
+        # Reuse the same SDXL-Turbo weights for photo editing.
+        self.edit_pipe = AutoPipelineForImage2Image.from_pipe(self.pipe).to("cuda")
 
     @modal.fastapi_endpoint(method="POST")
     def generate(self, request: dict) -> dict:
@@ -79,31 +82,51 @@ class ImageGenerator:
         if len(prompt) < 3:
             return {"error": "The prompt is too short."}
 
+        mode = str(request.get("mode", "generate")).strip().lower()
+        if mode not in {"generate", "edit"}:
+            return {"error": "Unsupported image mode. Use generate or edit."}
+
         try:
-            width = clamp_side(request.get("width", 512))
-            height = clamp_side(request.get("height", 512))
             steps = max(1, min(MAX_STEPS, int(request.get("steps", 2))))
             seed = request.get("seed")
             generator = None
             if seed is not None:
-                generator = self.torch.Generator(device="cuda").manual_seed(int(seed))
-        except (TypeError, ValueError):
-            return {"error": "Width, height, steps or seed is not a number."}
-
-        result = self.pipe(
-            prompt=prompt,
-            width=width,
-            height=height,
-            num_inference_steps=steps,
-            guidance_scale=0.0,
-            generator=generator,
-        ).images[0]
+                generator = self.torch.Generator(device="cuda").manual_seed(max(0, int(seed)))
+            if mode == "generate":
+                width = clamp_side(request.get("width", 512))
+                height = clamp_side(request.get("height", 512))
+                result = self.pipe(
+                    prompt=prompt,
+                    width=width,
+                    height=height,
+                    num_inference_steps=steps,
+                    guidance_scale=0.0,
+                    generator=generator,
+                ).images[0]
+            else:
+                source_image = decode_edit_image_base64(request.get("image_base64"))
+                # SDXL-Turbo img2img requires steps * strength >= 1. A one-step
+                # request would violate that constraint at strength=0.65, so keep
+                # photo-edit inference at a minimum of two steps.
+                edit_steps = max(2, steps)
+                result = self.edit_pipe(
+                    prompt=prompt,
+                    image=source_image,
+                    num_inference_steps=edit_steps,
+                    strength=0.65,
+                    guidance_scale=0.0,
+                    generator=generator,
+                ).images[0]
+            width, height = result.size
+        except (TypeError, ValueError) as exc:
+            return {"error": str(exc) or "Width, height, steps or seed is not valid."}
 
         buffer = io.BytesIO()
         result.save(buffer, format="PNG")
         return {
             "image_base64": base64.b64encode(buffer.getvalue()).decode("ascii"),
             "model": MODEL_ID,
+            "mode": mode,
             "width": width,
             "height": height,
         }

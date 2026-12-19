@@ -100,6 +100,9 @@ class WakeWordService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
 
+    @Volatile
+    private var lastAssistantSpeech: String = ""
+
     override fun onCreate() {
         super.onCreate()
         processor = BackgroundCommandProcessor(this)
@@ -337,6 +340,47 @@ class WakeWordService : Service() {
                                 speakFast(continuation)
                             } else {
                                 speakIfEnabled("There is no paused reply to resume.")
+                            }
+                        }
+
+                        VoiceCommandClassifier.ControlIntent.SPEAK_FASTER -> {
+                            val preferences = fastSpeaker.speakFaster()
+                            updateNotification("AURA speech speed increased to ${preferences.rateMultiplier}x")
+                        }
+
+                        VoiceCommandClassifier.ControlIntent.SPEAK_SLOWER -> {
+                            val preferences = fastSpeaker.speakSlower()
+                            updateNotification("AURA speech speed decreased to ${preferences.rateMultiplier}x")
+                        }
+
+                        VoiceCommandClassifier.ControlIntent.ASSISTANT_VOLUME_UP -> {
+                            val preferences = fastSpeaker.assistantVolumeUp()
+                            updateNotification("AURA voice volume: ${(preferences.volume * 100).toInt()}%")
+                        }
+
+                        VoiceCommandClassifier.ControlIntent.ASSISTANT_VOLUME_DOWN -> {
+                            val preferences = fastSpeaker.assistantVolumeDown()
+                            updateNotification("AURA voice volume: ${(preferences.volume * 100).toInt()}%")
+                        }
+
+                        VoiceCommandClassifier.ControlIntent.MUTE_ASSISTANT -> {
+                            fastSpeaker.muteAssistant()
+                            updateNotification("AURA voice muted • say unmute Aura to restore speech")
+                        }
+
+                        VoiceCommandClassifier.ControlIntent.UNMUTE_ASSISTANT -> {
+                            val preferences = fastSpeaker.unmuteAssistant()
+                            updateNotification("AURA voice unmuted • ${(preferences.volume * 100).toInt()}%")
+                            speechPaused = false
+                            val continuation = speechContinuations.pop()
+                            if (continuation != null) speakFast(continuation)
+                        }
+
+                        VoiceCommandClassifier.ControlIntent.REPEAT_LAST_SPEECH -> {
+                            if (lastAssistantSpeech.isNotBlank()) {
+                                speakFast(lastAssistantSpeech)
+                            } else {
+                                speakIfEnabled("There is no previous AURA reply to repeat.")
                             }
                         }
 
@@ -700,6 +744,7 @@ class WakeWordService : Service() {
         ).take(MAX_SPEECH_CHARS)
 
         if (clean.isBlank()) return
+        lastAssistantSpeech = clean
 
         val wakeEnabled = speechSettings.wakeWordEnabled
 
@@ -811,6 +856,54 @@ class WakeWordService : Service() {
                 } else {
                     resumePendingSpeechIfAny(bargeInDepth)
                 }
+            }
+
+            VoiceCommandClassifier.ControlIntent.SPEAK_FASTER -> {
+                val preferences = fastSpeaker.speakFaster()
+                updateNotification("AURA speech speed increased to ${preferences.rateMultiplier}x")
+                if (remainingSpeech.isNotBlank() && running) speakFast(remainingSpeech, bargeInDepth + 1)
+            }
+
+            VoiceCommandClassifier.ControlIntent.SPEAK_SLOWER -> {
+                val preferences = fastSpeaker.speakSlower()
+                updateNotification("AURA speech speed decreased to ${preferences.rateMultiplier}x")
+                if (remainingSpeech.isNotBlank() && running) speakFast(remainingSpeech, bargeInDepth + 1)
+            }
+
+            VoiceCommandClassifier.ControlIntent.ASSISTANT_VOLUME_UP -> {
+                val preferences = fastSpeaker.assistantVolumeUp()
+                updateNotification("AURA voice volume: ${(preferences.volume * 100).toInt()}%")
+                if (remainingSpeech.isNotBlank() && running) speakFast(remainingSpeech, bargeInDepth + 1)
+            }
+
+            VoiceCommandClassifier.ControlIntent.ASSISTANT_VOLUME_DOWN -> {
+                val preferences = fastSpeaker.assistantVolumeDown()
+                updateNotification("AURA voice volume: ${(preferences.volume * 100).toInt()}%")
+                if (remainingSpeech.isNotBlank() && running) speakFast(remainingSpeech, bargeInDepth + 1)
+            }
+
+            VoiceCommandClassifier.ControlIntent.MUTE_ASSISTANT -> {
+                if (remainingSpeech.isNotBlank()) speechContinuations.push(remainingSpeech)
+                speechPaused = true
+                fastSpeaker.muteAssistant()
+                updateNotification("AURA voice muted and paused • say unmute Aura to resume")
+            }
+
+            VoiceCommandClassifier.ControlIntent.UNMUTE_ASSISTANT -> {
+                val preferences = fastSpeaker.unmuteAssistant()
+                updateNotification("AURA voice unmuted • ${(preferences.volume * 100).toInt()}%")
+                speechPaused = false
+                val continuation = speechContinuations.pop()
+                if (continuation != null && running) speakFast(continuation, bargeInDepth + 1)
+                else resumePendingSpeechIfAny(bargeInDepth + 1)
+            }
+
+            VoiceCommandClassifier.ControlIntent.REPEAT_LAST_SPEECH -> {
+                speechContinuations.clear()
+                speechPaused = false
+                val previous = lastAssistantSpeech
+                if (previous.isNotBlank() && running) speakFast(previous, bargeInDepth + 1)
+                else updateNotification("There is no previous AURA reply to repeat")
             }
 
             VoiceCommandClassifier.ControlIntent.NONE -> {

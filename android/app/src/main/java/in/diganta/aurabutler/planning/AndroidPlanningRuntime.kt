@@ -2,6 +2,7 @@ package `in`.diganta.aurabutler.planning
 
 import android.content.Context
 import `in`.diganta.aurabutler.data.HybridAiProvider
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
 import `in`.diganta.aurabutler.intelligence.ReasoningEngine
 import `in`.diganta.aurabutler.model.ConversationContext
 import `in`.diganta.aurabutler.model.ButlerAction
@@ -17,7 +18,7 @@ class AndroidPlanningRuntime(context: Context) {
     private val appContext = context.applicationContext
     private val toolRegistry = ReasoningEngine.ToolRegistry()
     private val reasoningEngine = ReasoningEngine(
-        aiProvider = HybridAiProvider(),
+        aiProvider = HybridAiProvider(modelRoutingKeyStore = ModelRoutingKeyStore(appContext)),
         toolRegistry = toolRegistry
     )
     private val planStore = PlanStore(

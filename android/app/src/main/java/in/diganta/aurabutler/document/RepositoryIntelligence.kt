@@ -3,7 +3,7 @@ package `in`.diganta.aurabutler.document
 import java.util.Locale
 
 /**
- * Phone-side repository indexer used before a project ZIP is sent to private Qwen.
+ * Phone-side repository indexer used before a project ZIP is sent to OpenAI-compatible endpoint.
  *
  * It is intentionally deterministic and dependency-free. The indexer combines:
  * - prompt/path/content relevance,

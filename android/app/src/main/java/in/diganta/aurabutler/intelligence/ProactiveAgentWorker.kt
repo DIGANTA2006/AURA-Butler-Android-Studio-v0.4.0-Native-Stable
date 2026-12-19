@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import `in`.diganta.aurabutler.data.HybridAiProvider
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
 import `in`.diganta.aurabutler.data.SecureStore
 import `in`.diganta.aurabutler.memory.EmbeddingModelFiles
 import `in`.diganta.aurabutler.memory.EncryptedSemanticMemoryPersistence
@@ -78,7 +79,7 @@ class ProactiveAgentWorker(
             planningRuntime = AndroidPlanningRuntime(applicationContext)
             proactivePersistence = EncryptedProactivePersistence(applicationContext)
             engine = ProactiveEngine(
-                aiProvider = HybridAiProvider(),
+                aiProvider = HybridAiProvider(modelRoutingKeyStore = ModelRoutingKeyStore(applicationContext)),
                 semanticMemory = semanticMemory,
                 settings = settings,
                 contextProvider = AndroidProactiveContextProvider(applicationContext) { context },

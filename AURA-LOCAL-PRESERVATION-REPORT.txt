@@ -1,0 +1,10 @@
+.git (private repository metadata)
+server\gateway\.env [local environment file]
+android\local.properties [local build/credential configuration]
+android\app\src\main\assets\voice\whisper\decoder.int8.onnx [local voice model companion asset]
+android\app\src\main\assets\voice\whisper\encoder.int8.onnx [local voice model companion asset]
+android\app\src\main\assets\voice\speaker\3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx [local voice model companion asset]
+android\app\src\main\assets\voice\piper\model.onnx [local voice model companion asset]
+android\app\src\main\assets\voice\kws\decoder.int8.onnx [local voice model companion asset]
+android\app\src\main\assets\voice\kws\encoder.int8.onnx [local voice model companion asset]
+android\app\src\main\assets\voice\kws\joiner.int8.onnx [local voice model companion asset]

@@ -33,7 +33,7 @@ class StructuredAgentProvider {
         settings: ButlerSettings
     ): List<Step> = withContext(Dispatchers.IO) {
         check(settings.aiEnabled && settings.localAiEnabled && settings.localAiApiKey.isNotBlank()) {
-            "Private Qwen is not configured for multi-step planning."
+            "OpenAI-compatible is not configured for multi-step planning."
         }
         val endpoint = plannerEndpoint(settings)
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.AUXILIARY, endpoint)

@@ -1,17 +1,23 @@
-# AURA Butler 0.17.3 Voice Continuity + Agent + RAG for Android
+# AURA Butler Android — source version 0.20.0
 
-AURA is Diganta's private Android personal assistant for arm64 phones such as
-Vivo 1901. Version 0.14 keeps the stable offline voice foundation and adds a cost-bounded expert-router, streamed private Qwen replies, explicit document attachment/RAG, and a safer delayed screen-capture workflow.
+AURA is a private Android personal assistant for arm64 phones such as Vivo 1901.
+The current Android Gradle configuration identifies this source as version
+0.20.0 (versionCode 29). Some historical section labels and verification notes
+refer to earlier releases and are not evidence that this source archive builds
+or that every feature is device-verified.
 
 AURA is **not in mock mode**. Local commands do not need an OpenAI key, a Node
-backend, or a cloud AI account. The following components run on the phone:
+backend, or a cloud AI account. The Android source implements wake-word detection,
+Whisper transcription, Piper speech, encrypted local data, alarms, timers,
+calculator, and supported phone commands. However, **this source ZIP does not
+contain the ONNX model weights required by the wake-word, Whisper, or Piper
+engines**. Those three local voice features are not ready to run until compatible
+model files are provisioned under `android/app/src/main/assets/voice/`. The
+Android system Text-to-Speech fallback may provide speech output when a matching
+voice is installed; it does not replace wake-word detection or Whisper.
 
-- “Aura” / “Hey Aura” wake-word detection with sherpa-onnx
-- Whisper Tiny multilingual speech recognition
-- Piper offline reply speech
-- encrypted profile, chat history, memory, notes and reminders
-- alarms, timers, calculator and supported Android phone commands
-- the deterministic AURA command and safety engine
+The included AURA Doctor checks model asset presence. See [setup](docs/SETUP.md)
+for the exact missing files and provisioning caveat.
 
 Internet is used only when current public data or an external service is needed:
 
@@ -77,17 +83,12 @@ No audio recording or transcript is written by the diagnostic marker.
 
 ## Voice note
 
-The package retains Piper `en_US-lessac-medium` because it is the same offline
-voice configured by the desktop AURA project. That bundled voice should not be
-mislabelled as male. If Piper cannot load, Android Text-to-Speech is used and AURA
-prefers an installed offline English male voice when the phone provides one.
-
-For a guaranteed offline male voice, run `Install-HFC-Male-Voice.ps1` on the
-Windows development computer before building. It backs up Lessac, downloads the
-official sherpa-onnx converted `en_US-hfc_male-medium` pack, validates its
-structure, installs the model/tokens/eSpeak data, and optionally runs the tests
-and debug build. This is a one-time build-time download; the installed Android
-app then speaks offline and needs no voice API.
+The ZIP includes Piper voice-name metadata, token text, and eSpeak data, but it
+does not include the Piper ONNX model. Metadata and tokens alone are not an
+installable voice. If the Piper model is absent, AURA's Android system
+Text-to-Speech path can provide speech when the device has a compatible voice
+installed. A guaranteed offline Piper voice requires a compatible model to be provisioned
+before building; no voice installer script is included in this archive.
 
 ## Zero-paid-cost telephone Butler (native SIM + self-hosted AURA AI VoIP)
 
@@ -128,8 +129,8 @@ the user.
    memory stay on the phone. The v0.13 upgrade script uses this mode. Uninstall
    only to recover from an incompatible legacy/mock package, after accepting
    that Android will erase that package's private data.
-2. For the requested male voice, right-click `Install-HFC-Male-Voice.ps1`,
-   choose **Run with PowerShell**, and allow it to finish.
+2. Review [the setup guide](docs/SETUP.md) and provision compatible speech
+   model files before expecting local wake-word, Whisper, or Piper operation.
 3. Open the `android` folder in Android Studio.
 4. Let Gradle Sync finish and select the physical arm64 Android phone.
 5. Run the debug build.
@@ -150,7 +151,7 @@ lines immediately following `Fatal signal 6`.
 
 ```text
 AURA-Butler-Android-Studio-v0.4.0-Native-Stable/
-├── android/                 Android Studio project and bundled models
+├── android/                 Android Studio source (speech-model weights not bundled)
 ├── docs/
 ├── CHANGELOG-0.4.md
 ├── PRIVACY.md

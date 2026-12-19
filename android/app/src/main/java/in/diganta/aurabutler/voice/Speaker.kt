@@ -10,7 +10,7 @@ import java.util.Locale
 
 /**
  * Fast UI speech using Android's installed English/Bengali/Hindi voices.
- * Piper remains an offline English fallback when Android TTS is unavailable.
+ * A provisioned Piper model remains an offline English fallback when Android TTS is unavailable.
  */
 class Speaker(context: Context) : TextToSpeech.OnInitListener {
     private val appContext = context.applicationContext

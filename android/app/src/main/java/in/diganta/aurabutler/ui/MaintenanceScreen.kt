@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import `in`.diganta.aurabutler.device.DeviceHealthManager
 import `in`.diganta.aurabutler.maintenance.AttachmentSafetyInspector
 import `in`.diganta.aurabutler.maintenance.CacheCleaner
+import `in`.diganta.aurabutler.maintenance.DeviceSecurityAudit
 import `in`.diganta.aurabutler.maintenance.DiagnosticReportWriter
 import `in`.diganta.aurabutler.maintenance.LinkSafetyChecker
 import `in`.diganta.aurabutler.maintenance.LinkSafetyMonitor
@@ -71,6 +72,8 @@ fun MaintenanceScreen(
     var autoThermal by remember { mutableStateOf(ThermalWorkloadGuard.isEnabled(context)) }
     var linkMonitor by remember { mutableStateOf(LinkSafetyMonitor.isEnabled(context)) }
     var cacheSize by remember { mutableStateOf(CacheCleaner.formatBytes(CacheCleaner.cacheBytes(context))) }
+    var securityScanRunning by remember { mutableStateOf(false) }
+    var securityScanReport by remember { mutableStateOf("") }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -117,7 +120,7 @@ fun MaintenanceScreen(
             title = { Text("Run the full AURA test suite?") },
             text = {
                 Text(
-                    "This checks phone permissions, local services, security indicators, storage, PDF-to-JPEG/PNG conversion and device health. It sends synthetic text, a generated test image, a synthetic document and synthetic notification text to configured and permitted providers. It also runs Image Studio with its selected provider. These live tests may use API quota or paid image credits; one diagnostic image is saved to Pictures/Butler. A short microphone probe is kept only in memory. No chat history, personal notification, document or photo is uploaded."
+                    "This checks phone permissions, local services, security indicators, storage, PDF conversion and device health. It sends synthetic text, a generated test image, a synthetic document page and synthetic notification text to configured and permitted providers. If configured, it also performs a real Qwen synthetic-photo edit, a FLUX image-generation request, a Page Elements document-layout request and a short Cosmos text-to-video request. These live tests can consume NVIDIA, DashScope or other provider quota/credits; generated images are saved to Pictures/Butler and the video to Movies/AURA. A short microphone probe is kept only in memory. No chat history, personal notification, document, photo or video is uploaded."
                 )
             },
             confirmButton = {
@@ -195,6 +198,52 @@ fun MaintenanceScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Manage notification access") }
                 Text("AURA warns about suspicious URLs; Android does not allow it to delete a WhatsApp message or guarantee a link is malware-free.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Card {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("🛡️ Installed Apps Security Scan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Scans all user-installed apps for risky permissions (SMS, call log, microphone, camera, location, overlay, install packages, contacts) and flags apps sideloaded from outside the Play Store. Does not inspect app contents — not an antivirus.", style = MaterialTheme.typography.bodySmall)
+                Button(
+                    onClick = {
+                        securityScanRunning = true
+                        securityScanReport = ""
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { DeviceSecurityAudit.scan(context) }
+                            val sb = StringBuilder()
+                            sb.append("📊 Apps scanned: ${result.appsScanned}\n")
+                            sb.append("🔴 Apps with risky permissions: ${result.findings.count { it.riskyPermissions.isNotEmpty() }}\n")
+                            sb.append("🟡 Sideloaded apps: ${result.findings.count { it.sideloaded }}\n")
+                            sb.append("♿ Accessibility services: ${result.accessibilityServices.joinToString(", ").ifBlank { "none" }}\n")
+                            sb.append("🔔 Notification listeners: ${result.notificationListeners.joinToString(", ").ifBlank { "none" }}\n\n")
+                            if (result.findings.isEmpty()) {
+                                sb.append("✅ No apps with granted risky permissions or sideloaded sources found.")
+                            } else {
+                                sb.append("⚠️ Findings:\n")
+                                result.findings.take(20).forEach { f ->
+                                    sb.append("• ${f.appName} (${f.packageName})\n")
+                                    if (f.riskyPermissions.isNotEmpty()) sb.append("  🔴 Permissions: ${f.riskyPermissions.joinToString(", ")}\n")
+                                    if (f.sideloaded) sb.append("  🟡 Sideloaded (not from Play Store)\n")
+                                    sb.append("\n")
+                                }
+                                if (result.findings.size > 20) sb.append("... and ${result.findings.size - 20} more.\n")
+                            }
+                            securityScanReport = sb.toString()
+                            securityScanRunning = false
+                        }
+                    },
+                    enabled = !securityScanRunning,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (securityScanRunning) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.height(18.dp))
+                        Text("  Scanning installed apps...")
+                    } else Text("Run Security Scan Now")
+                }
+                if (securityScanReport.isNotBlank()) {
+                    SelectionContainer { Text(securityScanReport, style = MaterialTheme.typography.bodySmall) }
+                }
             }
         }
 

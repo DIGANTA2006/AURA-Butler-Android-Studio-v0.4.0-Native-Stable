@@ -15,40 +15,43 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Private Gemma 3 4B vision client for the owner's Modal endpoint. */
+/** Private vision client for a custom OpenAI-compatible endpoint (e.g., self-hosted Gemma/Qwen). */
 class PrivateVisionProvider {
     suspend fun analyzeImage(
         imageBytes: ByteArray,
         mimeType: String,
         prompt: String,
-        settings: ButlerSettings
+        settings: ButlerSettings,
+        modelRoutingStore: ModelRoutingKeyStore? = null
     ): String = withContext(Dispatchers.IO) {
         val cloudAllowed = settings.aiEnabled && settings.operatingMode != OperatingMode.DEVICE_ONLY
         val nvidiaReady = cloudAllowed && NvidiaRules.isTaskApiReady(settings)
-        val modalReady = cloudAllowed && settings.privateVisionEnabled &&
+        val customReady = cloudAllowed && settings.privateVisionEnabled &&
             settings.localAiApiKey.isNotBlank() &&
             settings.privateVisionEndpoint.isNotBlank()
         if (nvidiaReady) {
             try {
-                return@withContext NvidiaVisionClient.analyze(imageBytes, mimeType, prompt, settings)
+                return@withContext NvidiaVisionClient.analyze(
+                    imageBytes, mimeType, prompt, settings, modelRoutingStore
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                if (!modalReady) throw error
-                // The existing private Gemma endpoint remains a fallback if NVIDIA vision is
+                if (!customReady) throw error
+                // The custom vision endpoint remains a fallback if NVIDIA vision is
                 // absent from this key's live catalogue or its endpoint is temporarily down.
             }
         }
-        check(modalReady) {
+        check(customReady) {
             if (settings.operatingMode == OperatingMode.DEVICE_ONLY || !settings.aiEnabled) {
-                "Cloud AI is disabled. Enable cloud AI or select a local vision model."
+                "Cloud AI is disabled. Enable cloud AI or select a custom vision model."
             } else {
-                "Select Automatic or NVIDIA AI and add the NVIDIA key, or enable private Gemma vision with its cloud token."
+                "Select Automatic or NVIDIA AI and add the NVIDIA key, or enable custom vision with its endpoint and token."
             }
         }
         require(imageBytes.isNotEmpty()) { "The selected image was empty." }
         require(imageBytes.size <= MAX_INLINE_IMAGE_BYTES) {
-            "The prepared image is too large for private Gemma analysis."
+            "The prepared image is too large for OpenAI-compatible vision analysis."
         }
 
         val endpoint = SafeEndpointValidator.normalizeOrDefault(
@@ -171,8 +174,7 @@ class PrivateVisionProvider {
 
     companion object {
         const val DEFAULT_MODEL = "google/gemma-3-4b-it"
-        const val DEFAULT_ENDPOINT =
-            "https://diganta2006--aura-dual-model-server-gemmavision-web.modal.run/v1/chat/completions"
+        const val DEFAULT_ENDPOINT = ""
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 90_000
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024

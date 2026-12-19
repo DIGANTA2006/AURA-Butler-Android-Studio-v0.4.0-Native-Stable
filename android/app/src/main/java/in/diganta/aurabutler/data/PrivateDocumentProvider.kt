@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Sends an explicitly selected document only to the owner's private Qwen endpoint. */
+/** Sends an explicitly selected document only to the owner's OpenAI-compatible endpoint. */
 class PrivateDocumentProvider {
     data class Result(
         val answer: String,
@@ -29,7 +29,7 @@ class PrivateDocumentProvider {
         settings: ButlerSettings
     ): Result = withContext(Dispatchers.IO) {
         check(settings.aiEnabled && settings.localAiEnabled && settings.localAiApiKey.isNotBlank()) {
-            "Enable private Qwen and add your AURA cloud token before analyzing documents."
+            "Enable OpenAI-compatible endpoint and add your API token before analyzing documents."
         }
         require(document.bytes.size <= DocumentInputReader.MAX_BYTES)
         val endpoint = documentEndpoint(settings)

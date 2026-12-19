@@ -41,11 +41,18 @@ import `in`.diganta.aurabutler.data.NvidiaVisionClient
 import `in`.diganta.aurabutler.data.OpenAiCompatibleProvider
 import `in`.diganta.aurabutler.data.PrivateVisionProvider
 import `in`.diganta.aurabutler.data.SecureStore
+import `in`.diganta.aurabutler.data.EncryptedPrefsRecovery
+import `in`.diganta.aurabutler.data.NvidiaTranslationProvider
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
 import `in`.diganta.aurabutler.device.DeviceHealthManager
 import `in`.diganta.aurabutler.document.DocumentInputReader
 import `in`.diganta.aurabutler.files.FileTools
 import `in`.diganta.aurabutler.image.ImageGenerator
 import `in`.diganta.aurabutler.image.ImageRequest
+import `in`.diganta.aurabutler.image.NvidiaCosmosVideoClient
+import `in`.diganta.aurabutler.data.NemotronPageElementsClient
+import `in`.diganta.aurabutler.image.ImageEditRequest
+import `in`.diganta.aurabutler.image.ImageEditProvider
 import `in`.diganta.aurabutler.image.ImageSettings
 import `in`.diganta.aurabutler.model.ConversationContext
 import `in`.diganta.aurabutler.runtime.OperatingMode
@@ -72,6 +79,9 @@ object MaintenanceDiagnostics {
         lines += "App: ${app.packageName}"
         lines += "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
         lines += ""
+        EncryptedPrefsRecovery.currentWarnings().forEach { warning ->
+            lines += "WARN | Encrypted preference recovery | ${safeError(IOException(warning))}"
+        }
 
         val connectivity = app.getSystemService(ConnectivityManager::class.java)
         val network = connectivity?.activeNetwork
@@ -90,7 +100,7 @@ object MaintenanceDiagnostics {
         if (micGranted && wakeBeforeMicrophoneProbe.active) {
             lines += "SKIPPED | Microphone hardware probe | AURA wake-word service is already using the microphone; stopping it just for diagnostics would interrupt your setup."
         } else if (micGranted) {
-            lines += microphoneProbe()
+            lines += microphoneProbe(app)
         }
         val notificationAccess = NotificationAccessState.isGranted(app)
         lines += if (notificationAccess) "PASS | Notification access | AURA's notification listener is enabled." else "WARN | Notification access | Enable AURA in Android Notification Access settings for notification/link monitoring."
@@ -230,8 +240,8 @@ object MaintenanceDiagnostics {
         }
 
         if (settings.localAiEnabled && settings.localAiApiKey.isNotBlank()) {
-            test("Private Qwen chat") { OpenAiCompatibleProvider().answer(prompt, conversation) }
-        } else results += "SKIPPED | Private Qwen chat | Endpoint/token not configured."
+            test("OpenAI-compatible chat") { OpenAiCompatibleProvider().answer(prompt, conversation) }
+        } else results += "SKIPPED | OpenAI-compatible chat | Endpoint/token not configured."
 
         if (settings.geminiApiKey.isNotBlank() && HybridAiProvider.publicProviderAllowed(settings, HybridAiProvider.PROVIDER_GEMINI)) {
             test("Gemini chat") { GeminiAiProvider().answer(prompt, conversation) }
@@ -241,9 +251,10 @@ object MaintenanceDiagnostics {
             test("Groq chat") { GroqAiProvider().answer(prompt, conversation) }
         } else results += "SKIPPED | Groq chat | Not configured or public-provider consent is off."
 
-        if (NvidiaRules.isChatReady(settings)) {
-            test("NVIDIA Nemotron chat") { NvidiaAiProvider().answer(prompt, conversation) }
-        } else results += "SKIPPED | NVIDIA chat | Not configured for the selected provider route."
+        if (NvidiaRules.isTaskApiReady(settings)) {
+            val modelRoutingStore = ModelRoutingKeyStore(context.applicationContext)
+            test("NVIDIA Nemotron chat") { NvidiaAiProvider(modelRoutingStore).answer(prompt, conversation) }
+        } else results += "SKIPPED | NVIDIA chat | Main NVIDIA key is blank, cloud AI is disabled, or Device-only mode is active."
 
         results.joinToString("\n")
     }
@@ -282,6 +293,20 @@ object MaintenanceDiagnostics {
             }
         }
 
+        val routingKeys = ModelRoutingKeyStore(app)
+        val rivaKey = ModelRoutingKeyStore.resolveKey(routingKeys.rivaTranslateApiKey, settings.nvidiaApiKey)
+        if (settings.aiEnabled && settings.operatingMode != OperatingMode.DEVICE_ONLY && rivaKey.isNotBlank()) {
+            test("NVIDIA Riva Translate 4B (English to Hindi)", 90_000L) {
+                NvidiaTranslationProvider().translateIfRequested(
+                    message = "Translate from English to Hindi: Good morning. This is an AURA connection test.",
+                    context = ConversationContext.empty(settings),
+                    apiKeyOverride = rivaKey
+                ) ?: throw IOException("Riva did not return a translation for the supported English-to-Hindi test.")
+            }
+        } else {
+            results += "SKIPPED | NVIDIA Riva Translate | No Riva/main NVIDIA key, cloud AI is disabled, or Device-only mode is active. Bengali is not a supported Riva language."
+        }
+
         if (DeepResearchProvider.isConfigured(settings)) {
             test("Private research gateway", 150_000L) {
                 val result = DeepResearchProvider().research(
@@ -296,7 +321,7 @@ object MaintenanceDiagnostics {
         }
 
         if (settings.aiEnabled && settings.localAiEnabled && settings.localAiApiKey.isNotBlank()) {
-            test("Private Qwen document endpoint", 100_000L) {
+            test("OpenAI-compatible document endpoint", 100_000L) {
                 val document = DocumentInputReader.PreparedDocument(
                     displayName = "AURA_Diagnostics_Synthetic.txt",
                     mimeType = "text/plain",
@@ -310,7 +335,7 @@ object MaintenanceDiagnostics {
                 response.answer
             }
         } else {
-            results += "SKIPPED | Private Qwen document endpoint | Private Qwen is not fully enabled/configured."
+            results += "SKIPPED | OpenAI-compatible document endpoint | OpenAI-compatible is not fully enabled/configured."
         }
 
         if (
@@ -356,7 +381,7 @@ object MaintenanceDiagnostics {
                 val generated = ImageGenerator.generate(
                     context = app,
                     settings = imageSettings,
-                    nvidiaKey = secureSettings.nvidiaApiKey,
+                    nvidiaKey = ModelRoutingKeyStore.resolveKey(routingKeys.fluxApiKey, secureSettings.nvidiaApiKey),
                     request = ImageRequest(
                         prompt = "A clean minimal flat illustration of a blue square with large readable white text AURA TEST, plain light background, no extra words.",
                         width = 1024,
@@ -371,6 +396,58 @@ object MaintenanceDiagnostics {
             }
         } else {
             results += "SKIPPED | Image Studio generation | Cloud AI is disabled or Device-only mode is active."
+        }
+
+        val imageSettings = ImageSettings(app)
+        if (settings.aiEnabled && settings.operatingMode != OperatingMode.DEVICE_ONLY && routingKeys.qwenEditApiKey.isNotBlank()) {
+            test("Qwen Image Edit (synthetic photo)", 240_000L) {
+                val source = createSyntheticVisionImage()
+                val edited = ImageGenerator.edit(
+                    context = app,
+                    settings = imageSettings,
+                    geminiKey = "",
+                    routingKeys = routingKeys,
+                    request = ImageEditRequest(
+                        prompt = "Keep the composition and replace the blue background with pale green. Preserve the text AURA TEST clearly.",
+                        sourceBytes = source,
+                        sourceMime = "image/png",
+                        width = 640,
+                        height = 480
+                    ),
+                    choice = ImageEditProvider.QWEN
+                )
+                "${edited.providerLabel}; saved to ${edited.savedTo}; ${edited.bytes.size} bytes"
+            }
+        } else {
+            results += "SKIPPED | Qwen Image Edit | No DashScope/self-hosted Qwen key, cloud AI disabled, or Device-only mode active. NVIDIA key alone does not authenticate this endpoint."
+        }
+
+        val pageKey = ModelRoutingKeyStore.resolveKey(routingKeys.pageElementsApiKey, settings.nvidiaApiKey)
+        if (settings.aiEnabled && settings.operatingMode != OperatingMode.DEVICE_ONLY && pageKey.isNotBlank()) {
+            test("Nemotron Page Elements v3 (synthetic document)", 120_000L) {
+                val layout = NemotronPageElementsClient.detect(
+                    nvidiaKey = pageKey,
+                    imageBytes = createSyntheticDocumentPage(),
+                    mimeType = "image/png",
+                    endpoint = routingKeys.pageElementsEndpoint
+                )
+                layout.summary
+            }
+        } else {
+            results += "SKIPPED | Nemotron Page Elements v3 | No model-specific or main NVIDIA key, cloud AI disabled, or Device-only mode active."
+        }
+
+        val cosmosKey = ModelRoutingKeyStore.resolveKey(routingKeys.cosmosApiKey, settings.nvidiaApiKey)
+        if (settings.aiEnabled && settings.operatingMode != OperatingMode.DEVICE_ONLY && cosmosKey.isNotBlank()) {
+            test("Cosmos3 Nano text-to-video", 360_000L) {
+                NvidiaCosmosVideoClient.generateAndSave(
+                    context = app,
+                    apiKey = cosmosKey,
+                    prompt = "A short clean animation of a small blue geometric assistant icon appearing on a white desk. No text, logos, people or sensitive content."
+                )
+            }
+        } else {
+            results += "SKIPPED | Cosmos3 Nano video generation | No Cosmos-specific or main NVIDIA key, cloud AI disabled, or Device-only mode active."
         }
 
         results.joinToString("\n")
@@ -404,7 +481,7 @@ object MaintenanceDiagnostics {
         }
 
         if (settings.privateVisionEnabled && settings.localAiApiKey.isNotBlank()) {
-            test("Private Gemma vision") {
+            test("OpenAI-compatible vision vision") {
                 PrivateVisionProvider().analyzeImage(
                     imageBytes = bytes,
                     mimeType = "image/png",
@@ -412,15 +489,17 @@ object MaintenanceDiagnostics {
                     settings = settings.copy(nvidiaApiKey = "")
                 )
             }
-        } else results += "SKIPPED | Private Gemma vision | Private endpoint/token is not configured."
+        } else results += "SKIPPED | OpenAI-compatible vision vision | Private endpoint/token is not configured."
 
         if (NvidiaRules.isTaskApiReady(settings)) {
+            val modelRoutingStore = ModelRoutingKeyStore(context.applicationContext)
             test("NVIDIA vision") {
                 NvidiaVisionClient.analyze(
                     bytes,
                     "image/png",
                     "Read the short label in this synthetic test image and describe its background colour.",
-                    settings
+                    settings,
+                    modelRoutingStore
                 )
             }
         } else results += "SKIPPED | NVIDIA vision | NVIDIA key or cloud permission is unavailable."
@@ -453,7 +532,14 @@ object MaintenanceDiagnostics {
         results.joinToString("\n")
     }
 
-    private fun microphoneProbe(): String {
+    private fun microphoneProbe(context: Context): String {
+        // Explicit permission check to satisfy lint and handle revoked permissions at runtime
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return "SKIPPED | Microphone hardware | RECORD_AUDIO permission is not granted."
+        }
+
         val sampleRate = 16_000
         val minimum = AudioRecord.getMinBufferSize(
             sampleRate,
@@ -580,6 +666,27 @@ object MaintenanceDiagnostics {
         }
     }
 
+    private fun createSyntheticDocumentPage(): ByteArray {
+        val bitmap = Bitmap.createBitmap(720, 960, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 44f; isFakeBoldText = true }
+            val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; textSize = 25f }
+            val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.LTGRAY; strokeWidth = 2f }
+            canvas.drawText("AURA TEST DOCUMENT", 48f, 92f, title)
+            canvas.drawText("Synthetic page for connection diagnostics", 48f, 148f, body)
+            canvas.drawText("Section 1: Endpoint verification", 48f, 230f, body)
+            for (y in 300..760 step 56) canvas.drawLine(48f, y.toFloat(), 672f, y.toFloat(), rule)
+            canvas.drawText("Reference: AURA-DIAGNOSTIC-OK", 48f, 850f, body)
+            val output = java.io.ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+            return output.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun createSyntheticVisionImage(): ByteArray {
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
         try {
@@ -600,11 +707,11 @@ object MaintenanceDiagnostics {
     }
 
     private fun providerConfigurationLines(settings: `in`.diganta.aurabutler.model.ButlerSettings): List<String> = buildList {
-        add(if (settings.localAiEnabled && settings.localAiApiKey.isNotBlank()) "INFO | Private Qwen | Enabled/configured; live test is separate." else "SKIPPED | Private Qwen | Not fully configured.")
+        add(if (settings.localAiEnabled && settings.localAiApiKey.isNotBlank()) "INFO | OpenAI-compatible | Enabled/configured; live test is separate." else "SKIPPED | OpenAI-compatible | Not fully configured.")
         add(if (settings.geminiApiKey.isNotBlank()) "INFO | Gemini | API key configured; privacy consent and live connectivity are checked separately." else "SKIPPED | Gemini | API key is blank.")
         add(if (settings.groqApiKey.isNotBlank()) "INFO | Groq | API key configured; privacy consent and live connectivity are checked separately." else "SKIPPED | Groq | API key is blank.")
         add(if (settings.nvidiaApiKey.isNotBlank()) "INFO | NVIDIA | API key configured; model availability is checked by the live test." else "SKIPPED | NVIDIA | API key is blank.")
-        add(if (settings.privateVisionEnabled && settings.localAiApiKey.isNotBlank()) "INFO | Private Gemma vision | Enabled/configured." else "SKIPPED | Private Gemma vision | Not fully configured.")
+        add(if (settings.privateVisionEnabled && settings.localAiApiKey.isNotBlank()) "INFO | OpenAI-compatible vision vision | Enabled/configured." else "SKIPPED | OpenAI-compatible vision vision | Not fully configured.")
     }
 
     private fun formatBytes(bytes: Long): String = when {

@@ -87,6 +87,12 @@ android {
     androidResources {
         noCompress += listOf("onnx", "model")
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin {
@@ -114,10 +120,10 @@ dependencies {
     implementation("io.github.webrtc-sdk:android:150.7871.08")
     implementation("com.squareup.okhttp3:okhttp:5.4.0")
     implementation("com.google.code.gson:gson:2.11.0")
-    implementation(files("libs/sherpa-onnx-v1.13.4.aar"))
+    implementation("com.github.k2-fsa:sherpa-onnx:1.13.4")
 
-    // Room database - 2.7.0-beta01 with explicit kotlinx-metadata-jvm for Kotlin 2.2+ compatibility
-    val roomVersion = "2.7.0-beta01"
+    // Room database - 2.7.0-rc01 for Kotlin 2.2+ compatibility
+    val roomVersion = "2.7.0-rc01"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     kapt("androidx.room:room-compiler:$roomVersion")
@@ -125,10 +131,10 @@ dependencies {
     // Explicitly declare newer kotlinx-metadata-jvm for kapt to override bundled version
     kapt("org.jetbrains.kotlinx:kotlinx-metadata-jvm:0.8.0")
 
-    // DataStore Preferences (coroutines) - use 1.1.1
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
-    // DataStore Preferences RxJava3
-    implementation("androidx.datastore:datastore-preferences-rxjava3:1.1.1")
+    // DataStore Preferences - 1.1.1 includes coroutine fixes and is stable
+    val datastoreVersion = "1.1.1"
+    implementation("androidx.datastore:datastore-preferences:$datastoreVersion")
+    implementation("androidx.datastore:datastore-preferences-core:$datastoreVersion")
     implementation("io.reactivex.rxjava3:rxjava:3.1.8")
 
     implementation("androidx.compose.ui:ui")
@@ -140,7 +146,13 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
+    // Test dependencies
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+    testImplementation("org.junit.jupiter:junit-jupiter-api:5.10.2")
+    // Robolectric for Android API access in unit tests
+    testImplementation("org.robolectric:robolectric:4.11.1")
 
     androidTestImplementation("androidx.test:core:1.7.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
@@ -155,3 +167,14 @@ configurations.all {
         force("com.squareup.okhttp3:okhttp-android:5.4.0")
     }
 }
+
+// Workaround for Kotlin 2.2+ "DANGLING MODIFIER" kapt bug:
+ // Add compiler flag to skip metadata version check that triggers the bug in test sources.
+ // This is safer than disabling kapt entirely, which would break Room/Dagger in tests.
+ tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile::class.java).configureEach {
+     if (name.contains("Test")) {
+         compilerOptions {
+             freeCompilerArgs.add("-Xskip-metadata-version-check")
+         }
+     }
+ }

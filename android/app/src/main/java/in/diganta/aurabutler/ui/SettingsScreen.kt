@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.Fastfood
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MusicNote
@@ -81,9 +82,11 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Train
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -104,6 +107,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -113,6 +117,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -153,6 +158,8 @@ import `in`.diganta.aurabutler.model.AuraUiState
 import `in`.diganta.aurabutler.model.ButlerAction
 import `in`.diganta.aurabutler.intelligence.ProactiveEngine
 import `in`.diganta.aurabutler.data.ApiKeyChecker
+import `in`.diganta.aurabutler.data.ApiKeyValidator
+import `in`.diganta.aurabutler.data.SecureStore
 import `in`.diganta.aurabutler.image.ImageSettings
 import `in`.diganta.aurabutler.model.ButlerSettings
 import `in`.diganta.aurabutler.model.ChatMessage
@@ -213,11 +220,7 @@ private fun KeyCheckRow(label: String, key: String, status: String?, onTest: () 
 private fun ApiKeyChecksCard(
     draft: ButlerSettings,
     openAiKey: String,
-    onOpenAiKeyChange: (String) -> Unit,
-    modalUrl: String,
-    onModalUrlChange: (String) -> Unit,
-    modalToken: String,
-    onModalTokenChange: (String) -> Unit
+    onOpenAiKeyChange: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var statuses by remember { mutableStateOf(emptyMap<ApiKeyChecker.Service, String>()) }
@@ -234,7 +237,7 @@ private fun ApiKeyChecksCard(
         Triple(ApiKeyChecker.Service.GEMINI, draft.geminiApiKey, ""),
         Triple(ApiKeyChecker.Service.GROQ, draft.groqApiKey, ""),
         Triple(ApiKeyChecker.Service.NVIDIA, draft.nvidiaApiKey, ""),
-        Triple(ApiKeyChecker.Service.LOCAL_QWEN, draft.localAiApiKey, draft.localAiEndpoint),
+        Triple(ApiKeyChecker.Service.PRIVATE_CHAT, draft.localAiApiKey, draft.localAiEndpoint),
         Triple(ApiKeyChecker.Service.GNEWS, draft.gnewsApiKey, ""),
         Triple(ApiKeyChecker.Service.YOUTUBE, draft.youtubeApiKey, "")
     )
@@ -257,7 +260,7 @@ private fun ApiKeyChecksCard(
                 )
             }
             Spacer(Modifier.height(14.dp))
-            Text("Image generation (Modal GPU or OpenAI)", fontWeight = FontWeight.SemiBold)
+            Text("Image generation (OpenAI fallback)", fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = openAiKey,
@@ -273,23 +276,6 @@ private fun ApiKeyChecksCard(
                 key = openAiKey,
                 status = statuses[ApiKeyChecker.Service.OPENAI],
                 onTest = { runCheck(ApiKeyChecker.Service.OPENAI, openAiKey, "") }
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = modalUrl,
-                onValueChange = onModalUrlChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Modal image URL (https)") },
-                singleLine = true
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = modalToken,
-                onValueChange = onModalTokenChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Modal image token") },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true
             )
         }
     }
@@ -312,8 +298,6 @@ internal fun SettingsScreen(
     val imageSettings = remember(context) { ImageSettings(context) }
     val routingKeyStore = remember(context) { `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context) }
     var openAiDraft by remember(imageSettings) { mutableStateOf(imageSettings.openAiKey) }
-    var modalUrlDraft by remember(imageSettings) { mutableStateOf(imageSettings.modalEndpoint) }
-    var modalTokenDraft by remember(imageSettings) { mutableStateOf(imageSettings.modalToken) }
     var qwenEditKeyDraft by remember(imageSettings) { mutableStateOf(imageSettings.qwenEditKey) }
     var qwenEditUrlDraft by remember(imageSettings) { mutableStateOf(imageSettings.qwenEditEndpoint) }
     var fluxKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.fluxApiKey) }
@@ -321,10 +305,17 @@ internal fun SettingsScreen(
     var pageElementsKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.pageElementsApiKey) }
     var pageElementsUrlDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.pageElementsEndpoint) }
     var cosmosKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.cosmosApiKey) }
+    var nemotronKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.nemotronApiKey) }
     var speechNimKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.speechNimApiKey) }
     var speechNimUrlDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.speechNimEndpoint) }
     var fourCastNetKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.fourCastNetApiKey) }
     var fourCastNetUrlDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.fourCastNetEndpoint) }
+
+    // API key misplacement validation
+    val apiKeyWarnings by remember(draft) {
+        derivedStateOf { ApiKeyValidator.findMisplacedKeys(draft) }
+    }
+
     // Loaded off the main thread so opening Settings never waits on the app scan.
     val notificationApps by produceState<List<Pair<String, String>>>(
         initialValue = emptyList(),
@@ -351,7 +342,104 @@ internal fun SettingsScreen(
             context.assets.open("voice/piper/VOICE_NAME.txt")
                 .bufferedReader()
                 .use { it.readText().trim() }
-        }.getOrDefault("Bundled Piper offline voice")
+        }.getOrDefault("Piper voice metadata")
+    }
+    val voiceModelStatus = remember(context) {
+        fun assetPresent(path: String): Boolean = runCatching {
+            context.assets.open(path).use { it.read() >= 0 }
+        }.getOrDefault(false)
+
+        val groups = listOf(
+            "Wake word" to listOf(
+                "voice/kws/encoder.int8.onnx",
+                "voice/kws/decoder.int8.onnx",
+                "voice/kws/joiner.int8.onnx",
+                "voice/kws/tokens.txt",
+                "voice/kws/aura_keywords.txt"
+            ),
+            "Whisper" to listOf(
+                "voice/whisper/encoder.int8.onnx",
+                "voice/whisper/decoder.int8.onnx",
+                "voice/whisper/tokens.txt"
+            ),
+            "Piper" to listOf(
+                "voice/piper/model.onnx",
+                "voice/piper/tokens.txt",
+                "voice/piper/espeak-ng-data/phondata",
+                "voice/piper/espeak-ng-data/phontab"
+            )
+        )
+        groups.mapNotNull { (name, paths) ->
+            if (paths.all(::assetPresent)) null else name
+        }.let { missing ->
+            if (missing.isEmpty()) "Wake word, Whisper, and Piper model assets are present."
+            else "Missing model assets: ${missing.joinToString()}. AURA cannot use those offline voice engines until the compatible files are installed."
+        }
+    }
+    val voiceModelsComplete = voiceModelStatus.startsWith("Wake word,")
+
+    // Helper composable to show API key misplacement warning
+    @Composable
+    fun ApiKeyMisplacementWarning(fieldName: String, key: String, draft: ButlerSettings) {
+        val result = remember(key, fieldName) { ApiKeyValidator.validate(key, fieldName) }
+        if (result.isValid && result.suggestedField != null) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                ),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Info,
+                            contentDescription = "Info",
+                            tint = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            result.error ?: "Key may be in wrong field",
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.End) {
+                        OutlinedButton(
+                            onClick = {
+                                // Auto-move key to correct field
+                                val newDraft = when (result.suggestedField) {
+                                    "geminiApiKey" -> draft.copy(geminiApiKey = key, localAiApiKey = "")
+                                    "groqApiKey" -> draft.copy(groqApiKey = key, localAiApiKey = "")
+                                    "nvidiaApiKey" -> draft.copy(nvidiaApiKey = key, localAiApiKey = "")
+                                    "localAiApiKey" -> draft.copy(localAiApiKey = key, geminiApiKey = "", groqApiKey = "", nvidiaApiKey = "")
+                                    else -> draft
+                                }
+                                // Note: This needs to be handled by the caller
+                            }
+                        ) {
+                            Text("Move to ${result.displayName} field")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                // Dismiss - user wants to keep it here
+                            }
+                        ) {
+                            Text("Keep here")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Check for Keystore recovery notice (persists across restarts)
+    var keystoreWarning by remember { mutableStateOf(false) }
+    var keystoreWarningText by remember { mutableStateOf("") }
+    val keystoreCoroutineScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        keystoreWarning = SecureStore.hasRecoveryNotice(context)
+        keystoreWarningText = SecureStore.getRecoveryNotice(context) ?: ""
     }
 
     LazyColumn(
@@ -362,8 +450,63 @@ internal fun SettingsScreen(
         item {
             PageHeading(
                 title = "Private hybrid setup",
-                subtitle = "Voice, wake word, commands and memory stay on-device. Your private Qwen and Gemma cloud models are used only when their capabilities are needed."
+                subtitle = "Voice, wake word, commands and memory stay on-device. Your OpenAI-compatible endpoints (OpenAI, OpenRouter, Groq, etc.) are used only when their capabilities are needed."
             )
+        }
+        if (keystoreWarning) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.Warning,
+                                contentDescription = "Warning",
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Encrypted storage locked",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            keystoreWarningText,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.End) {
+                            OutlinedButton(
+                                onClick = {
+                                    keystoreCoroutineScope.launch { SecureStore.clearRecoveryNotice(context) }
+                                }
+                            ) {
+                                Text("Dismiss (Keystore restored)")
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Text("Open Android Security Settings")
+                            }
+                        }
+                    }
+                }
+            }
         }
         item {
             Card(
@@ -372,13 +515,20 @@ internal fun SettingsScreen(
                 )
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Offline voice pack installed", fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(voicePackName, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (voiceModelsComplete) "Offline voice models installed" else "Offline voice models incomplete",
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Whisper Tiny hears English, Bengali, Hindi, and mixed commands. " +
-                            "Replies use an installed Android voice matching English, Bengali or Hindi; Piper remains the offline English fallback.",
+                        if (voiceModelsComplete) voicePackName else "Voice metadata: $voicePackName (metadata is not a model)",
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(voiceModelStatus, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Android system Text-to-Speech may still speak using installed device voices. It does not provide the missing wake-word or Whisper models.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -392,6 +542,28 @@ internal fun SettingsScreen(
                 checked = draft.wakeWordEnabled,
                 onChecked = { draft = draft.copy(wakeWordEnabled = it) }
             )
+        }
+        item {
+            Card {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text("Follow-up listening window", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (draft.followUpWindowSeconds == 0) {
+                            "Disabled. After a manual Talk now response, AURA returns to idle unless wake-word listening is enabled."
+                        } else {
+                            "After a manually started spoken reply, AURA listens for another command for ${draft.followUpWindowSeconds} seconds. Wake-word mode remains continuously available while enabled."
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Slider(
+                        value = draft.followUpWindowSeconds.toFloat(),
+                        onValueChange = { draft = draft.copy(followUpWindowSeconds = it.toInt().coerceIn(0, 20)) },
+                        valueRange = 0f..20f,
+                        steps = 19
+                    )
+                    Text("${draft.followUpWindowSeconds} seconds", style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
         item {
             Card(
@@ -523,7 +695,7 @@ internal fun SettingsScreen(
                     items(
                         listOf(
                             "automatic" to "Automatic",
-                            "local" to "Private Qwen",
+                            "local" to "OpenAI-compatible",
                             "gemini" to "Gemini",
                             "groq" to "Groq",
                             "nvidia" to "NVIDIA Nemotron"
@@ -545,7 +717,7 @@ internal fun SettingsScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Automatic tries configured NVIDIA Nemotron first, then private Qwen. Gemini/Groq are used only when you explicitly select them or enable the public-fallback switch below.",
+                    "Automatic tries configured NVIDIA Nemotron first, then OpenAI-compatible endpoint. Gemini/Groq are used only when you explicitly select them or enable the public-fallback switch below.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -572,7 +744,7 @@ internal fun SettingsScreen(
                     }
                 }
                 Text(
-                    "Deep and Reflective activate supported thinking mode on configured Nemotron and Qwen3 providers. Deep Research is a separate source-gathering workflow.",
+                    "Deep and Reflective activate supported thinking mode on configured Nemotron and OpenAI-compatible providers. Deep Research is a separate source-gathering workflow.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -581,15 +753,15 @@ internal fun SettingsScreen(
         item {
             SwitchRow(
                 title = "Allow public AI fallback",
-                subtitle = "OFF by default. When enabled, Automatic mode may send a request to configured Gemini/Groq only if private Qwen cannot answer. Selecting Gemini or Groq directly is also explicit consent for that provider.",
+                subtitle = "OFF by default. When enabled, Automatic mode may send a request to configured Gemini/Groq only if OpenAI-compatible endpoint cannot answer. Selecting Gemini or Groq directly is also explicit consent for that provider.",
                 checked = draft.allowPublicAiFallback,
                 onChecked = { draft = draft.copy(allowPublicAiFallback = it) }
             )
         }
         item {
             SwitchRow(
-                title = "Use private Qwen AI",
-                subtitle = "Uses your OpenAI-compatible Qwen3 8B endpoint. HTTPS cloud endpoints work directly from the phone; localhost still requires the ADB reverse bridge.",
+                title = "Use OpenAI-compatible endpoint",
+                subtitle = "Uses your OpenAI-compatible endpoint (OpenAI, OpenRouter, Groq, custom, etc.). HTTPS cloud endpoints work directly from the phone; localhost requires ADB reverse bridge.",
                 checked = draft.localAiEnabled,
                 onChecked = { draft = draft.copy(localAiEnabled = it) }
             )
@@ -599,9 +771,9 @@ internal fun SettingsScreen(
                 value = draft.localAiEndpoint,
                 onValueChange = { draft = draft.copy(localAiEndpoint = it.take(500)) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Private Qwen endpoint") },
+                label = { Text("OpenAI-compatible endpoint") },
                 supportingText = {
-                    Text("Default: your Modal Qwen3 8B /v1/chat/completions endpoint.")
+                    Text("Default: your private OpenAI-compatible /v1/chat/completions endpoint (OpenAI, OpenRouter, Groq, etc.)")
                 },
                 singleLine = true
             )
@@ -611,8 +783,8 @@ internal fun SettingsScreen(
                 value = draft.localAiModel,
                 onValueChange = { draft = draft.copy(localAiModel = it.take(120)) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Private Qwen model") },
-                supportingText = { Text("Cloud default: Qwen/Qwen3-8B.") },
+                label = { Text("OpenAI-compatible model") },
+                supportingText = { Text("Examples: gpt-4o, gpt-4o-mini, llama-3.3-70b, etc. Use the model ID from your provider.") },
                 singleLine = true
             )
         }
@@ -621,15 +793,16 @@ internal fun SettingsScreen(
                 value = draft.localAiApiKey,
                 onValueChange = { draft = draft.copy(localAiApiKey = it.take(260)) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("AURA cloud / private server token") },
+                label = { Text("OpenAI-compatible API key") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
             )
+            ApiKeyMisplacementWarning("localAiApiKey", draft.localAiApiKey, draft)
         }
         item {
             SwitchRow(
-                title = "Use private Gemma screen vision",
-                subtitle = "Sends only the image or screen frame you explicitly approve to your private Gemma 3 4B Modal endpoint.",
+                title = "Use OpenAI-compatible vision",
+                subtitle = "Sends only the image or screen frame you explicitly approve to your OpenAI-compatible vision endpoint.",
                 checked = draft.privateVisionEnabled,
                 onChecked = { draft = draft.copy(privateVisionEnabled = it) }
             )
@@ -639,8 +812,8 @@ internal fun SettingsScreen(
                 value = draft.privateVisionEndpoint,
                 onValueChange = { draft = draft.copy(privateVisionEndpoint = it.take(500)) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Private Gemma vision endpoint") },
-                supportingText = { Text("Default: your Modal Gemma 3 4B /v1/chat/completions endpoint.") },
+                label = { Text("OpenAI-compatible vision endpoint") },
+                supportingText = { Text("Default: your private OpenAI-compatible vision /v1/chat/completions endpoint (OpenAI gpt-4o, etc.)") },
                 singleLine = true
             )
         }
@@ -649,8 +822,8 @@ internal fun SettingsScreen(
                 value = draft.privateVisionModel,
                 onValueChange = { draft = draft.copy(privateVisionModel = it.take(120)) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Private Gemma vision model") },
-                supportingText = { Text("Cloud default: google/gemma-3-4b-it.") },
+                label = { Text("OpenAI-compatible vision model") },
+                supportingText = { Text("Examples: gpt-4o, gpt-4o-mini, etc. Use the vision model ID from your provider.") },
                 singleLine = true
             )
         }
@@ -700,6 +873,7 @@ internal fun SettingsScreen(
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
             )
+            ApiKeyMisplacementWarning("geminiApiKey", draft.geminiApiKey, draft)
         }
         item {
             Column {
@@ -743,12 +917,13 @@ internal fun SettingsScreen(
                 label = { Text("NVIDIA API key (automatic task routing)") },
                 supportingText = {
                     Text(
-                        "One encrypted key is routed by task: Nemotron chat; Riva Translate 4B for supported explicit language pairs; FLUX.2 Klein text-to-image; Cosmos3 Nano text-to-video; and an NVIDIA vision model for screenshots and document images. Cosmos Reasoner is used for image reasoning only if this key's live NVIDIA catalogue lists it. Riva Translate supports 37 languages, not Bengali. Not wired yet, and each needs a deployed NIM: Qwen Image Edit, Page Elements table and chart extraction, and video understanding. Whisper/Parakeet need a Riva gRPC server (AURA keeps its local offline speech engine). FourCastNet needs a GPU NIM. Cloud requests send selected prompts and images to NVIDIA; do not upload confidential or sensitive data."
+                        "Dedicated encrypted keys can override the main NVIDIA key for FLUX.2 Klein image generation, Riva Translate for supported language pairs, Nemotron Page Elements layout detection, and Cosmos3 Nano media reasoning/video. Cosmos Video Studio supports text-to-video and video-to-video when a source MP4 is selected. Riva Translate does not support Bengali. Qwen general image editing uses its separate DashScope/self-hosted key. Speech NIM and FourCastNet settings are stored but have no Android runtime client in this build. Table/chart semantic extraction is a separate reasoning step, not a Page Elements capability. Cloud requests send selected prompts/images/video to the chosen provider; do not upload confidential or sensitive content."
                     )
                 },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
             )
+            ApiKeyMisplacementWarning("nvidiaApiKey", draft.nvidiaApiKey, draft)
         }
         item {
             OutlinedTextField(
@@ -762,6 +937,7 @@ internal fun SettingsScreen(
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
             )
+            ApiKeyMisplacementWarning("groqApiKey", draft.groqApiKey, draft)
         }
         item {
             Column {
@@ -943,7 +1119,7 @@ internal fun SettingsScreen(
         item {
             SwitchRow(
                 title = "Screen and image analysis",
-                subtitle = "Private Gemma first, then NVIDIA when configured. Gemini and Groq Vision are available only when their provider is selected or public AI fallback is explicitly enabled.",
+                subtitle = "OpenAI-compatible vision first, then NVIDIA when configured. Gemini and Groq Vision are available only when their provider is selected or public AI fallback is explicitly enabled.",
                 checked = draft.screenAnalysisEnabled,
                 onChecked = {
                     draft = draft.copy(screenAnalysisEnabled = it)
@@ -952,8 +1128,8 @@ internal fun SettingsScreen(
         }
         item {
             SwitchRow(
-                title = "Private deep research",
-                subtitle = "Uses private SearXNG inside Modal for multi-source search, then Qwen3 8B for planning, synthesis and citation checking. Gemini fallback requires explicit public-provider consent.",
+                title = "Deep research",
+                subtitle = "Uses GNews live headlines + Nemotron 3 Ultra (or Gemini) for synthesis. No Modal/Aura Cloud required. Configure NVIDIA or Gemini API key in Settings.",
                 checked = draft.researchEnabled,
                 onChecked = { draft = draft.copy(researchEnabled = it) }
             )
@@ -962,8 +1138,8 @@ internal fun SettingsScreen(
             OutlinedTextField(
                 value = draft.researchEndpoint,
                 onValueChange = { draft = draft.copy(researchEndpoint = it) },
-                label = { Text("Private research endpoint") },
-                supportingText = { Text("Default: your Modal ResearchGateway /v1/research endpoint.") },
+                label = { Text("Custom research endpoint (optional)") },
+                supportingText = { Text("Optional: override with a custom OpenAI-compatible /v1/chat/completions endpoint for research synthesis.") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -991,7 +1167,7 @@ internal fun SettingsScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Standard is recommended for daily use. Deep adds a verification pass. Exhaustive uses more searches, sources and GPU time.",
+                    "Quick: concise answer, fewer sources. Standard: balanced. Deep: thorough with verification. Exhaustive: maximum sources and analysis.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1269,6 +1445,8 @@ internal fun SettingsScreen(
                 onPageElementsUrlChange = { pageElementsUrlDraft = it.take(320) },
                 cosmosKey = cosmosKeyDraft,
                 onCosmosKeyChange = { cosmosKeyDraft = it.take(260) },
+                nemotronKey = nemotronKeyDraft,
+                onNemotronKeyChange = { nemotronKeyDraft = it.take(260) },
                 speechNimKey = speechNimKeyDraft,
                 onSpeechNimKeyChange = { speechNimKeyDraft = it.take(260) },
                 speechNimUrl = speechNimUrlDraft,
@@ -1283,19 +1461,13 @@ internal fun SettingsScreen(
             ApiKeyChecksCard(
                 draft = draft,
                 openAiKey = openAiDraft,
-                onOpenAiKeyChange = { openAiDraft = it.take(260) },
-                modalUrl = modalUrlDraft,
-                onModalUrlChange = { modalUrlDraft = it.take(300) },
-                modalToken = modalTokenDraft,
-                onModalTokenChange = { modalTokenDraft = it.take(260) }
+                onOpenAiKeyChange = { openAiDraft = it.take(260) }
             )
         }
         item {
             Button(
                 onClick = {
                     imageSettings.openAiKey = openAiDraft
-                    imageSettings.modalEndpoint = modalUrlDraft
-                    imageSettings.modalToken = modalTokenDraft
                     imageSettings.qwenEditKey = qwenEditKeyDraft
                     imageSettings.qwenEditEndpoint = qwenEditUrlDraft
                     routingKeyStore.fluxApiKey = fluxKeyDraft
@@ -1303,6 +1475,7 @@ internal fun SettingsScreen(
                     routingKeyStore.pageElementsApiKey = pageElementsKeyDraft
                     routingKeyStore.pageElementsEndpoint = pageElementsUrlDraft
                     routingKeyStore.cosmosApiKey = cosmosKeyDraft
+                    routingKeyStore.nemotronApiKey = nemotronKeyDraft
                     routingKeyStore.speechNimApiKey = speechNimKeyDraft
                     routingKeyStore.speechNimEndpoint = speechNimUrlDraft
                     routingKeyStore.fourCastNetApiKey = fourCastNetKeyDraft

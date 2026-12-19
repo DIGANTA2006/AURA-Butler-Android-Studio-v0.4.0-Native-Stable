@@ -3,9 +3,15 @@ package `in`.diganta.aurabutler.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import `in`.diganta.aurabutler.memory.PrivateMemoryStore
+import `in`.diganta.aurabutler.memory.MemoryStoreUnavailableException
 import `in`.diganta.aurabutler.memory.TemporalMemoryStore
 import `in`.diganta.aurabutler.model.ActionHistoryItem
 import `in`.diganta.aurabutler.model.ActionKind
@@ -18,10 +24,14 @@ import `in`.diganta.aurabutler.model.MemoryItem
 import `in`.diganta.aurabutler.model.ReminderItem
 import `in`.diganta.aurabutler.model.Sender
 import `in`.diganta.aurabutler.runtime.RemoteConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
-import java.security.KeyStore
 import java.nio.ByteOrder
 
 @Suppress("DEPRECATION")
@@ -32,7 +42,7 @@ class SecureStore(context: Context) {
     // Keystore-backed key for every SecureStore instance was slow and ran on the main thread.
     private val preferences: SharedPreferences = sharedEncryptedPreferences(appContext)
 
-    /** One-time notice set when the encrypted store had to be reset at startup. */
+    /** One-time notice when encrypted settings cannot be unlocked and only memory-only storage is available. */
     fun consumeRecoveryNotice(): String? = takeRecoveryNotice()
 
     private val memoryStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -55,6 +65,9 @@ class SecureStore(context: Context) {
         migrateDualCloudDefaultsIfNeeded()
         migrateProfessionalDefaultsIfNeeded()
     }
+
+    /** False when encrypted settings are currently backed by temporary process memory. */
+    fun isPersistentStorageAvailable(): Boolean = EncryptedPrefsRecovery.isPersistent(preferences)
 
     /** Reads one flag without decoding the whole settings object. */
     fun isWakeWordEnabled(): Boolean = preferences.getBoolean(KEY_WAKE_WORD, false)
@@ -91,6 +104,7 @@ class SecureStore(context: Context) {
             spokenReplies = preferences.getBoolean(KEY_SPOKEN_REPLIES, true),
             backgroundReminders = preferences.getBoolean(KEY_BACKGROUND_REMINDERS, true),
             wakeWordEnabled = preferences.getBoolean(KEY_WAKE_WORD, false),
+            followUpWindowSeconds = preferences.getInt(KEY_FOLLOW_UP_WINDOW_SECONDS, 8).coerceIn(0, 20),
             ownerVoiceLockEnabled = preferences.getBoolean(
                 KEY_OWNER_VOICE_LOCK,
                 defaults.ownerVoiceLockEnabled
@@ -307,6 +321,7 @@ class SecureStore(context: Context) {
             .putBoolean(KEY_SPOKEN_REPLIES, settings.spokenReplies)
             .putBoolean(KEY_BACKGROUND_REMINDERS, settings.backgroundReminders)
             .putBoolean(KEY_WAKE_WORD, settings.wakeWordEnabled)
+            .putInt(KEY_FOLLOW_UP_WINDOW_SECONDS, settings.followUpWindowSeconds.coerceIn(0, 20))
             .putBoolean(KEY_OWNER_VOICE_LOCK, settings.ownerVoiceLockEnabled)
             .putInt(
                 KEY_OWNER_VOICE_THRESHOLD,
@@ -490,26 +505,60 @@ class SecureStore(context: Context) {
         )
     }
 
-    fun loadMemories(): List<MemoryItem> {
+    fun loadMemories(): List<MemoryItem> = try {
         migrateLegacyMemoriesIfNeeded()
-        return memoryStore.list()
+        memoryStore.list()
+    } catch (error: MemoryStoreUnavailableException) {
+        EncryptedPrefsRecovery.report(
+            "private memory",
+            "AURA could not unlock existing encrypted private memories. The encrypted database and Keystore alias were preserved; recall is temporarily unavailable until the original Keystore key can be restored."
+        )
+        emptyList()
     }
 
-    fun searchMemories(query: String, limit: Int = 8): List<MemoryItem> {
+    fun searchMemories(query: String, limit: Int = 8): List<MemoryItem> = try {
         migrateLegacyMemoriesIfNeeded()
-        return memoryStore.search(query, limit)
+        memoryStore.search(query, limit)
+    } catch (error: MemoryStoreUnavailableException) {
+        EncryptedPrefsRecovery.report(
+            "private memory",
+            "AURA could not decrypt existing private memories. No records were deleted or replaced; private-memory search is temporarily unavailable."
+        )
+        emptyList()
     }
 
     fun saveMemories(memories: List<MemoryItem>) {
-        migrateLegacyMemoriesIfNeeded()
-        memoryStore.replaceAll(memories)
+        try {
+            migrateLegacyMemoriesIfNeeded()
+            memoryStore.replaceAll(memories)
+        } catch (error: MemoryStoreUnavailableException) {
+            EncryptedPrefsRecovery.report(
+                "private memory",
+                "AURA could not save new private memories because the existing encrypted store is unavailable. Existing records were preserved; new memories were not saved."
+            )
+            return
+        }
         if (loadSettings().temporalMemoryEnabled) {
-            temporalMemoryStore.synchronize(memories)
+            try {
+                temporalMemoryStore.synchronize(memories)
+            } catch (error: MemoryStoreUnavailableException) {
+                EncryptedPrefsRecovery.report(
+                    "temporal memory",
+                    "AURA saved the private-memory list, but encrypted temporal history is unavailable. Existing temporal records were preserved; history was not updated."
+                )
+            }
         }
     }
 
-    fun searchMemoryHistory(query: String, limit: Int = 20): List<String> =
+    fun searchMemoryHistory(query: String, limit: Int = 20): List<String> = try {
         temporalMemoryStore.history(query, limit)
+    } catch (error: MemoryStoreUnavailableException) {
+        EncryptedPrefsRecovery.report(
+            "temporal memory",
+            "AURA could not decrypt temporal memory history. Existing history was preserved; timeline recall is temporarily unavailable."
+        )
+        emptyList()
+    }
 
     fun forgetMemories(query: String): Int {
         migrateLegacyMemoriesIfNeeded()
@@ -787,9 +836,9 @@ class SecureStore(context: Context) {
         else -> GeminiAiProvider.MODEL_FAST
     }
 
-    private companion object {
+    companion object {
         const val ENCRYPTED_PREFS_FILE = "aura_private_store"
-        const val MASTER_KEY_ALIAS = "_androidx_security_master_key_"
+        private const val RECOVERY_NOTICE_KEY = "keystore_recovery_notice"
 
         @Volatile
         private var sharedPreferences: SharedPreferences? = null
@@ -798,10 +847,18 @@ class SecureStore(context: Context) {
         @Volatile
         private var recoveryNotice: String? = null
 
+        // Coroutine scope for background operations
+        private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        // DataStore for persistent recovery notice (survives process death)
+        private val Context.recoveryDataStore: DataStore<Preferences> by preferencesDataStore(name = "aura_recovery_notice")
+        private val RECOVERY_NOTICE_DS_KEY = stringPreferencesKey(RECOVERY_NOTICE_KEY)
+
         /**
-         * Opens the encrypted preferences once per process. If the stored data or
-         * the Keystore key is unreadable, this one store is reset instead of
-         * crashing on every launch, and the user is told to re-enter API keys.
+         * Opens encrypted preferences once per process. If the stored data or
+         * Keystore key is unreadable, the encrypted file is preserved and this
+         * process receives a memory-only handle. No saved API key is deleted or
+         * silently replaced with plaintext storage.
          */
         fun sharedEncryptedPreferences(appContext: Context): SharedPreferences {
             sharedPreferences?.let { return it }
@@ -810,10 +867,12 @@ class SecureStore(context: Context) {
                 val opened = try {
                     openEncryptedPreferences(appContext)
                 } catch (error: Exception) {
-                    resetEncryptedStore(appContext)
-                    recoveryNotice =
-                        "AURA's encrypted settings could not be opened, so they were reset. Re-enter your API keys in Settings."
-                    openEncryptedPreferences(appContext)
+                    // Preserve the encrypted file and Keystore alias; transient values stay in RAM only.
+                    val fallback = EncryptedPrefsRecovery.fallback("private settings and saved credentials", error)
+                    val notice = "AURA could not unlock encrypted settings. Existing encrypted data was preserved. Settings entered now are temporary and will not persist until Keystore access is restored and AURA is restarted."
+                    recoveryNotice = notice
+                    backgroundScope.launch { persistRecoveryNotice(appContext, notice) }
+                    fallback
                 }
                 sharedPreferences = opened
                 return opened
@@ -826,25 +885,52 @@ class SecureStore(context: Context) {
             return notice
         }
 
+        /** Checks if Keystore recovery notice exists (persisted across restarts) */
+        @JvmStatic
+        suspend fun hasRecoveryNotice(appContext: Context): Boolean {
+            return try {
+                val prefs = appContext.recoveryDataStore.data.first()
+                prefs[RECOVERY_NOTICE_DS_KEY]?.isNotBlank() == true
+            } catch (_: Exception) {
+                recoveryNotice != null
+            }
+        }
+
+        /** Gets the persisted recovery notice */
+        @JvmStatic
+        suspend fun getRecoveryNotice(appContext: Context): String? {
+            return try {
+                val prefs = appContext.recoveryDataStore.data.first()
+                prefs[RECOVERY_NOTICE_DS_KEY]?.takeIf(String::isNotBlank)
+            } catch (_: Exception) {
+                recoveryNotice
+            }
+        }
+
+        /** Clears the recovery notice when Keystore access is restored */
+        @JvmStatic
+        suspend fun clearRecoveryNotice(appContext: Context) {
+            recoveryNotice = null
+            appContext.recoveryDataStore.edit { it.remove(RECOVERY_NOTICE_DS_KEY) }
+        }
+
+        @JvmStatic
+        private suspend fun persistRecoveryNotice(appContext: Context, notice: String) {
+            appContext.recoveryDataStore.edit { it[RECOVERY_NOTICE_DS_KEY] = notice }
+        }
+
         private fun openEncryptedPreferences(appContext: Context): SharedPreferences {
             val masterKey = MasterKey.Builder(appContext)
                 .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
                 .build()
-            return EncryptedSharedPreferences.create(
+            val opened = EncryptedSharedPreferences.create(
                 appContext,
                 ENCRYPTED_PREFS_FILE,
                 masterKey,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
-        }
-
-        private fun resetEncryptedStore(appContext: Context) {
-            runCatching { appContext.deleteSharedPreferences(ENCRYPTED_PREFS_FILE) }
-            runCatching {
-                KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-                    .deleteEntry(MASTER_KEY_ALIAS)
-            }
+            return EncryptedPrefsRecovery.verifyReadable(opened)
         }
 
         const val KEY_NAME = "preferred_name"
@@ -855,6 +941,7 @@ class SecureStore(context: Context) {
         const val KEY_SPOKEN_REPLIES = "spoken_replies"
         const val KEY_BACKGROUND_REMINDERS = "background_reminders"
         const val KEY_WAKE_WORD = "wake_word"
+        const val KEY_FOLLOW_UP_WINDOW_SECONDS = "follow_up_window_seconds"
         const val KEY_OWNER_VOICE_LOCK = "owner_voice_lock_enabled"
         const val KEY_OWNER_VOICE_THRESHOLD = "owner_voice_threshold_bits"
         const val KEY_OWNER_VOICE_EMBEDDING = "owner_voice_embedding_v1"

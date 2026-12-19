@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import `in`.diganta.aurabutler.data.MediaReasonerClient
 import `in`.diganta.aurabutler.data.MediaReasonerProvider
 import `in`.diganta.aurabutler.data.MediaReasonerRouting
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
 import `in`.diganta.aurabutler.data.NemotronPageElementsClient
 import `in`.diganta.aurabutler.ui.glass.GlassSurface
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +77,9 @@ fun MediaDocStudioSheet(
 ) {
     if (!visible) return
     val context = LocalContext.current
+    val routingKeys = remember(context) { ModelRoutingKeyStore(context) }
+    val pageElementsKey = ModelRoutingKeyStore.resolveKey(routingKeys.pageElementsApiKey, nvidiaKey)
+    val cosmosKey = ModelRoutingKeyStore.resolveKey(routingKeys.cosmosApiKey, nvidiaKey)
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -177,7 +181,7 @@ fun MediaDocStudioSheet(
             }
 
             if (!cloudAllowed) {
-                Text("Enable cloud AI and leave Device-only mode to analyze documents or video.", style = MaterialTheme.typography.bodySmall)
+                Text("Enable cloud AI and leave Device-only mode. Document layout uses the Page Elements key; video/media reasoning uses the Cosmos key or Gemini key. Private media is uploaded to the selected provider when you press Analyze.", style = MaterialTheme.typography.bodySmall)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,8 +278,15 @@ fun MediaDocStudioSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            val canRun = !busy && cloudAllowed && mediaBytes != null &&
-                (mode != DocVideoMode.DOC_LAYOUT || mediaMime.startsWith("image/"))
+            val selectedMediaProviderReady = when (provider) {
+                MediaReasonerProvider.AUTO -> cosmosKey.isNotBlank() || geminiKey.isNotBlank()
+                MediaReasonerProvider.NVIDIA_COSMOS -> cosmosKey.isNotBlank()
+                MediaReasonerProvider.GEMINI -> geminiKey.isNotBlank()
+            }
+            val canRun = !busy && cloudAllowed && mediaBytes != null && when (mode) {
+                DocVideoMode.DOC_LAYOUT -> mediaMime.startsWith("image/") && pageElementsKey.isNotBlank()
+                DocVideoMode.VIDEO_MEDIA -> selectedMediaProviderReady
+            }
 
             Button(
                 enabled = canRun,
@@ -292,19 +303,18 @@ fun MediaDocStudioSheet(
                     scope.launch {
                         val outcome = runCatching {
                             if (mode == DocVideoMode.DOC_LAYOUT) {
-                                val rk = `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context)
                                 val layout = NemotronPageElementsClient.detect(
-                                    nvidiaKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(rk.pageElementsApiKey, nvidiaKey),
+                                    nvidiaKey = pageElementsKey,
                                     imageBytes = bytes,
                                     mimeType = mime,
-                                    endpoint = rk.pageElementsEndpoint
+                                    endpoint = routingKeys.pageElementsEndpoint
                                 )
                                 val sb = StringBuilder()
                                 sb.append("=== Nemotron Page Elements v3 ===\n")
                                 sb.append(layout.summary)
                                 val sec = String.format(Locale.US, "%.1f", layout.millis / 1000.0)
                                 var finalStatus = "Layout detected in $sec s."
-                                if (extractTablesAfterScan && (nvidiaKey.isNotBlank() || geminiKey.isNotBlank())) {
+                                if (extractTablesAfterScan && (cosmosKey.isNotBlank() || geminiKey.isNotBlank())) {
                                     val extractPrompt = buildString {
                                         append("The page layout detector found: ")
                                         append(layout.countsByCategory.entries.joinToString(", ") { "${it.value} ${it.key}" }
@@ -317,7 +327,7 @@ fun MediaDocStudioSheet(
                                             mediaBytes = bytes,
                                             mimeType = mime,
                                             prompt = extractPrompt,
-                                            nvidiaKey = nvidiaKey,
+                                            nvidiaKey = cosmosKey,
                                             geminiKey = geminiKey,
                                             choice = provider
                                         )
@@ -333,12 +343,11 @@ fun MediaDocStudioSheet(
                                 }
                                 finalStatus to sb.toString()
                             } else {
-                                val rk = `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context)
                                 val res = MediaReasonerClient.analyze(
                                     mediaBytes = bytes,
                                     mimeType = mime,
                                     prompt = prompt,
-                                    nvidiaKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(rk.cosmosApiKey, nvidiaKey),
+                                    nvidiaKey = cosmosKey,
                                     geminiKey = geminiKey,
                                     choice = provider
                                 )

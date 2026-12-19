@@ -1,6 +1,7 @@
 package `in`.diganta.aurabutler.data
 
 import `in`.diganta.aurabutler.runtime.SafeEndpointValidator
+import `in`.diganta.aurabutler.runtime.LocalEndpointClassifier
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -19,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Small hardened HTTP boundary with bounded response bodies, cancellation hooks, and Modal 303 polling support. */
+/** Small hardened HTTP boundary with bounded response bodies, cancellation hooks, and trusted redirect support. */
 object SafeHttpClient {
     data class TextResponse(
         val status: Int,
@@ -33,16 +34,19 @@ object SafeHttpClient {
 
     fun open(
         endpoint: String,
-        allowLoopbackHttp: Boolean = false
+        allowLocalHttp: Boolean = true
     ): HttpURLConnection {
+        val uri = runCatching { URI(endpoint.trim()) }.getOrElse {
+            throw IllegalArgumentException("AURA blocked an invalid network endpoint.")
+        }
         val url = URL(endpoint)
         val protocol = url.protocol.lowercase()
-        require(protocol == "https" || (
-            allowLoopbackHttp &&
-                protocol == "http" &&
-                SafeEndpointValidator.isLoopback(url.host)
-            )) {
-            "AURA blocked an unsafe network endpoint."
+        val localAddress = LocalEndpointClassifier.isLocalEndpoint(uri.toString())
+        require(protocol == "https" || (protocol == "http" && allowLocalHttp && localAddress)) {
+            "AURA blocks unencrypted HTTP except to an explicitly configured private/local inference endpoint."
+        }
+        require(uri.userInfo.isNullOrBlank() && uri.fragment == null) {
+            "AURA blocked credentials or fragments embedded in the network endpoint."
         }
         return (url.openConnection() as HttpURLConnection).apply {
             useCaches = false
@@ -243,16 +247,20 @@ object SafeHttpClient {
         val original = URI(endpoint)
         val scheme = original.scheme?.lowercase().orEmpty()
         val originalHost = original.host?.lowercase().orEmpty()
-        require(scheme == "https") { "AURA blocked an unencrypted cloud endpoint." }
+        val originalIsPrivate = LocalEndpointClassifier.isLocalEndpoint(original.toString())
+        val originalIsLocalHttp = scheme == "http" && originalIsPrivate
+        require(scheme == "https" || originalIsLocalHttp) {
+            "AURA blocks unencrypted cloud endpoints; HTTP is allowed only for private/local inference servers."
+        }
         require(originalHost.isNotBlank()) { "The endpoint does not include a valid host." }
-        require(original.userInfo.isNullOrBlank()) {
-            "AURA blocked credentials embedded in the endpoint URL."
+        require(original.userInfo.isNullOrBlank() && original.fragment == null) {
+            "AURA blocked credentials or fragments embedded in the endpoint URL."
         }
         val bodyBytes = body.toByteArray(StandardCharsets.UTF_8)
         require(bodyBytes.size <= MAX_ALLOWED_REQUEST_BYTES) {
             "The request body exceeded AURA's safety limit."
         }
-        val originalIsModal = originalHost.endsWith(".modal.run")
+        val originalIsModal = false
 
         var current = endpoint
         var method = "POST"
@@ -263,7 +271,7 @@ object SafeHttpClient {
                 throw InterruptedIOException("The HTTP request was cancelled.")
             }
             val currentHost = URI(current).host?.lowercase().orEmpty()
-            val connection = open(current).apply {
+            val connection = open(current, allowLocalHttp = originalIsLocalHttp).apply {
                 requestMethod = method
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
@@ -293,14 +301,30 @@ object SafeHttpClient {
 
                 val status = connection.responseCode
                 if (status == HttpURLConnection.HTTP_SEE_OTHER) {
-                    if (redirects >= maxRedirects) {
-                        throw IOException("The cloud result redirected too many times.")
-                    }
                     val location = connection.getHeaderField("Location")
                         ?.trim()
                         ?.takeIf(String::isNotBlank)
-                        ?: throw IOException("The cloud result redirect had no location.")
+                        ?: throw IOException("Redirect had no location.")
                     val next = URI(current).resolve(location)
+                    val nextHost = next.host?.lowercase().orEmpty()
+                    val nextScheme = next.scheme?.lowercase().orEmpty()
+                    val nextIsPrivate = LocalEndpointClassifier.isLocalEndpoint(next.toString())
+                    val nextIsLocalHttp = nextScheme == "http" && nextIsPrivate
+
+                    // Allow redirects for local/private endpoints that stay on the same private host
+                    // and use HTTP (no scheme downgrade from HTTPS to HTTP)
+                    val samePrivateHost = originalIsLocalHttp && nextIsPrivate && nextHost == originalHost
+                    val schemeSafe = !(scheme == "https" && nextScheme == "http")
+
+                    if (originalIsLocalHttp && !samePrivateHost) {
+                        throw IOException("AURA does not follow redirects from a private HTTP inference endpoint to a different host.")
+                    }
+                    if (redirects >= maxRedirects) {
+                        throw IOException("The result redirected too many times.")
+                    }
+                    if (!schemeSafe) {
+                        throw IOException("AURA blocked a redirect that downgrades from HTTPS to HTTP.")
+                    }
                     validateTrustedRedirect(
                         originalHost = originalHost,
                         originalIsModal = originalIsModal,
@@ -338,10 +362,7 @@ object SafeHttpClient {
             "AURA blocked a redirect to a non-standard HTTPS port."
         }
         require(target.userInfo.isNullOrBlank()) { "AURA blocked credentials in a redirect URL." }
-        require(
-            host == originalHost ||
-                (originalIsModal && host.endsWith(".modal.run"))
-        ) {
+        require(host == originalHost) {
             "AURA blocked an unexpected cross-domain cloud redirect."
         }
     }

@@ -18,8 +18,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * Fast Android system speech used for wake-word/background replies.
  *
  * It exposes an interruptible speech session so the wake service can keep a
- * lightweight keyword detector active while AURA talks. The bundled Piper
- * voice remains the private fallback when Android system TTS is unavailable.
+ * lightweight keyword detector active while AURA talks. A provisioned Piper
+ * model can be used as the private fallback when Android system TTS is unavailable.
  */
 class FastSystemSpeaker(context: Context) : TextToSpeech.OnInitListener {
     private val appContext = context.applicationContext
@@ -132,11 +132,15 @@ class FastSystemSpeaker(context: Context) : TextToSpeech.OnInitListener {
         )
         sessions[utteranceId] = session
 
+        val speechPreferences = AssistantSpeechPreferences.getInstance(appContext).snapshot()
+        val params = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, speechPreferences.volume)
+        }
         val result = runCatching {
             tts.speak(
                 clean,
                 TextToSpeech.QUEUE_FLUSH,
-                Bundle(),
+                params,
                 utteranceId
             )
         }.getOrDefault(TextToSpeech.ERROR)
@@ -174,6 +178,24 @@ class FastSystemSpeaker(context: Context) : TextToSpeech.OnInitListener {
 
         return finished && session.completedNormally()
     }
+
+    fun speakFaster(): AssistantSpeechPreferences.Snapshot =
+        AssistantSpeechPreferences.getInstance(appContext).speakFaster()
+
+    fun speakSlower(): AssistantSpeechPreferences.Snapshot =
+        AssistantSpeechPreferences.getInstance(appContext).speakSlower()
+
+    fun assistantVolumeUp(): AssistantSpeechPreferences.Snapshot =
+        AssistantSpeechPreferences.getInstance(appContext).volumeUp()
+
+    fun assistantVolumeDown(): AssistantSpeechPreferences.Snapshot =
+        AssistantSpeechPreferences.getInstance(appContext).volumeDown()
+
+    fun muteAssistant(): AssistantSpeechPreferences.Snapshot =
+        AssistantSpeechPreferences.getInstance(appContext).mute()
+
+    fun unmuteAssistant(): AssistantSpeechPreferences.Snapshot =
+        AssistantSpeechPreferences.getInstance(appContext).unmute()
 
     fun stop() {
         runCatching { tts.stop() }
@@ -225,9 +247,9 @@ class FastSystemSpeaker(context: Context) : TextToSpeech.OnInitListener {
     private fun applyVoice(languageTag: String) {
         val locale = SpeechLanguageSupport.localeFor(languageTag)
         tts.language = locale
-        tts.setSpeechRate(
-            if (languageTag == SpeechLanguageSupport.ENGLISH) 1.02f else 0.98f
-        )
+        val baseRate = if (languageTag == SpeechLanguageSupport.ENGLISH) 1.02f else 0.98f
+        val multiplier = AssistantSpeechPreferences.getInstance(appContext).snapshot().rateMultiplier
+        tts.setSpeechRate((baseRate * multiplier).coerceIn(0.65f, 1.40f))
         tts.setPitch(0.84f)
         SpeechLanguageSupport.bestVoice(tts, languageTag)?.let { preferred ->
             tts.voice = preferred

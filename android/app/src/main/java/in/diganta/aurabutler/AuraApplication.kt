@@ -23,8 +23,14 @@ class AuraApplication : Application() {
     // Startup work that reads encrypted storage runs here, never on the main thread.
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    companion object {
+        @Volatile var instance: AuraApplication? = null
+            private set
+    }
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
         LocalCrashJournal.install(this)
         StudentBudgetGuard.initialize(this)
         AdaptiveResourceGovernor.initialize(this)
@@ -52,6 +58,7 @@ class AuraApplication : Application() {
 
     override fun onTerminate() {
         AdaptiveResourceGovernor.shutdown()
+        instance = null
         super.onTerminate()
     }
 }

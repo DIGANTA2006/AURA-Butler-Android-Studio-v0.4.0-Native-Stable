@@ -10,9 +10,9 @@ import android.media.audiofx.NoiseSuppressor
  * [echoCancellationEnabled] before relying on echo-reduced speech detection.
  * The owner must close this object before releasing its AudioRecord.
  */
-class AudioCaptureEffects private constructor(
-    private val echoCanceler: AcousticEchoCanceler?,
-    private val noiseSuppressor: NoiseSuppressor?
+class AudioCaptureEffects(
+    val echoCanceler: AcousticEchoCanceler?,
+    val noiseSuppressor: NoiseSuppressor?
 ) : AutoCloseable {
 
     val echoCancellationEnabled: Boolean

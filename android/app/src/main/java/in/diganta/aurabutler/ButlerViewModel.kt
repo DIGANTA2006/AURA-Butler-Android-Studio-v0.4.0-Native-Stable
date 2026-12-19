@@ -17,6 +17,8 @@ import `in`.diganta.aurabutler.data.GeminiAiProvider
 import `in`.diganta.aurabutler.data.GeminiAnalyzerProvider
 import `in`.diganta.aurabutler.data.GroqAiProvider
 import `in`.diganta.aurabutler.data.HybridAiProvider
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
+import `in`.diganta.aurabutler.data.Earth2WeatherProvider
 import `in`.diganta.aurabutler.data.KeylessLiveInfoProvider
 import `in`.diganta.aurabutler.data.OpenAiCompatibleProvider
 import `in`.diganta.aurabutler.data.PrivateVisionProvider
@@ -55,6 +57,7 @@ import `in`.diganta.aurabutler.model.ConversationContext
 import `in`.diganta.aurabutler.model.MemoryItem
 import `in`.diganta.aurabutler.model.ReminderItem
 import `in`.diganta.aurabutler.model.Sender
+import `in`.diganta.aurabutler.telephony.MissedCallDetector
 import `in`.diganta.aurabutler.voice.SpeechTextSanitizer
 import `in`.diganta.aurabutler.voice.VoiceDiagnostics
 import `in`.diganta.aurabutler.voice.VoiceTimingDiagnostics
@@ -69,6 +72,11 @@ import `in`.diganta.aurabutler.runtime.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import `in`.diganta.aurabutler.data.ButlerSystemPrompt
 import `in`.diganta.aurabutler.data.DeepResearchProvider
+import `in`.diganta.aurabutler.butler.DailyBriefing
+import `in`.diganta.aurabutler.butler.ExpenseTracker
+import `in`.diganta.aurabutler.butler.MeetingPrep
+import `in`.diganta.aurabutler.butler.SmartSuggestions
+import `in`.diganta.aurabutler.butler.VoiceNotes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,9 +87,12 @@ import kotlinx.coroutines.withContext
 
 class ButlerViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SecureStore(application)
+    private val modelRoutingKeys = ModelRoutingKeyStore(application)
+    private val earth2Weather = Earth2WeatherProvider()
     private val localButler = LocalButlerEngine(
         liveInfo = KeylessLiveInfoProvider(application),
-        generalAi = HybridAiProvider()
+        generalAi = HybridAiProvider(modelRoutingKeyStore = modelRoutingKeys),
+        earth2Weather = earth2Weather
     )
     private val butler = ProductionButlerEngine(
         context = application,
@@ -140,6 +151,10 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             } else {
                 AndroidProactiveScheduler.cancel(getApplication())
             }
+
+            // Initialize missed call detector (works without being default phone app)
+            MissedCallDetector.getInstance(getApplication())
+
             val memories = store.loadMemoriesBlocking()
             val reminders = store.loadRemindersBlocking().filter {
                 it.triggerAtEpochMs > System.currentTimeMillis() - 60_000
@@ -666,7 +681,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                     mediaBytes = clipBytes,
                     mimeType = mimeType,
                     prompt = prompt,
-                    nvidiaKey = settings.nvidiaApiKey,
+                    nvidiaKey = ModelRoutingKeyStore.resolveKey(modelRoutingKeys.cosmosApiKey, settings.nvidiaApiKey),
                     geminiKey = settings.geminiApiKey,
                     choice = `in`.diganta.aurabutler.data.MediaReasonerProvider.AUTO
                 )
@@ -773,10 +788,18 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 store.saveMessagesBlocking(_uiState.value.messages)
 
+                val pageElementsKey = ModelRoutingKeyStore.resolveKey(
+                    modelRoutingKeys.pageElementsApiKey,
+                    settings.nvidiaApiKey
+                )
+                if (pageElementsKey.isBlank()) {
+                    throw java.io.IOException("Add a Page Elements-specific or main NVIDIA API key before cloud document scanning.")
+                }
                 val layout = `in`.diganta.aurabutler.data.NemotronPageElementsClient.detect(
-                    nvidiaKey = settings.nvidiaApiKey,
+                    nvidiaKey = pageElementsKey,
                     imageBytes = prepared,
-                    mimeType = "image/jpeg"
+                    mimeType = "image/jpeg",
+                    endpoint = modelRoutingKeys.pageElementsEndpoint
                 )
                 val sb = StringBuilder()
                 sb.append(layout.summary)
@@ -796,7 +819,10 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         mediaBytes = prepared,
                         mimeType = "image/jpeg",
                         prompt = extractPrompt,
-                        nvidiaKey = settings.nvidiaApiKey,
+                        nvidiaKey = ModelRoutingKeyStore.resolveKey(
+                            modelRoutingKeys.cosmosApiKey,
+                            settings.nvidiaApiKey
+                        ),
                         geminiKey = settings.geminiApiKey,
                         choice = `in`.diganta.aurabutler.data.MediaReasonerProvider.AUTO
                     )
@@ -850,7 +876,11 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             val currentSettings = _uiState.value.settings
             val cloudReady = currentSettings.aiEnabled &&
                 currentSettings.operatingMode != `in`.diganta.aurabutler.runtime.OperatingMode.DEVICE_ONLY
-            if (cloudReady && currentSettings.nvidiaApiKey.isNotBlank() &&
+            val pageElementsKey = ModelRoutingKeyStore.resolveKey(
+                modelRoutingKeys.pageElementsApiKey,
+                currentSettings.nvidiaApiKey
+            )
+            if (cloudReady && pageElementsKey.isNotBlank() &&
                 `in`.diganta.aurabutler.data.ChatMediaAutoRouter.shouldScanPageElements(prompt)
             ) {
                 analyzeDocumentPageImageInChat(app = app, uri = uri, prompt = prompt)
@@ -893,7 +923,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { current ->
                     current.copy(
                         messages = current.messages + userMessage,
-                        transientMessage = "Analyzing ${document.displayName} with private Qwen…"
+                        transientMessage = "Analyzing ${document.displayName} with OpenAI-compatible…"
                     )
                 }
                 store.saveMessagesBlocking(_uiState.value.messages)
@@ -1100,7 +1130,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                             imageBytes = prepared.bytes,
                             mimeType = prepared.mimeType,
                             prompt = prompt,
-                            settings = settings
+                            settings = settings,
+                            modelRoutingStore = modelRoutingKeys
                         )
                         return@runCatchingCancellable answer to "private-vision-route"
                     } catch (cancelled: CancellationException) {
@@ -1125,7 +1156,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                                 prepared.bytes,
                                 prepared.mimeType,
                                 prompt,
-                                settings
+                                settings,
+                                modelRoutingKeys
                             )
                         }
                         return@runCatchingCancellable answer to "nvidia-vision-fallback"
@@ -1133,7 +1165,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         throw cancelled
                     } catch (error: Exception) {
                         privateError = IllegalStateException(
-                            "Private Gemma failed: ${privateError?.message.orEmpty()}. NVIDIA Vision failed: ${error.message}",
+                            "OpenAI-compatible vision failed: ${privateError?.message.orEmpty()}. NVIDIA Vision failed: ${error.message}",
                             error
                         )
                     }
@@ -1212,7 +1244,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         privateError?.message,
                         publicFailures.takeIf { it.isNotEmpty() }?.joinToString(" Then ")
                     ).joinToString(" Then ").ifBlank {
-                        "No configured vision provider is currently permitted. Enable private Gemma/NVIDIA, select Gemini or Groq, or explicitly enable public AI fallback."
+                        "No configured vision provider is currently permitted. Enable OpenAI-compatible vision/NVIDIA, select Gemini or Groq, or explicitly enable public AI fallback."
                     }
                 )
             }
@@ -1415,29 +1447,29 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             } ?: GroqAiProvider.MODEL_FAST,
             localAiEndpoint = SafeEndpointValidator.normalizeOrDefault(
                 settings.localAiEndpoint,
-                "https://diganta2006--aura-dual-model-server-qwentext-web.modal.run/v1/chat/completions"
+                "https://api.openai.com/v1/chat/completions"
             ),
             localAiModel = settings.localAiModel.trim()
-                .ifBlank { OpenAiCompatibleProvider.DEFAULT_MODEL }
+                .ifBlank { "gpt-4o-mini" }
                 .take(120),
             localAiApiKey = settings.localAiApiKey.trim().take(260),
             privateVisionEndpoint = SafeEndpointValidator.normalizeOrDefault(
                 settings.privateVisionEndpoint,
-                PrivateVisionProvider.DEFAULT_ENDPOINT
+                "https://api.openai.com/v1/chat/completions"
             ),
             privateVisionModel = settings.privateVisionModel.trim()
-                .ifBlank { PrivateVisionProvider.DEFAULT_MODEL }
+                .ifBlank { "gpt-4o" }
                 .take(120),
-            researchEndpoint = SafeEndpointValidator.normalizeOrDefault(
-                settings.researchEndpoint,
-                DeepResearchProvider.DEFAULT_ENDPOINT
-            ),
+            researchEndpoint = settings.researchEndpoint.trim(),
             researchMode = DeepResearchProvider.normalizeMode(settings.researchMode),
             responseStyle = ButlerSystemPrompt.normalizeStyle(settings.responseStyle),
             notificationRetentionDays = settings.notificationRetentionDays.coerceIn(1, 30),
             butlerBanterLevel = settings.butlerBanterLevel.coerceIn(0, 2)
         )
         store.saveSettingsBlocking(normalized)
+        val imageStorePersistent = `in`.diganta.aurabutler.image.ImageSettings(getApplication()).isPersistentStorageAvailable
+        val modelKeyStorePersistent = modelRoutingKeys.isPersistentStorageAvailable
+        val allSettingsPersistent = store.isPersistentStorageAvailable() && imageStorePersistent && modelKeyStorePersistent
         // Keep model provisioning in sync with a live settings change.
         // WorkManager applies the same unmetered-network and battery constraints
         // used during startup; no model download or hashing runs on the UI thread.
@@ -1449,14 +1481,16 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 settings = normalized,
-                transientMessage = if (
+                transientMessage = if (!allSettingsPersistent) {
+                    "WARNING: Some encrypted settings could not be unlocked. Changes are temporary in RAM and will not survive app restart. Existing encrypted files were preserved. Restore Android Keystore access before relying on saved API keys."
+                } else if (
                     normalized.aiEnabled &&
                     HybridAiProvider.configuredProviderLabel(normalized) != "local-only"
                 ) {
-                    "Settings saved. Local commands stay offline; optional AI route: " +
+                    "Settings saved securely. Local commands stay offline; optional AI route: " +
                         HybridAiProvider.configuredProviderLabel(normalized) + "."
                 } else {
-                    "Settings saved. AURA will use local memory, phone commands and keyless internet tools."
+                    "Settings saved securely. AURA will use local memory, phone commands and keyless internet tools."
                 }
             )
         }
@@ -1672,7 +1706,7 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                     return@withContext current
                 }
                 ProactiveEngine(
-                    aiProvider = HybridAiProvider(),
+                    aiProvider = HybridAiProvider(modelRoutingKeyStore = modelRoutingKeys),
                     semanticMemory = semantic,
                     settings = currentSettings,
                     contextProvider = AndroidProactiveContextProvider(application) {
@@ -1895,5 +1929,235 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         return merged.takeLast(500)
+    }
+
+    // ==================== NEW BUTLER FEATURES ====================
+
+    /** Generates a daily briefing (morning/evening) with weather, calendar, reminders, news. */
+    fun generateDailyBriefing(briefingType: DailyBriefing.BriefingType = DailyBriefing.getCurrentBriefingType()) {
+        viewModelScope.launch {
+            try {
+                val settings = _uiState.value.settings
+                val briefing = DailyBriefing.generateBriefing(getApplication(), settings, briefingType)
+                val displayText = DailyBriefing.formatForDisplay(briefing)
+                val speechText = if (settings.spokenReplies) DailyBriefing.formatForSpeech(briefing) else null
+
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = displayText,
+                    provider = "daily-briefing",
+                    intent = "daily_briefing"
+                )
+                _uiState.update { current ->
+                    current.copy(
+                        messages = current.messages + assistant,
+                        speechText = speechText,
+                        speechSequence = current.speechSequence + 1
+                    )
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+            } catch (error: Exception) {
+                showMessage("Could not generate briefing: ${error.message}")
+            }
+        }
+    }
+
+    /** Saves a voice note from transcribed text. */
+    fun saveVoiceNote(transcript: String, durationSeconds: Int = 0) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val note = VoiceNotes.saveVoiceNote(getApplication(), transcript, durationSeconds)
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = "🎙️ Voice note saved: \"${note.transcript.take(100)}\" ${note.tags.joinToString(" ")}",
+                    provider = "voice-notes",
+                    intent = "voice_note_saved"
+                )
+                _uiState.update { current ->
+                    current.copy(messages = current.messages + assistant)
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+            } catch (error: Exception) {
+                showMessage("Could not save voice note: ${error.message}")
+            }
+        }
+    }
+
+    /** Gets recent voice notes. */
+    fun getVoiceNotes(limit: Int = 20) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val notes = VoiceNotes.getVoiceNotes(getApplication(), limit)
+                if (notes.isEmpty()) {
+                    showMessage("No voice notes yet. Start speaking to create one!")
+                    return@launch
+                }
+                val displayText = notes.mapIndexed { index, note ->
+                    "${index + 1}. ${note.transcript.take(150)} ${note.tags.joinToString(" ")}"
+                }.joinToString("\n\n")
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = "🎙️ Your voice notes:\n\n$displayText",
+                    provider = "voice-notes",
+                    intent = "voice_notes_list"
+                )
+                _uiState.update { current ->
+                    current.copy(messages = current.messages + assistant)
+                }
+                store.saveMessagesBlocking(_uiState.value.messages)
+            } catch (error: Exception) {
+                showMessage("Could not load voice notes: ${error.message}")
+            }
+        }
+    }
+
+    /** Generates meeting preparation briefing. */
+    fun generateMeetingPrep(title: String, timeEpochMs: Long, location: String? = null, attendees: List<String> = emptyList()) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val prep = MeetingPrep.generateMeetingPrep(getApplication(), title, timeEpochMs, location, attendees)
+                val displayText = MeetingPrep.formatForDisplay(prep)
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = displayText,
+                    provider = "meeting-prep",
+                    intent = "meeting_prep"
+                )
+                withContext(Dispatchers.Main) {
+                    _uiState.update { current ->
+                        current.copy(messages = current.messages + assistant)
+                    }
+                    store.saveMessagesBlocking(_uiState.value.messages)
+                }
+            } catch (error: Exception) {
+                showMessage("Could not generate meeting prep: ${error.message}")
+            }
+        }
+    }
+
+    /** Gets smart contextual suggestions. */
+    fun getSmartSuggestions(currentLocation: String? = null) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val settings = _uiState.value.settings
+                val suggestions = SmartSuggestions.generateSuggestions(getApplication(), settings, currentLocation)
+                val displayText = if (suggestions.isEmpty()) {
+                    "No suggestions right now. All caught up! 🎉"
+                } else {
+                    suggestions.mapIndexed { index, s ->
+                        "${index + 1}. ${s.category.icon} ${s.title}: ${s.description}"
+                    }.joinToString("\n\n")
+                }
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = "💡 Smart suggestions:\n\n$displayText",
+                    provider = "smart-suggestions",
+                    intent = "smart_suggestions"
+                )
+                withContext(Dispatchers.Main) {
+                    _uiState.update { current ->
+                        current.copy(messages = current.messages + assistant)
+                    }
+                    store.saveMessagesBlocking(_uiState.value.messages)
+                }
+            } catch (error: Exception) {
+                showMessage("Could not generate suggestions: ${error.message}")
+            }
+        }
+    }
+
+    /** Logs an expense from natural language. */
+    fun logExpense(text: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val entry = ExpenseTracker.logExpense(getApplication(), text)
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = "💰 Logged: ${ExpenseTracker.formatCurrency(entry.amount)} - ${entry.description} [${entry.category.icon} ${entry.category.name}]",
+                    provider = "expense-tracker",
+                    intent = "expense_logged"
+                )
+                withContext(Dispatchers.Main) {
+                    _uiState.update { current ->
+                        current.copy(messages = current.messages + assistant)
+                    }
+                    store.saveMessagesBlocking(_uiState.value.messages)
+                }
+            } catch (error: Exception) {
+                showMessage("Could not log expense: ${error.message}")
+            }
+        }
+    }
+
+    /** Gets monthly budget summary. */
+    fun getBudgetSummary() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val summary = ExpenseTracker.getBudgetSummary(getApplication())
+                val displayText = ExpenseTracker.formatBudgetSummary(summary)
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = displayText,
+                    provider = "expense-tracker",
+                    intent = "budget_summary"
+                )
+                withContext(Dispatchers.Main) {
+                    _uiState.update { current ->
+                        current.copy(messages = current.messages + assistant)
+                    }
+                    store.saveMessagesBlocking(_uiState.value.messages)
+                }
+            } catch (error: Exception) {
+                showMessage("Could not get budget summary: ${error.message}")
+            }
+        }
+    }
+
+    /** Adds item to shopping list. */
+    fun addShoppingItem(name: String, quantity: String = "1", estimatedPrice: Double? = null) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val item = ExpenseTracker.addShoppingItem(getApplication(), name, quantity, estimatedPrice)
+                val priceText = item.estimatedPrice?.let { ExpenseTracker.formatCurrency(it) } ?: ""
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = "🛒 Added to shopping list: ${item.quantity}x ${item.name} $priceText",
+                    provider = "expense-tracker",
+                    intent = "shopping_item_added"
+                )
+                withContext(Dispatchers.Main) {
+                    _uiState.update { current ->
+                        current.copy(messages = current.messages + assistant)
+                    }
+                    store.saveMessagesBlocking(_uiState.value.messages)
+                }
+            } catch (error: Exception) {
+                showMessage("Could not add to shopping list: ${error.message}")
+            }
+        }
+    }
+
+    /** Shows current shopping list. */
+    fun showShoppingList() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val items = ExpenseTracker.getShoppingList(getApplication())
+                val displayText = ExpenseTracker.formatShoppingList(items)
+                val assistant = ChatMessage(
+                    sender = Sender.AURA,
+                    text = "🛒 Your shopping list:\n\n$displayText",
+                    provider = "expense-tracker",
+                    intent = "shopping_list"
+                )
+                withContext(Dispatchers.Main) {
+                    _uiState.update { current ->
+                        current.copy(messages = current.messages + assistant)
+                    }
+                    store.saveMessagesBlocking(_uiState.value.messages)
+                }
+            } catch (error: Exception) {
+                showMessage("Could not load shopping list: ${error.message}")
+            }
+        }
     }
 }

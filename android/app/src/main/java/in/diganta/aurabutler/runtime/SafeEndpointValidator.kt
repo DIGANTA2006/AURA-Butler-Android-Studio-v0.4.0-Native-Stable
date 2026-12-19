@@ -22,11 +22,13 @@ import javax.crypto.spec.SecretKeySpec
 class SafeEndpointValidator(
     private val manifestVerificationKeyB64: String,
     private val allowedRedirectHosts: Set<String> = setOf(
-        "api.modal.run",
         "api.groq.com",
         "integrate.api.nvidia.com",
-        "aura.example.com",
-        "diganta.example.com"
+        "ai.api.nvidia.com",
+        "climate.api.nvidia.com",
+        "generativelanguage.googleapis.com",
+        "api.openai.com",
+        "gnews.io"
     ),
     private val allowedRedirectPorts: Set<Int> = setOf(443),
     private val requireHttps: Boolean = true,
@@ -59,19 +61,21 @@ class SafeEndpointValidator(
         }
 
         val scheme = uri.scheme?.lowercase() ?: throw EndpointValidationException("Missing scheme")
-        if (requireHttps && scheme != "https" && !isLocal) {
-            throw EndpointValidationException("HTTPS required for cloud endpoints")
-        }
-        if (isLocal && scheme != "http" && scheme != "https") {
-            throw EndpointValidationException("Local endpoints must use HTTP or HTTPS")
+        if (scheme != "https" && scheme != "http") {
+            throw EndpointValidationException("Only HTTP or HTTPS endpoints are supported")
         }
 
         val host = uri.host?.lowercase() ?: throw EndpointValidationException("Missing host")
-        if (isLocal) {
-            if (!isLoopback(host) && !host.startsWith("10.") && !host.startsWith("192.168.")) {
-                throw EndpointValidationException("Local endpoints must use localhost or private IP")
-            }
+        val privateEndpoint = LocalEndpointClassifier.isLocalEndpoint(uri.toString())
+        if (isLocal && !privateEndpoint) {
+            throw EndpointValidationException("The configured local endpoint is not a loopback, private-network, or local DNS address.")
+        }
+        if (privateEndpoint) {
+            // A private endpoint may use HTTP or HTTPS and a user-selected local port.
         } else {
+            if (requireHttps && scheme != "https") {
+                throw EndpointValidationException("HTTPS required for cloud endpoints")
+            }
             if (!isAllowedCloudHost(host)) {
                 throw EndpointValidationException("Host not in allowed cloud hosts: $host")
             }
@@ -79,8 +83,8 @@ class SafeEndpointValidator(
 
         val port = uri.port
         if (port != -1) {
-            if (isLocal) {
-                if (port !in 1024..65535) {
+            if (privateEndpoint) {
+                if (port !in 1..65535) {
                     throw EndpointValidationException("Local port out of range: $port")
                 }
             } else if (port !in allowedRedirectPorts) {
@@ -92,7 +96,7 @@ class SafeEndpointValidator(
     }
 
     private fun isAllowedCloudHost(host: String): Boolean {
-        return host.endsWith(".modal.run") || allowedRedirectHosts.contains(host)
+        return allowedRedirectHosts.contains(host)
     }
 
     @Throws(RedirectValidationException::class)
@@ -130,7 +134,7 @@ class SafeEndpointValidator(
         }
 
         val host = cleanedRedirect.host?.lowercase() ?: throw RedirectValidationException("Missing host in redirect")
-        if (!allowedRedirectHosts.contains(host) && !host.endsWith(".modal.run")) {
+        if (!allowedRedirectHosts.contains(host)) {
             throw RedirectValidationException("Redirect host not allowed: $host")
         }
 
@@ -213,8 +217,7 @@ class SafeEndpointValidator(
 
         @Throws(EndpointValidationException::class)
         fun normalizeOpenAiEndpoint(endpoint: String): String {
-            val host = runCatching { URI.create(endpoint.trim()).host }.getOrNull()
-            return normalizeOpenAiEndpoint(endpoint, isLoopback(host))
+            return normalizeOpenAiEndpoint(endpoint, LocalEndpointClassifier.isLocalEndpoint(endpoint))
         }
 
         @Throws(EndpointValidationException::class)
@@ -236,8 +239,7 @@ class SafeEndpointValidator(
         @Throws(EndpointValidationException::class)
         fun normalizeOrDefault(endpoint: String?, defaultEndpoint: String): String {
             val candidate = if (endpoint.isNullOrBlank()) defaultEndpoint else endpoint
-            val host = runCatching { URI.create(candidate.trim()).host }.getOrNull()
-            return normalizeOrDefault(endpoint, defaultEndpoint, isLoopback(host))
+            return normalizeOrDefault(endpoint, defaultEndpoint, LocalEndpointClassifier.isLocalEndpoint(candidate))
         }
 
         @Throws(EndpointValidationException::class)
@@ -274,20 +276,21 @@ class SafeEndpointValidator(
             }
 
             val host = uri.host?.lowercase() ?: throw EndpointValidationException("Missing host")
-            if (isLocal) {
-                if (!isLoopback(host) && !host.startsWith("10.") && !host.startsWith("192.168.")) {
-                    throw EndpointValidationException("Local endpoints must use localhost or private IP")
-                }
-            } else {
-                if (!isAllowedCloudHostStatic(host)) {
-                    throw EndpointValidationException("Host not in allowed cloud hosts: $host")
-                }
+            val privateEndpoint = LocalEndpointClassifier.isLocalEndpoint(uri.toString())
+            if (isLocal && !privateEndpoint) {
+                throw EndpointValidationException("The configured local endpoint is not a loopback, private-network, or local DNS address.")
+            }
+            if (privateEndpoint) {
+                // Private LAN model servers (RFC1918, IPv6 ULA/link-local, mDNS and loopback)
+                // are valid user-selected local endpoints. They must never be mistaken for cloud.
+            } else if (!isAllowedCloudHostStatic(host)) {
+                throw EndpointValidationException("Host not in allowed cloud hosts: $host")
             }
 
             val port = uri.port
             if (port != -1) {
-                if (isLocal) {
-                    if (port !in 1024..65535) {
+                if (privateEndpoint) {
+                    if (port !in 1..65535) {
                         throw EndpointValidationException("Local port out of range: $port")
                     }
                 } else if (port != 443) {
@@ -299,7 +302,7 @@ class SafeEndpointValidator(
         }
 
         private fun isAllowedCloudHostStatic(host: String): Boolean {
-            return host.endsWith(".modal.run") || host == "api.modal.run" || host == "api.groq.com" || host == "integrate.api.nvidia.com" || host == "aura.example.com" || host == "diganta.example.com"
+            return host == "api.groq.com" || host == "integrate.api.nvidia.com" || host == "ai.api.nvidia.com" || host == "climate.api.nvidia.com" || host == "generativelanguage.googleapis.com" || host == "api.openai.com" || host == "gnews.io"
         }
     }
 }

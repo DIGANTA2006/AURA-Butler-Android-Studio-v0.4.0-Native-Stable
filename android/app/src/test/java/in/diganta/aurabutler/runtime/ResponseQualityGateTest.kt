@@ -37,4 +37,20 @@ class ResponseQualityGateTest {
         val value = ResponseQualityGate.forDisplay("**Important**: use `my_variable`.", "professional")
         assertEquals("Important: use my_variable.", value)
     }
+    @Test
+    fun legacyStyleOverloadDoesNotSilentlyTruncateLongAnswers() {
+        val raw = "A".repeat(550_123)
+        val value = ResponseQualityGate.forDisplay(raw, "detailed")
+        assertEquals(raw.length, value.length)
+        assertEquals(raw, value)
+    }
+
+    @Test
+    fun settingsAndLegacyOverloadsApplyTheSameLengthPolicy() {
+        val raw = "B".repeat(205_001)
+        val legacy = ResponseQualityGate.forDisplay(raw, "professional")
+        // Response formatting style must not be a hidden output-size quota.
+        assertEquals(raw, legacy)
+    }
+
 }

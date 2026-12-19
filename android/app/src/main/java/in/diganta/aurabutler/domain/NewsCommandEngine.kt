@@ -183,7 +183,7 @@ class NewsCommandEngine(
             )
 
         // A saved-headline follow-up is not a new research request. Explain
-        // the cached story with private Qwen first, so "explain headline 1"
+        // the cached story with OpenAI-compatible endpoint first, so "explain headline 1"
         // does not consume the scarce Deep Research allowance.
         if (
             context.settings.aiEnabled &&
