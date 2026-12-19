@@ -118,17 +118,6 @@
                 android:value="true" />
         </service>
 
-        <!-- CallScreeningService: AI call screening without being default phone app (Android 10+) -->
-        <service
-            android:name=".telephony.AuraCallScreeningService"
-            android:exported="true"
-            android:permission="android.permission.BIND_SCREENING_SERVICE"
-            android:enabled="true">
-            <intent-filter>
-                <action android:name="android.telecom.CallScreeningService" />
-            </intent-filter>
-        </service>
-
         <receiver
             android:name=".telephony.AuraCallActionReceiver"
             android:exported="false" />
