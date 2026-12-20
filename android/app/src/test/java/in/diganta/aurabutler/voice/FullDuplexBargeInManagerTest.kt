@@ -1,10 +1,21 @@
 package `in`.diganta.aurabutler.voice
 
 import `in`.diganta.aurabutler.runtime.AuraRuntimeStateMachine
+import android.content.pm.PackageManager
 import org.junit.Assert.*
 import org.junit.Test
 
 class FullDuplexBargeInManagerTest {
+
+    @Test
+    fun microphonePermissionIsRequiredForBargeIn() {
+        assertTrue(
+            FullDuplexBargeInManager.isRecordAudioGranted(PackageManager.PERMISSION_GRANTED)
+        )
+        assertFalse(
+            FullDuplexBargeInManager.isRecordAudioGranted(PackageManager.PERMISSION_DENIED)
+        )
+    }
 
     @Test
     fun vadConfigDefaults() {

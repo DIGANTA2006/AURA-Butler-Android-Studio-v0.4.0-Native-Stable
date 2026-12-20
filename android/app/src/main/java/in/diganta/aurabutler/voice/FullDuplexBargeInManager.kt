@@ -1,11 +1,15 @@
 package `in`.diganta.aurabutler.voice
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import `in`.diganta.aurabutler.runtime.AuraRuntimeState
 import `in`.diganta.aurabutler.runtime.AuraRuntimeStateMachine
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +32,7 @@ import java.util.concurrent.atomic.AtomicReference
  * - Produces clean command audio for Whisper transcription
  */
 class FullDuplexBargeInManager(
+    context: Context,
     private val stateMachine: AuraRuntimeStateMachine,
     private val ownerVoiceGuard: OwnerVoiceGuard,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
@@ -35,6 +40,7 @@ class FullDuplexBargeInManager(
     private val vadConfig: VadConfig = VadConfig(),
     private val ownerVerificationThreshold: Float = 0.60f
 ) {
+    private val appContext = context.applicationContext
     private val lock = Any()
     private val isMonitoring = AtomicBoolean(false)
     private val currentTtsSessionId = AtomicReference<String?>(null)
@@ -71,7 +77,7 @@ class FullDuplexBargeInManager(
     /** Result channel for barge-in events */
     val results: ReceiveChannel<BargeInResult> = captureChannel
 
-    /** Start monitoring during TTS playback */
+    /** Start monitoring during TTS playback. Permission is checked at the point of use. */
     fun startMonitoring(ttsSessionId: String, ttsAudioTrack: AudioTrack? = null): Boolean {
         return synchronized(lock) {
             if (isMonitoring.get()) {
@@ -79,16 +85,39 @@ class FullDuplexBargeInManager(
                 return false
             }
 
-            // Create AudioRecord with VOICE_COMMUNICATION for AEC path
-            val recorder = VoiceAudioRecorder.createForBargeIn(sampleRate)
+            val permission = ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.RECORD_AUDIO
+            )
+            if (!isRecordAudioGranted(permission)) {
+                captureChannel.trySend(
+                    BargeInResult.Error("Microphone permission is required for voice interruption.")
+                )
+                return false
+            }
+
+            // Android can revoke permission between preflight and AudioRecord construction.
+            val recorder = try {
+                VoiceAudioRecorder.createForBargeIn(sampleRate)
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Android denied microphone access for barge-in", error)
+                captureChannel.trySend(
+                    BargeInResult.Error("Android denied microphone access. Re-enable microphone permission in Settings.")
+                )
+                return false
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not create the barge-in recorder", error)
+                captureChannel.trySend(
+                    BargeInResult.Error(error.message ?: "Could not initialize the microphone.")
+                )
+                return false
+            }
             audioRecord.set(recorder)
 
-            // Attach AEC and Noise Suppressor
             val effects = AudioCaptureEffects.attach(recorder.audioSessionId)
             aec.set(effects.echoCanceler)
             noiseSuppressor.set(effects.noiseSuppressor)
 
-            // Initialize VAD with barge-in tuned parameters
             val detector = AdaptiveSpeechDetector(
                 sampleRate = sampleRate,
                 minimumThreshold = vadConfig.minimumRms,
@@ -101,51 +130,72 @@ class FullDuplexBargeInManager(
             )
             vad.set(detector)
 
-            // Pre-roll buffer for capturing first phonemes
             val preRollLimit = sampleRate * vadConfig.preRollMs / 1000
             preRollBuffer.set(ArrayDeque())
-
             currentTtsSessionId.set(ttsSessionId)
             isMonitoring.set(true)
 
-            // Start monitoring coroutine
             val job = scope.launch {
                 monitoringLoop(recorder, ttsSessionId, preRollLimit)
             }
             monitoringJob.set(job)
 
-            Log.i(TAG, "Full-duplex barge-in monitoring STARTED: session=$ttsSessionId, aec=${effects.echoCancellationEnabled}, ns=${effects.noiseSuppressionEnabled}")
+            Log.i(
+                TAG,
+                "Full-duplex barge-in monitoring STARTED: session=$ttsSessionId, " +
+                    "aec=${effects.echoCancellationEnabled}, ns=${effects.noiseSuppressionEnabled}"
+            )
             captureChannel.trySend(BargeInResult.MonitoringStarted())
             true
         }
     }
 
-    /** Stop monitoring and release resources */
+    /** Stop the active session. The event channel remains reusable until [close]. */
     fun stopMonitoring(): Boolean {
         return synchronized(lock) {
             if (!isMonitoring.get()) return false
 
             isMonitoring.set(false)
+            currentTtsSessionId.set(null)
             monitoringJob.getAndSet(null)?.cancel()
-
-            // Release audio effects
-            aec.getAndSet(null)?.release()
-            noiseSuppressor.getAndSet(null)?.release()
-
-            // Release AudioRecord
-            audioRecord.getAndSet(null)?.let { recorder ->
-                recorder.stop()
-                recorder.release()
-            }
-
+            releaseCaptureResources()
             vad.set(null)
             preRollBuffer.set(null)
-            currentTtsSessionId.set(null)
 
             Log.i(TAG, "Full-duplex barge-in monitoring STOPPED")
             captureChannel.trySend(BargeInResult.MonitoringStopped())
             true
         }
+    }
+
+    /** Permanently release the manager and close its event channel. */
+    fun close() {
+        synchronized(lock) {
+            isMonitoring.set(false)
+            currentTtsSessionId.set(null)
+            monitoringJob.getAndSet(null)?.cancel()
+            releaseCaptureResources()
+            vad.set(null)
+            preRollBuffer.set(null)
+            captureChannel.close()
+        }
+    }
+
+    private fun releaseCaptureResources(expectedRecorder: AudioRecord? = null) {
+        val recorder = if (expectedRecorder == null) {
+            audioRecord.getAndSet(null)
+        } else {
+            if (audioRecord.compareAndSet(expectedRecorder, null)) expectedRecorder else null
+        } ?: return
+
+        runCatching { aec.getAndSet(null)?.release() }
+        runCatching { noiseSuppressor.getAndSet(null)?.release() }
+        runCatching {
+            if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                recorder.stop()
+            }
+        }
+        runCatching { recorder.release() }
     }
 
     /** Check if currently monitoring */
@@ -264,12 +314,27 @@ class FullDuplexBargeInManager(
                 }
             }
         } catch (e: CancellationException) {
-            // Expected on cancellation
+            // Expected when the owner stops monitoring or begins another session.
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Microphone permission was revoked during barge-in monitoring", e)
+            captureChannel.trySend(
+                BargeInResult.Error("Microphone permission was revoked. Re-enable it to use voice interruption.")
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Barge-in monitoring error", e)
-            captureChannel.send(BargeInResult.Error(e.message ?: "Unknown error"))
+            captureChannel.trySend(BargeInResult.Error(e.message ?: "Unknown microphone error"))
         } finally {
-            captureChannel.close()
+            // Natural completion must release this session but keep events reusable.
+            synchronized(lock) {
+                if (currentTtsSessionId.get() == ttsSessionId) {
+                    currentTtsSessionId.set(null)
+                    isMonitoring.set(false)
+                    monitoringJob.set(null)
+                    releaseCaptureResources(recorder)
+                    vad.set(null)
+                    preRollBuffer.set(null)
+                }
+            }
         }
     }
 
@@ -302,5 +367,8 @@ class FullDuplexBargeInManager(
 
     companion object {
         private const val TAG = "AuraFullDuplexBargeIn"
+
+        internal fun isRecordAudioGranted(permissionResult: Int): Boolean =
+            permissionResult == PackageManager.PERMISSION_GRANTED
     }
 }
