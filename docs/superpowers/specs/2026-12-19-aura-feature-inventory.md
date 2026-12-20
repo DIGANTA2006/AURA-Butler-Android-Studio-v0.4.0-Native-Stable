@@ -14,7 +14,7 @@
 | **Speaker Verification (Owner Voice Lock)** | `OwnerVoiceGuard` | ✅ Implemented | `OwnerVoiceGuard.kt`, `3dspeaker_*.onnx` |
 | **Voice Activity Detection** | `AdaptiveSpeechDetector` | ✅ Implemented | `AdaptiveSpeechDetector.kt` |
 | **Voice Conversation State Machine** | `VoiceConversationStateMachine` | ✅ Implemented | `VoiceConversationStateMachine.kt` |
-| **Full-Duplex Barge-In** | `FullDuplexBargeInManager` | ✅ Implemented | `FullDuplexBargeInManager.kt` |
+| **Wake-word / Speech Barge-In** | `WakeWordService` | ✅ Implemented in the active service path; physical-device acoustic acceptance remains outstanding | `background/WakeWordService.kt`, `voice/VoiceAudioRecorder.kt`, `voice/AudioCaptureEffects.kt` |
 | **Speech Task Manager** | `SpeechTaskManager` | ✅ Implemented | `SpeechTaskManager.kt` |
 | **Speech Language Support (EN/BN/HI)** | `SpeechLanguageSupport` | ✅ Implemented | `SpeechLanguageSupport.kt` |
 | **Romanized Bengali Support** | `RomanizedBengali` | ✅ Implemented | `RomanizedBengali.kt` |
@@ -390,3 +390,6 @@
 | Unified self-diagnostics | Partial: `MaintenanceDiagnostics` has device, chat, vision, specialist, and PDF/file checks; `MaintenanceScreen` can run and save the combined report. | A registry-backed per-feature health contract and safe per-feature auto-repair are not implemented. |
 | UI/UX design system | Partial: Material 3 and reusable glass UI components exist. | The planned shared spacing/typography/component token library and full screen migration are not complete. |
 | Carrier-call AI assistant and automatic SIM answer | Unsupported and deliberately not implemented. The simulated 27-second answer/record/transcribe path has been removed. | Use the native call screen for owner-controlled SIM calls; use AURA's separate VoIP service for AI speech conversations. |
+
+
+**Barge-in implementation note (20 Dec 2026):** the unused duplicate `FullDuplexBargeInManager` class and its tests have been removed. Repository source search found no production call sites; its tests exercised copied helper logic and value objects rather than a running recording session. The active wake-word/TTS interruption implementation is `WakeWordService`, which performs a runtime microphone permission check, starts the recorder, attaches optional AEC/NoiseSuppressor effects, captures speech with VAD, and serializes Whisper use. This confirms source wiring only; real-device AEC, echo rejection, latency and Bengali/English command quality still require handset acceptance.
