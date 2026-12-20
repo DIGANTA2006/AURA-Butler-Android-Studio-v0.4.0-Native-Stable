@@ -108,6 +108,7 @@ object VoicePriorityControlParser {
         "increase your volume",
         "make your voice louder",
         "make yourself louder",
+        "louder",
         "louder please",
         "turn up your voice"
     )
@@ -120,6 +121,7 @@ object VoicePriorityControlParser {
         "decrease your volume",
         "make your voice quieter",
         "make yourself quieter",
+        "quieter",
         "quieter please",
         "turn down your voice"
     )
@@ -166,8 +168,18 @@ object VoicePriorityControlParser {
     private val PREFIX_REPEAT = listOf("repeat ", "say again ")
     private val PREFIX_SPEAK_FASTER = listOf("speak faster", "talk faster", "speed up")
     private val PREFIX_SPEAK_SLOWER = listOf("speak slower", "talk slower", "slow down")
-    private val PREFIX_VOLUME_UP = listOf("volume up", "louder", "turn up")
-    private val PREFIX_VOLUME_DOWN = listOf("volume down", "quieter", "turn down")
+    // Require assistant/voice wording. Generic "volume up" and "turn up the volume"
+    // belong to Android system-volume intent, not AURA's TTS volume.
+    private val PREFIX_VOLUME_UP = listOf(
+        "assistant volume up ", "voice volume up ", "increase aura volume ",
+        "increase assistant volume ", "increase your volume ",
+        "make your voice louder ", "make yourself louder ", "turn up your voice "
+    )
+    private val PREFIX_VOLUME_DOWN = listOf(
+        "assistant volume down ", "voice volume down ", "decrease aura volume ",
+        "decrease assistant volume ", "decrease your volume ",
+        "make your voice quieter ", "make yourself quieter ", "turn down your voice "
+    )
     private val PREFIX_MUTE = listOf("mute ")
     private val PREFIX_UNMUTE = listOf("unmute ")
     private val PREFIX_CANCEL = listOf("cancel ", "abort ", "never mind", "forget ")
@@ -260,7 +272,7 @@ object VoicePriorityControlParser {
         while (tokens.firstOrNull()?.let { it in setOf("please", "kindly") } == true) {
             tokens.removeAt(0)
         }
-        while (tokens.lastOrNull()?.let { it in setOf("please", "now") } == true) {
+        while (tokens.lastOrNull()?.let { it == "please" || it == "kindly" } == true) {
             tokens.removeAt(tokens.lastIndex)
         }
 

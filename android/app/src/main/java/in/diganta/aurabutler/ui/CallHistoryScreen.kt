@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.diganta.aurabutler.telephony.AuraCallHistoryRecord
 import `in`.diganta.aurabutler.telephony.EncryptedCallHistoryStore
-import `in`.diganta.aurabutler.telephony.LocalCallAssistant
 import `in`.diganta.aurabutler.telephony.MissedCallDetector
 import `in`.diganta.aurabutler.ui.glass.GlassSurface
 import `in`.diganta.aurabutler.ui.theme.AuraColors

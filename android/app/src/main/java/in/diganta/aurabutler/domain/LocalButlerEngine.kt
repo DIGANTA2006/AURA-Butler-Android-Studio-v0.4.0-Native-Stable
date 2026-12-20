@@ -268,21 +268,6 @@ class LocalButlerEngine(
                 )
         }
 
-        // Web search for factual questions — "who is", "what is", "when did", "how to", etc.
-        if (WebSearch.shouldSearchWeb(lower) || context.deepThink) {
-            return runCatchingCancellable {
-                WebSearch.answerText(request)
-            }
-                .fold(
-                    onSuccess = { answer ->
-                        answer?.let { Part(it) } ?: Part("I couldn’t find a clear answer for that. Try rephrasing or enable Deep Think for AI-powered research.")
-                    },
-                    onFailure = { error ->
-                        Part("Web search is temporarily unavailable: ${error.message ?: "try again later"}.")
-                    }
-                )
-        }
-
         if (lower.containsAny(
                 "phone status", "device status", "system status", "battery status",
                 "battery level", "battery percentage", "battery percent",
@@ -358,7 +343,7 @@ class LocalButlerEngine(
             return Part("Always a pleasure, $address.")
         }
 
-        if (isKnowledgeRequest(lower)) {
+        if (isKnowledgeRequest(lower) && !context.deepThink) {
             val topic = knowledgeTopic(request)
             val answer = try {
                 liveInfo.knowledge(topic)
@@ -372,6 +357,22 @@ class LocalButlerEngine(
             } else {
                 Part(answer)
             }
+        }
+
+        // Keep deterministic local and keyless answers ahead of broad web-search detection.
+        // An explicitly enabled Deep Think request still takes the research path.
+        if (WebSearch.shouldSearchWeb(lower) || context.deepThink) {
+            return runCatchingCancellable {
+                WebSearch.answerText(request)
+            }
+                .fold(
+                    onSuccess = { answer ->
+                        answer?.let { Part(it) } ?: Part("I couldn’t find a clear answer for that. Try rephrasing or enable Deep Think for AI-powered research.")
+                    },
+                    onFailure = { error ->
+                        Part("Web search is temporarily unavailable: ${error.message ?: "try again later"}.")
+                    }
+                )
         }
 
         val aiAttempt = try {

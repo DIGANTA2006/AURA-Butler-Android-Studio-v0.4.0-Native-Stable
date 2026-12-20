@@ -327,57 +327,48 @@ class HybridAiProvider(
         val selectedProvider = normalizeProvider(settings.aiProvider)
         val nvidiaReady = NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)
 
-        // DEVICE_ONLY operating mode overrides everything — zero network calls
+        // DEVICE_ONLY operating mode overrides everything — zero network calls.
         if (operatingMode == OperatingMode.DEVICE_ONLY) {
             return listOf(PROVIDER_LOCAL)
         }
 
-        // New priority order: NVIDIA Nemotron → Gemini → Groq → Local
+        // Honour an explicitly selected provider. Private local AI is the first fallback;
+        // a different public provider is considered only after the owner opts in.
         return when (selectedProvider) {
             PROVIDER_LOCAL -> listOf(PROVIDER_LOCAL)
             PROVIDER_GEMINI -> buildList {
-                // User explicitly selected Gemini, but Nemotron has priority if available
-                if (nvidiaReady) add(PROVIDER_NVIDIA)
                 add(PROVIDER_GEMINI)
-                if (allowCrossPublicFallback) {
-                    add(PROVIDER_GROQ)
-                }
                 add(PROVIDER_LOCAL)
+                if (allowCrossPublicFallback) add(PROVIDER_GROQ)
             }
             PROVIDER_GROQ -> buildList {
-                // User explicitly selected Groq, but Nemotron has priority if available
-                if (nvidiaReady) add(PROVIDER_NVIDIA)
                 add(PROVIDER_GROQ)
-                if (allowCrossPublicFallback) {
-                    add(PROVIDER_GEMINI)
-                }
                 add(PROVIDER_LOCAL)
+                if (allowCrossPublicFallback) add(PROVIDER_GEMINI)
             }
             PROVIDER_NVIDIA -> buildList {
-                // User explicitly selected NVIDIA (Nemotron)
                 add(PROVIDER_NVIDIA)
+                add(PROVIDER_LOCAL)
                 if (allowCrossPublicFallback) {
                     add(PROVIDER_GEMINI)
                     add(PROVIDER_GROQ)
                 }
-                add(PROVIDER_LOCAL)
             }
             PROVIDER_AUTOMATIC -> buildList {
-                // Automatic mode: NVIDIA Nemotron first (if configured), then Gemini, then Groq, then Local
                 if (nvidiaReady) add(PROVIDER_NVIDIA)
+                add(PROVIDER_LOCAL)
                 if (allowCrossPublicFallback) {
                     add(PROVIDER_GEMINI)
                     add(PROVIDER_GROQ)
                 }
-                add(PROVIDER_LOCAL)
             }
             else -> buildList {
                 if (nvidiaReady) add(PROVIDER_NVIDIA)
+                add(PROVIDER_LOCAL)
                 if (allowCrossPublicFallback) {
                     add(PROVIDER_GEMINI)
                     add(PROVIDER_GROQ)
                 }
-                add(PROVIDER_LOCAL)
             }
         }
     }

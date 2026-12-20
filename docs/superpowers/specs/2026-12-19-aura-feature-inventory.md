@@ -14,7 +14,7 @@
 | **Speaker Verification (Owner Voice Lock)** | `OwnerVoiceGuard` | ✅ Implemented | `OwnerVoiceGuard.kt`, `3dspeaker_*.onnx` |
 | **Voice Activity Detection** | `AdaptiveSpeechDetector` | ✅ Implemented | `AdaptiveSpeechDetector.kt` |
 | **Voice Conversation State Machine** | `VoiceConversationStateMachine` | ✅ Implemented | `VoiceConversationStateMachine.kt` |
-| **Full-Duplex Barge-In** | `FullDuplexBargeInManager` | ✅ Implemented | `FullDuplexBargeInManager.kt` |
+| **Wake-word / Speech Barge-In** | `WakeWordService` | ✅ Implemented in the active service path; physical-device acoustic acceptance remains outstanding | `background/WakeWordService.kt`, `voice/VoiceAudioRecorder.kt`, `voice/AudioCaptureEffects.kt` |
 | **Speech Task Manager** | `SpeechTaskManager` | ✅ Implemented | `SpeechTaskManager.kt` |
 | **Speech Language Support (EN/BN/HI)** | `SpeechLanguageSupport` | ✅ Implemented | `SpeechLanguageSupport.kt` |
 | **Romanized Bengali Support** | `RomanizedBengali` | ✅ Implemented | `RomanizedBengali.kt` |
@@ -38,7 +38,7 @@
 | Feature | Class/Component | Status | Key Files |
 |---------|----------------|--------|-----------|
 | **Call Screening Service** | `AuraCallScreeningService` | ✅ Implemented | `AuraCallScreeningService.kt` |
-| **In-Call Service (Carrier Calls)** | `AuraInCallService` | ⚠️ Manifest disabled | `AuraInCallService.kt`, `AndroidManifest.xml:112` |
+| **In-Call Service (Carrier Calls)** | `AuraInCallService` | ✅ Enabled; user must grant default-phone role and verify on device | `AuraInCallService.kt`, `AndroidManifest.xml` |
 | **Call Registry (Bridge)** | `AuraCallRegistry` | ✅ Implemented | `AuraCallRegistry.kt` |
 | **Call Action Receiver** | `AuraCallActionReceiver` | ✅ Implemented | `AuraCallActionReceiver.kt` |
 | **Call Notifications** | `AuraCallNotifications` | ✅ Implemented | `AuraCallNotifications.kt` |
@@ -50,9 +50,9 @@
 | **VoIP Config Store** | `AuraVoipConfigStore` | ✅ Implemented | `AuraVoipConfigStore.kt` |
 | **VoIP Card UI** | `AuraVoipCard` | ✅ Implemented | `AuraVoipCard.kt` |
 | **Phone Activity UI** | `AuraPhoneActivity` | ✅ Implemented | `AuraPhoneActivity.kt` |
-| **Local AI Call Assistant** | `LocalCallAssistant` | ✅ Implemented | `LocalCallAssistant.kt` |
-| **Missed Call Detector** | `MissedCallDetector` | ✅ Implemented | `MissedCallDetector.kt` |
-| **Call Screening Service** | `AuraCallScreeningService` | ✅ Implemented | `AuraCallScreeningService.kt` |
+| **Carrier-call AI Assistant** | — | ⛔ Not supported: Android does not expose ordinary SIM-call audio to third-party apps; the false simulation was removed | `docs/AURA-ZERO-PAID-TELEPHONE-BUTLER.md` |
+| **Call Screening Service** | — | ⛔ Not registered: carrier calls are passed to Android/owner; AI conversation is available only through AURA VoIP | `docs/AURA-ZERO-PAID-TELEPHONE-BUTLER.md` |
+| **Missed Call Detector** | `MissedCallDetector` | ✅ Source implemented; device behavior requires verification | `MissedCallDetector.kt` |
 | **Encrypted Call History** | `EncryptedCallHistoryStore` | ✅ Implemented | `EncryptedCallHistoryStore.kt` |
 | **Call Models** | `AuraCallModels` | ✅ Implemented | `AuraCallModels.kt` |
 
@@ -379,13 +379,17 @@
 
 ---
 
-## KNOWN ISSUES (from systematic debugging)
+## KNOWN ISSUES (rechecked against current source on 2026-12-19)
 
-| Issue | Root Cause | Fix Task |
-|-------|------------|----------|
-| InCallService disabled | `android:enabled="false"` in manifest | Task 1 |
-| Voice runtime not auto-initialized | Missing `AuraVoiceRuntime.initialize()` in Application | Task 2 |
-| Analyzer silent failures | Missing pre-flight checks for settings/permissions/API keys | Task 3 |
-| API keys don't persist after reboot | Keystore unavailable → memory-only fallback, no persistent warning | Task 4 |
-| No unified health check | No feature registry or self-diagnostic engine | Task 5 |
-| Inconsistent UI/UX | No design system, each screen built independently | Task 6 |
+| Issue / area | Current source status | Remaining verification or work |
+|--------------|-----------------------|--------------------------------|
+| Carrier InCallService disabled | Resolved in source: `AuraInCallService` is enabled in the manifest. | User must explicitly grant the Android default-phone role and validate on the target handset. |
+| Voice runtime not auto-initialized | Resolved in source: `AuraApplication.onCreate()` calls `AuraVoiceRuntime.initialize(this)`. | Provision the required offline model assets and validate microphone/AEC/TTS behavior on-device. |
+| Analyzer silent failures | Partially addressed: notification, screen/image, and vision-provider gates return user-facing guidance. | Verify permission revocation, missing assets, provider quotas, and live-provider errors on device. |
+| Keystore recovery and API-key persistence | Recovery preserves encrypted data, uses memory-only fallback, and persists a recovery notice in a separate DataStore. | Simulate Keystore loss/recovery and verify key persistence across a real device restart. |
+| Unified self-diagnostics | Partial: `MaintenanceDiagnostics` has device, chat, vision, specialist, and PDF/file checks; `MaintenanceScreen` can run and save the combined report. | A registry-backed per-feature health contract and safe per-feature auto-repair are not implemented. |
+| UI/UX design system | Partial: Material 3 and reusable glass UI components exist. | The planned shared spacing/typography/component token library and full screen migration are not complete. |
+| Carrier-call AI assistant and automatic SIM answer | Unsupported and deliberately not implemented. The simulated 27-second answer/record/transcribe path has been removed. | Use the native call screen for owner-controlled SIM calls; use AURA's separate VoIP service for AI speech conversations. |
+
+
+**Barge-in implementation note (20 Dec 2026):** the unused duplicate `FullDuplexBargeInManager` class and its tests have been removed. Repository source search found no production call sites; its tests exercised copied helper logic and value objects rather than a running recording session. The active wake-word/TTS interruption implementation is `WakeWordService`, which performs a runtime microphone permission check, starts the recorder, attaches optional AEC/NoiseSuppressor effects, captures speech with VAD, and serializes Whisper use. This confirms source wiring only; real-device AEC, echo rejection, latency and Bengali/English command quality still require handset acceptance.

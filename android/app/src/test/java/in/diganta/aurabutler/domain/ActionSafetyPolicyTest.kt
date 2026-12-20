@@ -116,6 +116,22 @@ class ActionSafetyPolicyTest {
         )
     }
 
+    @Test
+    fun blocksExpiredPendingActions() {
+        val expired = ButlerAction(
+            id = "expired",
+            kind = ActionKind.OPEN_URL,
+            title = "Expired link",
+            summary = "Old approval",
+            risk = ActionRisk.LOW,
+            payload = mapOf("url" to "https://example.com"),
+            createdAtEpochMs = 1_000L,
+            expiresAtEpochMs = 2_000L
+        )
+
+        assertFalse(ActionSafetyPolicy.check(expired, nowEpochMs = 2_000L).allowed)
+    }
+
     private fun action(
         kind: ActionKind,
         payload: Map<String, String>

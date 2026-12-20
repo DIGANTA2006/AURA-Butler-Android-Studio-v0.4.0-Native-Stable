@@ -260,11 +260,15 @@ fun AuraApp(viewModel: ButlerViewModel) {
         val action = pendingImageAction
         pendingImageAction = null
         if (uri != null && action != null) {
-            viewModel.beginPrivateAnalysisAction(action)
-            viewModel.analyzeImageUri(
-                uri = uri,
-                prompt = action.payload["prompt"].orEmpty()
-            )
+            val approvedAction = viewModel.beginPrivateAnalysisAction(action)
+            if (approvedAction != null) {
+                viewModel.analyzeImageUri(
+                    uri = uri,
+                    prompt = approvedAction.payload["prompt"].orEmpty()
+                )
+            } else {
+                viewModel.showMessage("That image-analysis approval is no longer valid.")
+            }
         } else if (action != null) {
             viewModel.showMessage("Image selection was cancelled.")
         }
@@ -296,9 +300,13 @@ fun AuraApp(viewModel: ButlerViewModel) {
             result.resultCode == Activity.RESULT_OK &&
             result.data != null
         ) {
-            viewModel.beginPrivateAnalysisAction(action)
-            pendingScreenPrompt = action.payload["prompt"].orEmpty()
-            pendingScreenMode = action.payload["mode"].orEmpty().ifBlank { "analyze" }
+            val approvedAction = viewModel.beginPrivateAnalysisAction(action)
+            if (approvedAction == null) {
+                viewModel.showMessage("That screen-analysis approval is no longer valid.")
+                return@rememberLauncherForActivityResult
+            }
+            pendingScreenPrompt = approvedAction.payload["prompt"].orEmpty()
+            pendingScreenMode = approvedAction.payload["mode"].orEmpty().ifBlank { "analyze" }
             val captureWidth = (configuration.screenWidthDp * density.density).roundToInt()
             val captureHeight = (configuration.screenHeightDp * density.density).roundToInt()
             val captureDensityDpi = (density.density * 160f).roundToInt()

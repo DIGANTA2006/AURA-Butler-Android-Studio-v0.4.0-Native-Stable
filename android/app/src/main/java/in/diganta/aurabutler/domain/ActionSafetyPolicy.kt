@@ -13,6 +13,9 @@ data class SafetyCheck(
 
 object ActionSafetyPolicy {
     fun check(action: ButlerAction, nowEpochMs: Long = System.currentTimeMillis()): SafetyCheck {
+        if (action.isExpired(nowEpochMs)) {
+            return SafetyCheck(false, "This approval expired. Ask AURA to prepare the action again.")
+        }
         return when (action.kind) {
             ActionKind.OPEN_URL,
             ActionKind.PLAY_MEDIA,
