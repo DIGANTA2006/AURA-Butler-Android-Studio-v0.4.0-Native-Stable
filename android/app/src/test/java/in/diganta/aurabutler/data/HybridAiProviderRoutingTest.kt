@@ -79,6 +79,29 @@ class HybridAiProviderRoutingTest {
         )
     }
 
+    @Test
+    fun selectedNvidiaProviderIsDispatchedBeforePrivateFallback() = runBlocking {
+        val nvidiaProvider = CountingFallbackProvider()
+        val router = HybridAiProvider(nvidia = nvidiaProvider)
+        val settings = ButlerSettings(
+            aiEnabled = true,
+            aiProvider = "nvidia",
+            nvidiaApiKey = "test-placeholder",
+            operatingMode = OperatingMode.AUTOMATIC
+        )
+        val answer = router.answer("Explain Android foreground services.", makeContext(settings))
+        assertEquals("private fallback answer", answer)
+        assertEquals(1, nvidiaProvider.calls)
+    }
+
+    @Test
+    fun automaticGeminiAndGroqFallbackNeedsExplicitOptIn() {
+        val router = HybridAiProvider()
+        val configured = defaultSettings.copy(aiEnabled = true, geminiApiKey = "gemini-placeholder", groqApiKey = "groq-placeholder")
+        assertEquals(listOf("local"), router.providerOrder(configured))
+        assertEquals(listOf("local", "gemini", "groq"), router.providerOrder(configured.copy(allowPublicAiFallback = true)))
+    }
+
     private val streamingSettings = ButlerSettings(
         preferredName = "Diganta",
         formOfAddress = "Diganta",
