@@ -32,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,7 +85,9 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CallHistoryScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    initialDialNumber: String = "",
+    onInitialDialNumberHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -92,6 +96,7 @@ fun CallHistoryScreen(
     var selectedRecord by remember { mutableStateOf<AuraCallHistoryRecord?>(null) }
     var playingAudio by remember { mutableStateOf<String?>(null) }
     var historyError by remember { mutableStateOf<String?>(null) }
+    var dialNumber by remember { mutableStateOf(initialDialNumber) }
     val audioPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
     val liveCalls by AuraCallRegistry.snapshots.collectAsState()
     var pendingSimCall by remember { mutableStateOf<String?>(null) }
@@ -176,10 +181,10 @@ fun CallHistoryScreen(
         }
     }
 
-    fun callBack(record: AuraCallHistoryRecord) {
-        val number = record.phoneNumber.orEmpty().filter { it.isDigit() || it in "+*#" }
-        if (number.count { it.isDigit() } < 5) {
-            Toast.makeText(context, "No valid phone number is saved for this call.", Toast.LENGTH_SHORT).show()
+    fun placeSimCall(rawNumber: String) {
+        val number = rawNumber.trim().filter { it.isDigit() || it in "+*#" }
+        if (number.count(Char::isDigit) < 5) {
+            Toast.makeText(context, "Enter a valid phone number.", Toast.LENGTH_SHORT).show()
             return
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
@@ -194,6 +199,10 @@ fun CallHistoryScreen(
         }.onFailure {
             Toast.makeText(context, "Could not place SIM call: ${it.message ?: "Telecom error"}", Toast.LENGTH_LONG).show()
         }
+    }
+
+    fun callBack(record: AuraCallHistoryRecord) {
+        placeSimCall(record.phoneNumber.orEmpty())
     }
 
     fun deleteRecord(record: AuraCallHistoryRecord) {
@@ -235,7 +244,14 @@ fun CallHistoryScreen(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) { loadHistory() }
+    LaunchedEffect(initialDialNumber) {
+        if (initialDialNumber.isNotBlank()) {
+            dialNumber = initialDialNumber.filter { it.isDigit() || it in "+*#" }.take(32)
+            onInitialDialNumberHandled()
+        }
+    }
+
+    LaunchedEffect(Unit) { loadHistory() }
 
     // Header stats
     val missedCount = records.count { it.transport == "SIM_MISSED" }
@@ -295,6 +311,33 @@ fun CallHistoryScreen(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    item {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Place a SIM call in AURA", fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(
+                                    value = dialNumber,
+                                    onValueChange = { dialNumber = it.filter { char -> char.isDigit() || char in "+*#" }.take(32) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Phone number") }
+                                )
+                                Button(
+                                    onClick = { placeSimCall(dialNumber) },
+                                    enabled = dialNumber.count(Char::isDigit) >= 5,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Place SIM call")
+                                }
+                            }
+                        }
+                    }
+
                     if (liveCalls.isNotEmpty()) {
                         item {
                             Text("Live calls", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
