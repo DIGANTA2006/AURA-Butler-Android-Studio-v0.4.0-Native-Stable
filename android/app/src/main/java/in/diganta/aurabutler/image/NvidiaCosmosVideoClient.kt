@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Base64
 import `in`.diganta.aurabutler.data.SafeHttpClient
 import org.json.JSONObject
 import java.io.File
