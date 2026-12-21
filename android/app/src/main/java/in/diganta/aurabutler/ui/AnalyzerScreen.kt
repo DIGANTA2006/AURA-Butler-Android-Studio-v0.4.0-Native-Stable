@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.Fastfood
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MusicNote
@@ -93,6 +94,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import `in`.diganta.aurabutler.ui.glass.tilt3D
+import `in`.diganta.aurabutler.ui.components.*
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -162,6 +164,15 @@ import java.util.Locale
 // Analyzer screen and its action grid.
 // Split out of AuraApp.kt in Phase 9. Same package; internal visibility lets the other screens use it.
 
+enum class AnalyzerTab(val label: String) {
+    NOTIFICATIONS("Notifications"),
+    SCREEN("Screen"),
+    IMAGE("Image"),
+    DOCUMENT("Document"),
+    TRANSLATION("Translation"),
+    WEATHER("Weather")
+}
+
 @Composable
 internal fun AnalyzerScreen(
     state: AuraUiState,
@@ -171,6 +182,8 @@ internal fun AnalyzerScreen(
     onClearHistory: () -> Unit
 ) {
     LaunchedEffect(Unit) { onRefresh() }
+
+    var selectedTab by remember { mutableStateOf(AnalyzerTab.NOTIFICATIONS) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -184,147 +197,227 @@ internal fun AnalyzerScreen(
             )
         }
         item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = if (state.notificationAccessGranted) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.errorContainer
-                    }
-                )
+            AuraCard(
+                modifier = Modifier.fillMaxWidth(),
+                title = if (state.notificationAccessGranted) "Notification access granted" else "Notification access required",
+                subtitle = if (state.notificationAccessGranted) {
+                    "${state.notificationVaultCount} encrypted notification preview" +
+                        if (state.notificationVaultCount == 1) {
+                            " is stored on this phone."
+                        } else {
+                            "s are stored on this phone."
+                        }
+                } else {
+                    "Android must grant AURA access before it can read future WhatsApp, mail, Slack, Jira and other notification previews."
+                }
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        if (state.notificationAccessGranted) {
-                            "Notification access granted"
-                        } else {
-                            "Notification access required"
-                        },
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (state.notificationAccessGranted) {
-                            "${state.notificationVaultCount} encrypted notification preview" +
-                                if (state.notificationVaultCount == 1) {
-                                    " is stored on this phone."
-                                } else {
-                                    "s are stored on this phone."
-                                }
-                        } else {
-                            "Android must grant AURA access before it can read future WhatsApp, mail, Slack, Jira and other notification previews."
-                        },
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AuraOutlinedButton(
                         onClick = onOpenNotificationAccess,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (state.notificationAccessGranted) {
-                                "Review notification access"
-                            } else {
-                                "Grant notification access"
-                            }
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.NotificationsActive, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (state.notificationAccessGranted) {
+                                    "Review notification access"
+                                } else {
+                                    "Grant notification access"
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
 
-        item { SectionTitle("Messages, mail and notifications", Icons.Rounded.Notifications) }
         item {
-            AnalyzerActionGrid(
-                actions = listOf(
-                    Triple(
-                        "Important",
-                        Icons.Rounded.NotificationsActive,
-                        "Read my important notifications in detail."
-                    ),
-                    Triple(
-                        "WhatsApp",
-                        Icons.Rounded.Sms,
-                        "Summarize my WhatsApp messages in detail."
-                    ),
-                    Triple(
-                        "Mail",
-                        Icons.Rounded.Article,
-                        "Summarize my mail notifications in detail."
-                    ),
-                    Triple(
-                        "All digest",
-                        Icons.Rounded.Analytics,
-                        "Give me a detailed notification digest."
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AnalyzerTab.values().forEach { tab ->
+                    AuraChip(
+                        label = tab.label,
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
+                        modifier = Modifier
                     )
-                ),
-                onPrompt = onPrompt
-            )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        item { SectionTitle("Screen, image and music", Icons.Rounded.ImageSearch) }
-        item {
-            AnalyzerActionGrid(
-                actions = listOf(
-                    Triple(
-                        "Analyze screen",
-                        Icons.Rounded.ScreenSearchDesktop,
-                        "Analyze this screen."
-                    ),
-                    Triple(
-                        "Analyze image",
-                        Icons.Rounded.ImageSearch,
-                        "Choose an image and analyze it."
-                    ),
-                    Triple(
-                        "Save screenshot",
-                        Icons.Rounded.ScreenSearchDesktop,
-                        "Take a screenshot."
-                    ),
-                    Triple(
-                        "Translate screen",
-                        Icons.Rounded.Language,
-                        "Translate the text on screen to English."
-                    ),
-                    Triple(
-                        "Summarize document",
-                        Icons.Rounded.Article,
-                        "Summarize the document on screen."
-                    ),
-                    Triple(
-                        "Identify song",
-                        Icons.Rounded.MusicNote,
-                        "Identify this song."
+        when (selectedTab) {
+            AnalyzerTab.NOTIFICATIONS -> {
+                item { SectionTitle("Messages, mail and notifications", Icons.Rounded.Notifications) }
+                item {
+                    AnalyzerActionGrid(
+                        actions = listOf(
+                            Triple(
+                                "Important",
+                                Icons.Rounded.NotificationsActive,
+                                "Read my important notifications in detail."
+                            ),
+                            Triple(
+                                "WhatsApp",
+                                Icons.Rounded.Sms,
+                                "Summarize my WhatsApp messages in detail."
+                            ),
+                            Triple(
+                                "Mail",
+                                Icons.Rounded.Article,
+                                "Summarize my mail notifications in detail."
+                            ),
+                            Triple(
+                                "All digest",
+                                Icons.Rounded.Analytics,
+                                "Give me a detailed notification digest."
+                            )
+                        ),
+                        onPrompt = onPrompt
                     )
-                ),
-                onPrompt = onPrompt
-            )
-        }
-
-        item { SectionTitle("Current information", Icons.Rounded.Language) }
-        item {
-            AnalyzerActionGrid(
-                actions = listOf(
-                    Triple(
-                        "Detailed news",
-                        Icons.Rounded.Article,
-                        "Tell me today's important news in detail with sources."
-                    ),
-                    Triple(
-                        "Technology",
-                        Icons.Rounded.Language,
-                        "Give me detailed technology news with sources."
-                    ),
-                    Triple(
-                        "Research",
-                        Icons.Rounded.Analytics,
-                        "Deep research today's most important AI developments."
+                }
+            }
+            AnalyzerTab.SCREEN -> {
+                item { SectionTitle("Screen, image and music", Icons.Rounded.ImageSearch) }
+                item {
+                    AnalyzerActionGrid(
+                        actions = listOf(
+                            Triple(
+                                "Analyze screen",
+                                Icons.Rounded.ScreenSearchDesktop,
+                                "Analyze this screen."
+                            ),
+                            Triple(
+                                "Analyze image",
+                                Icons.Rounded.ImageSearch,
+                                "Choose an image and analyze it."
+                            ),
+                            Triple(
+                                "Save screenshot",
+                                Icons.Rounded.ScreenSearchDesktop,
+                                "Take a screenshot."
+                            ),
+                            Triple(
+                                "Translate screen",
+                                Icons.Rounded.Language,
+                                "Translate the text on screen to English."
+                            ),
+                            Triple(
+                                "Summarize document",
+                                Icons.Rounded.Article,
+                                "Summarize the document on screen."
+                            ),
+                            Triple(
+                                "Identify song",
+                                Icons.Rounded.MusicNote,
+                                "Identify this song."
+                            )
+                        ),
+                        onPrompt = onPrompt
                     )
-                ),
-                onPrompt = onPrompt
-            )
+                }
+            }
+            AnalyzerTab.IMAGE -> {
+                item { SectionTitle("Image analysis", Icons.Rounded.Image) }
+                item {
+                    AuraCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Image analysis",
+                        subtitle = "Choose an image from your gallery and AURA will analyze it using Nemotron Page Elements v3 (tables/charts) and Cosmos 3 Nano Reasoner (video/image reasoning)."
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuraOutlinedButton(
+                                onClick = { onPrompt("Analyze the selected image.") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.ImageSearch, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Analyze image")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            AnalyzerTab.DOCUMENT -> {
+                item { SectionTitle("Document layout", Icons.Rounded.Article) }
+                item {
+                    AuraCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Document layout",
+                        subtitle = "Extract tables, charts and document structure using Nemotron Page Elements v3."
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuraOutlinedButton(
+                                onClick = { onPrompt("Summarize the document on screen.") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Article, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Summarize document")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            AnalyzerTab.TRANSLATION -> {
+                item { SectionTitle("Translation", Icons.Rounded.Language) }
+                item {
+                    AuraCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Translation",
+                        subtitle = "Translate screen text using Riva Translate 4B. Note: Bengali is not supported."
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuraOutlinedButton(
+                                onClick = { onPrompt("Translate the text on screen to English.") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Language, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Translate screen")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            AnalyzerTab.WEATHER -> {
+                item { SectionTitle("Weather", Icons.Rounded.AutoAwesome) }
+                item {
+                    AuraCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Weather forecast",
+                        subtitle = "Get current weather or a 3-to-16-day forecast using FourCastNet."
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuraOutlinedButton(
+                                onClick = { onPrompt("Tell me the weather at home.") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Language, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Check weather")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item {
@@ -396,3 +489,14 @@ internal fun AnalyzerActionGrid(
         }
     }
 }
+
+/** Label for each analyzer tab. */
+private val AnalyzerTab.label: String
+    get() = when (this) {
+        AnalyzerTab.NOTIFICATIONS -> "Notifications"
+        AnalyzerTab.SCREEN -> "Screen"
+        AnalyzerTab.IMAGE -> "Image"
+        AnalyzerTab.DOCUMENT -> "Document"
+        AnalyzerTab.TRANSLATION -> "Translation"
+        AnalyzerTab.WEATHER -> "Weather"
+    }

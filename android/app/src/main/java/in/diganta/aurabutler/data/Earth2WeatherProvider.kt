@@ -320,7 +320,7 @@ class Earth2WeatherProvider {
         require(key.isNotBlank()) { "Gemini key required" }
 
         val model = settings.geminiModel.trim().ifBlank { "gemini-3.5-flash-lite" }
-        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
+        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
 
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.TEXT, endpoint)
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
@@ -361,7 +361,8 @@ class Earth2WeatherProvider {
                 userAgent = "AURA-Butler-Android/0.21.0",
                 connectTimeoutMs = 15000,
                 readTimeoutMs = 120000,
-                maxResponseBytes = 4 * 1024 * 1024
+                maxResponseBytes = 4 * 1024 * 1024,
+                extraHeaders = mapOf("x-goog-api-key" to key)
             )
 
             if (response.status !in 200..299) {

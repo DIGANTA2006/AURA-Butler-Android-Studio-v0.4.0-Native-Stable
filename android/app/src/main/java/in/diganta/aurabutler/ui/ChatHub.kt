@@ -30,7 +30,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -47,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import `in`.diganta.aurabutler.ui.components.*
 import `in`.diganta.aurabutler.ButlerViewModel
 import `in`.diganta.aurabutler.model.ChatProject
 import `in`.diganta.aurabutler.model.ChatSearchHit
@@ -80,13 +84,18 @@ fun ChatHubSheet(viewModel: ButlerViewModel, visible: Boolean, onDismiss: () -> 
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Chats", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                FilledTonalButton(onClick = {
-                    viewModel.startNewChat()
-                    onDismiss()
-                }) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("New chat")
+                AuraButton(
+                    onClick = {
+                        viewModel.startNewChat()
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("New chat")
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -312,36 +321,44 @@ fun ChatHubSheet(viewModel: ButlerViewModel, visible: Boolean, onDismiss: () -> 
 
 @Composable
 private fun ChatSectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
+    AuraSection(
+        title = text,
         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-    )
+    ) {}
 }
 
 @Composable
 private fun ChatProjectHeader(project: ChatProject, onNewChat: () -> Unit, onDelete: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Folder, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                project.name,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onNewChat) { Text("New chat") }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.Delete, contentDescription = "Delete project")
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Folder, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    project.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onNewChat) { Text("New chat") }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Rounded.Delete, contentDescription = "Delete project")
+                }
             }
-        }
-        if (project.instructions.isNotBlank()) {
-            Text(
-                project.instructions,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (project.instructions.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    project.instructions,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

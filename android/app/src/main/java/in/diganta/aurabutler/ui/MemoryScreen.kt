@@ -93,6 +93,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import `in`.diganta.aurabutler.ui.glass.tilt3D
+import `in`.diganta.aurabutler.ui.components.*
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -202,22 +203,26 @@ internal fun MemoryScreen(
             }
         } else {
             items(memories, key = { it.id }) { memory ->
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(15.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Memory, contentDescription = null)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(memory.label, fontWeight = FontWeight.SemiBold)
-                            Text(memory.value)
-                        }
-                        IconButton(onClick = { onRemove(memory) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Forget")
+                AuraCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = {
+                        Row(
+                            modifier = Modifier.padding(15.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Memory, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(memory.label, fontWeight = FontWeight.SemiBold)
+                                Text(memory.value)
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            IconButton(onClick = { onRemove(memory) }) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Forget")
+                            }
                         }
                     }
-                }
+                )
             }
         }
     }

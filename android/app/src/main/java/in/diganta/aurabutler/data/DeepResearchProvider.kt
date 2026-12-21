@@ -253,7 +253,7 @@ class DeepResearchProvider {
         require(key.isNotBlank()) { "Gemini key required" }
 
         val model = settings.geminiModel.trim().ifBlank { "gemini-3.5-flash-lite" }
-        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
+        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
 
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.RESEARCH, endpoint)
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
@@ -304,7 +304,8 @@ class DeepResearchProvider {
                     "exhaustive" -> 300000
                     else -> 120000
                 },
-                maxResponseBytes = 8 * 1024 * 1024
+                maxResponseBytes = 8 * 1024 * 1024,
+                extraHeaders = mapOf("x-goog-api-key" to key)
             )
 
             if (response.status !in 200..299) {

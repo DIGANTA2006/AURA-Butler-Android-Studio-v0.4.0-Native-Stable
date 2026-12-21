@@ -96,6 +96,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import `in`.diganta.aurabutler.ui.glass.tilt3D
+import `in`.diganta.aurabutler.ui.components.*
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -163,7 +164,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 // Butler chat screen: messages, composer, approvals and suggestions.
-// Split out of AuraApp.kt in Phase 9. Same package; internal visibility lets the other screens use it.
+// Refactored with AuraDesignSystem tokens and AuraComponents in Phase 3.
 
 @Composable
 internal fun ButlerScreen(
@@ -315,63 +316,55 @@ internal fun ProactiveSuggestionCard(
     onAccept: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Card(
+    AuraCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        title = suggestion.title,
+        content = {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    suggestion.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    suggestion.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    suggestion.priority.name.lowercase().replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-            Text(
-                suggestion.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            if (!suggestion.lastActionError.isNullOrBlank()) {
-                Text(
-                    suggestion.lastActionError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onDismiss) { Text("Dismiss") }
-                Button(onClick = onAccept) { Text("Accept") }
+                if (!suggestion.lastActionError.isNullOrBlank()) {
+                    Text(
+                        suggestion.lastActionError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AuraOutlinedButton(onClick = onDismiss) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Dismiss")
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    AuraButton(onClick = onAccept) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Accept")
+                        }
+                    }
+                }
             }
         }
-    }
+    )
 }
 
 @Composable
 internal fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit) {
-    AssistChip(
+    AuraChip(
+        label = label,
+        leadingIcon = icon,
         onClick = onClick,
-        label = { Text(label) },
-        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        modifier = Modifier
     )
 }
 
@@ -442,37 +435,34 @@ private fun ChatBubbleBody(message: ChatMessage) {
                         }
 
                         is ChatSegment.Code -> {
-                            Card(
+                            AuraCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(
-                                        horizontal = 12.dp,
-                                        vertical = 10.dp
-                                    )
-                                ) {
-                                    if (segment.language.isNotBlank()) {
-                                        Text(
-                                            segment.language,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
+                                content = {
+                                    Column(
+                                        modifier = Modifier.padding(
+                                            horizontal = 12.dp,
+                                            vertical = 10.dp
                                         )
-                                        Spacer(Modifier.height(5.dp))
-                                    }
-                                    SelectionContainer {
-                                        Text(
-                                            segment.text,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 13.sp,
-                                            lineHeight = 18.sp
-                                        )
+                                    ) {
+                                        if (segment.language.isNotBlank()) {
+                                            Text(
+                                                segment.language,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(Modifier.height(5.dp))
+                                        }
+                                        SelectionContainer {
+                                            Text(
+                                                segment.text,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 13.sp,
+                                                lineHeight = 18.sp
+                                            )
+                                        }
                                     }
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -534,23 +524,31 @@ internal fun ThinkingBubble(streamingPreview: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start
     ) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (streamingPreview.isBlank()) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(9.dp))
-                    Text("Considering the best way to handle that\u2026")
-                } else {
-                    Text(
-                        streamingPreview,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+        AuraCard(
+            modifier = Modifier.fillMaxWidth(),
+            content = {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (streamingPreview.isBlank()) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(9.dp))
+                            Text("Considering the best way to handle that…")
+                        } else {
+                            Text(
+                                streamingPreview,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
             }
-        }
+        )
     }
 }
 
@@ -567,11 +565,12 @@ internal fun ActionApprovalCard(
         ActionRisk.HIGH -> MaterialTheme.colorScheme.error
     }
 
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
-        )
+        ),
+        shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -585,7 +584,9 @@ internal fun ActionApprovalCard(
                     Icon(actionIcon(action.kind), contentDescription = null)
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(action.title, fontWeight = FontWeight.SemiBold)
                     Text(
                         "Approval required",
@@ -626,20 +627,25 @@ internal fun ActionApprovalCard(
                     Text("Cancel")
                 }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = onApprove, enabled = check.allowed) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        when (action.kind) {
-                            ActionKind.REMINDER -> "Schedule"
-                            ActionKind.ANALYZE_SCREEN,
-                            ActionKind.ANALYZE_IMAGE -> "Analyze"
-                            ActionKind.CAPTURE_SCREEN -> "Capture"
-                            ActionKind.CLEAR_AURA_CACHE -> "Clean"
-                            ActionKind.COOLING_ASSIST -> "Assist"
-                            else -> "Continue"
-                        }
-                    )
+                AuraButton(
+                    onClick = onApprove,
+                    enabled = check.allowed
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            when (action.kind) {
+                                ActionKind.REMINDER -> "Schedule"
+                                ActionKind.ANALYZE_SCREEN,
+                                ActionKind.ANALYZE_IMAGE -> "Analyze"
+                                ActionKind.CAPTURE_SCREEN -> "Capture"
+                                ActionKind.CLEAR_AURA_CACHE -> "Clean"
+                                ActionKind.COOLING_ASSIST -> "Assist"
+                                else -> "Continue"
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -670,7 +676,7 @@ internal fun Composer(
             modifier = Modifier.weight(1f),
             enabled = !busy,
             placeholder = {
-                Text(if (listening) "Listening\u2026" else "Ask AURA to handle something")
+                Text(if (listening) "Listening…" else "Ask AURA to handle something")
             },
             maxLines = 5,
             shape = RoundedCornerShape(24.dp),
@@ -697,7 +703,7 @@ internal fun Composer(
             }
         )
         Spacer(Modifier.width(8.dp))
-        FilledIconButton(
+        AuraButton(
             onClick = onSend,
             enabled = input.isNotBlank() && !busy,
             modifier = Modifier.size(52.dp)

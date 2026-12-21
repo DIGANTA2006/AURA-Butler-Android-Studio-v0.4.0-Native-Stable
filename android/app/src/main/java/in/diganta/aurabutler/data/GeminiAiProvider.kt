@@ -28,13 +28,13 @@ class GeminiAiProvider : AiProvider {
         if (key.isBlank()) return@withContext null
 
         val model = settings.geminiModel.trim().ifBlank { MODEL_FAST }
-        val endpoint = "$ENDPOINT_PREFIX$model:generateContent?key=$key"
+        val endpoint = "$ENDPOINT_PREFIX$model:generateContent"
 
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.TEXT, endpoint)
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
 
         try {
-            val result = execute(endpoint, model, message, context)
+            val result = execute(endpoint, model, message, context, extraHeaders = mapOf("x-goog-api-key" to key))
             StudentBudgetGuard.commit(budgetLease)
             return@withContext result
         } catch (cancelled: CancellationException) {
@@ -57,14 +57,14 @@ class GeminiAiProvider : AiProvider {
         if (key.isBlank()) return@withContext null
 
         val model = settings.geminiModel.trim().ifBlank { MODEL_FAST }
-        val endpoint = "$ENDPOINT_PREFIX$model:streamGenerateContent?key=$key&alt=sse"
+        val endpoint = "$ENDPOINT_PREFIX$model:streamGenerateContent?alt=sse"
 
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.TEXT, endpoint)
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
 
         var emittedVisibleText = false
         try {
-            val result = executeStreaming(endpoint, model, message, context) { delta ->
+            val result = executeStreaming(endpoint, model, message, context, extraHeaders = mapOf("x-goog-api-key" to key)) { delta ->
                 if (delta.isNotBlank()) emittedVisibleText = true
                 onDelta(delta)
             }
@@ -90,7 +90,8 @@ class GeminiAiProvider : AiProvider {
         endpoint: String,
         model: String,
         message: String,
-        context: ConversationContext
+        context: ConversationContext,
+        extraHeaders: Map<String, String> = emptyMap()
     ): String {
         val body = requestBody(model, message, context, stream = false).toString()
         val response = SafeHttpClient.postJson(
@@ -99,7 +100,8 @@ class GeminiAiProvider : AiProvider {
             userAgent = USER_AGENT,
             connectTimeoutMs = CONNECT_TIMEOUT_MS,
             readTimeoutMs = READ_TIMEOUT_MS,
-            maxResponseBytes = MAX_RESPONSE_BYTES
+            maxResponseBytes = MAX_RESPONSE_BYTES,
+            extraHeaders = extraHeaders
         )
         val status = response.status
         val responseText = response.body
@@ -125,6 +127,7 @@ class GeminiAiProvider : AiProvider {
         model: String,
         message: String,
         context: ConversationContext,
+        extraHeaders: Map<String, String> = emptyMap(),
         onDelta: (String) -> Unit
     ): String {
         val body = requestBody(model, message, context, stream = true).toString()
@@ -138,6 +141,9 @@ class GeminiAiProvider : AiProvider {
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "text/event-stream")
             setRequestProperty("User-Agent", USER_AGENT)
+            extraHeaders.forEach { (name, value) ->
+                setRequestProperty(name, value)
+            }
         }
         try {
             connection.outputStream.use { output ->
@@ -313,7 +319,7 @@ class GeminiAiProvider : AiProvider {
         val key = settings.geminiApiKey.trim()
         require(key.isNotBlank()) { "Gemini API key is required for grounded research." }
         val model = settings.geminiModel.trim().ifBlank { MODEL_FAST }
-        val endpoint = "$ENDPOINT_PREFIX$model:generateContent?key=$key"
+        val endpoint = "$ENDPOINT_PREFIX$model:generateContent"
 
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.RESEARCH, endpoint)
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
@@ -362,7 +368,8 @@ class GeminiAiProvider : AiProvider {
                 userAgent = USER_AGENT,
                 connectTimeoutMs = CONNECT_TIMEOUT_MS,
                 readTimeoutMs = RESEARCH_READ_TIMEOUT_MS,
-                maxResponseBytes = MAX_RESPONSE_BYTES
+                maxResponseBytes = MAX_RESPONSE_BYTES,
+                extraHeaders = mapOf("x-goog-api-key" to key)
             )
             val status = response.status
             val responseText = response.body

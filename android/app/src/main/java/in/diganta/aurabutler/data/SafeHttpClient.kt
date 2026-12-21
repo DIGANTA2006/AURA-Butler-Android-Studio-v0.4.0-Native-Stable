@@ -107,7 +107,8 @@ object SafeHttpClient {
         userAgent: String,
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
-        maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES
+        maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
+        extraHeaders: Map<String, String> = emptyMap()
     ): TextResponse = postJsonFollowingTrustedRedirectsCancellable(
         endpoint = endpoint,
         body = body,
@@ -115,7 +116,9 @@ object SafeHttpClient {
         userAgent = userAgent,
         connectTimeoutMs = connectTimeoutMs,
         readTimeoutMs = readTimeoutMs,
-        maxResponseBytes = maxResponseBytes
+        maxResponseBytes = maxResponseBytes,
+        maxRedirects = 10,
+        extraHeaders = extraHeaders
     )
 
     suspend fun postJsonFollowingTrustedRedirectsCancellable(
@@ -126,7 +129,8 @@ object SafeHttpClient {
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
         maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
-        maxRedirects: Int = 10
+        maxRedirects: Int = 10,
+        extraHeaders: Map<String, String> = emptyMap()
     ): TextResponse {
         currentCoroutineContext().ensureActive()
         return suspendCancellableCoroutine { cont ->
@@ -158,6 +162,7 @@ object SafeHttpClient {
                         readTimeoutMs = readTimeoutMs,
                         maxResponseBytes = maxResponseBytes,
                         maxRedirects = maxRedirects,
+                        extraHeaders = extraHeaders,
                         activeConnection = activeConnection,
                         isCancelled = { cancelled.get() || Thread.currentThread().isInterrupted }
                     )
@@ -188,7 +193,8 @@ object SafeHttpClient {
         userAgent: String,
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
-        maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES
+        maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
+        extraHeaders: Map<String, String> = emptyMap()
     ): TextResponse = postJsonFollowingTrustedRedirects(
         endpoint = endpoint,
         body = body,
@@ -196,7 +202,9 @@ object SafeHttpClient {
         userAgent = userAgent,
         connectTimeoutMs = connectTimeoutMs,
         readTimeoutMs = readTimeoutMs,
-        maxResponseBytes = maxResponseBytes
+        maxResponseBytes = maxResponseBytes,
+        maxRedirects = 10,
+        extraHeaders = extraHeaders
     )
 
     fun postJsonFollowingTrustedRedirects(
@@ -207,7 +215,8 @@ object SafeHttpClient {
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
         maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
-        maxRedirects: Int = 10
+        maxRedirects: Int = 10,
+        extraHeaders: Map<String, String> = emptyMap()
     ): TextResponse = postJsonFollowingTrustedRedirectsInternal(
         endpoint = endpoint,
         body = body,
@@ -217,6 +226,7 @@ object SafeHttpClient {
         readTimeoutMs = readTimeoutMs,
         maxResponseBytes = maxResponseBytes,
         maxRedirects = maxRedirects,
+        extraHeaders = extraHeaders,
         activeConnection = null,
         isCancelled = { Thread.currentThread().isInterrupted }
     )
@@ -230,6 +240,7 @@ object SafeHttpClient {
         readTimeoutMs: Int,
         maxResponseBytes: Int,
         maxRedirects: Int,
+        extraHeaders: Map<String, String>,
         activeConnection: AtomicReference<HttpURLConnection?>?,
         isCancelled: () -> Boolean
     ): TextResponse {
@@ -282,6 +293,9 @@ object SafeHttpClient {
                     bearerToken.trim().takeIf(String::isNotBlank)?.let {
                         setRequestProperty("Authorization", "Bearer $it")
                     }
+                }
+                extraHeaders.forEach { (name, value) ->
+                    setRequestProperty(name, value)
                 }
                 if (method == "POST") {
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")

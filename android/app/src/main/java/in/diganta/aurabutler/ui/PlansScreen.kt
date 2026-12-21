@@ -93,6 +93,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import `in`.diganta.aurabutler.ui.glass.tilt3D
+import `in`.diganta.aurabutler.ui.components.*
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -184,25 +185,29 @@ internal fun PlansScreen(
             item { EmptyCard("No upcoming reminders.") }
         } else {
             items(reminders.sortedBy { it.triggerAtEpochMs }, key = { it.id }) { reminder ->
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(15.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Schedule, contentDescription = null)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(reminder.title, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                formatTime(reminder.triggerAtEpochMs),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        IconButton(onClick = { onRemoveReminder(reminder.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Cancel reminder")
+                AuraCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = {
+                        Row(
+                            modifier = Modifier.padding(15.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Schedule, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(reminder.title, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    formatTime(reminder.triggerAtEpochMs),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            IconButton(onClick = { onRemoveReminder(reminder.id) }) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Cancel reminder")
+                            }
                         }
                     }
-                }
+                )
             }
         }
         item { SectionTitle("Action history", Icons.Rounded.History) }
@@ -210,34 +215,32 @@ internal fun PlansScreen(
             item { EmptyCard("No actions yet. AURA records the result of each approval card.") }
         } else {
             items(history.asReversed(), key = { it.id }) { item ->
-                Card(
+                AuraCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            if (item.approved) Icons.Rounded.CheckCircle else Icons.Rounded.Close,
-                            contentDescription = null,
-                            tint = if (item.approved) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.error
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(item.title, fontWeight = FontWeight.Medium)
-                            Text(item.detail, style = MaterialTheme.typography.bodySmall)
-                            Text(
-                                formatTime(item.createdAtEpochMs),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    content = {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                if (item.approved) Icons.Rounded.CheckCircle else Icons.Rounded.Close,
+                                contentDescription = null,
+                                tint = if (item.approved) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.error
                             )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(item.title, fontWeight = FontWeight.Medium)
+                                Text(item.detail, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    formatTime(item.createdAtEpochMs),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
-                }
+                )
             }
         }
     }

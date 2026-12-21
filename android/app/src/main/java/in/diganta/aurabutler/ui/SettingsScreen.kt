@@ -82,7 +82,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Train
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -158,9 +157,11 @@ import `in`.diganta.aurabutler.model.AuraUiState
 import `in`.diganta.aurabutler.model.ButlerAction
 import `in`.diganta.aurabutler.intelligence.ProactiveEngine
 import `in`.diganta.aurabutler.data.ApiKeyChecker
-import `in`.diganta.aurabutler.data.ApiKeyValidator
+import `in`.diganta.aurabutler.data.NvidiaApiKeyValidator
 import `in`.diganta.aurabutler.data.SecureStore
 import `in`.diganta.aurabutler.image.ImageSettings
+import `in`.diganta.aurabutler.ui.components.*
+import `in`.diganta.aurabutler.ui.design.AuraSpacing
 import `in`.diganta.aurabutler.model.ButlerSettings
 import `in`.diganta.aurabutler.model.ChatMessage
 import `in`.diganta.aurabutler.model.MemoryItem
@@ -201,7 +202,7 @@ private fun loadInstalledAppLabels(context: Context): List<Pair<String, String>>
 @Composable
 private fun KeyCheckRow(label: String, key: String, status: String?, onTest: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(label, fontWeight = FontWeight.Medium)
             Text(
                 status ?: if (key.isBlank()) "Not entered" else "Not tested yet",
@@ -311,11 +312,6 @@ internal fun SettingsScreen(
     var fourCastNetKeyDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.fourCastNetApiKey) }
     var fourCastNetUrlDraft by remember(routingKeyStore) { mutableStateOf(routingKeyStore.fourCastNetEndpoint) }
 
-    // API key misplacement validation
-    val apiKeyWarnings by remember(draft) {
-        derivedStateOf { ApiKeyValidator.findMisplacedKeys(draft) }
-    }
-
     // Loaded off the main thread so opening Settings never waits on the app scan.
     val notificationApps by produceState<List<Pair<String, String>>>(
         initialValue = emptyList(),
@@ -378,62 +374,7 @@ internal fun SettingsScreen(
     }
     val voiceModelsComplete = voiceModelStatus.startsWith("Wake word,")
 
-    // Helper composable to show API key misplacement warning
-    @Composable
-    fun ApiKeyMisplacementWarning(fieldName: String, key: String, draft: ButlerSettings) {
-        val result = remember(key, fieldName) { ApiKeyValidator.validate(key, fieldName) }
-        if (result.isValid && result.suggestedField != null) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                ),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.Info,
-                            contentDescription = "Info",
-                            tint = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            result.error ?: "Key may be in wrong field",
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.End) {
-                        OutlinedButton(
-                            onClick = {
-                                // Auto-move key to correct field
-                                val newDraft = when (result.suggestedField) {
-                                    "geminiApiKey" -> draft.copy(geminiApiKey = key, localAiApiKey = "")
-                                    "groqApiKey" -> draft.copy(groqApiKey = key, localAiApiKey = "")
-                                    "nvidiaApiKey" -> draft.copy(nvidiaApiKey = key, localAiApiKey = "")
-                                    "localAiApiKey" -> draft.copy(localAiApiKey = key, geminiApiKey = "", groqApiKey = "", nvidiaApiKey = "")
-                                    else -> draft
-                                }
-                                // Note: This needs to be handled by the caller
-                            }
-                        ) {
-                            Text("Move to ${result.displayName} field")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                // Dismiss - user wants to keep it here
-                            }
-                        ) {
-                            Text("Keep here")
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Check for Keystore recovery notice (persists across restarts)
+    // Keystore recovery notice (persists across restarts)
     var keystoreWarning by remember { mutableStateOf(false) }
     var keystoreWarningText by remember { mutableStateOf("") }
     val keystoreCoroutineScope = rememberCoroutineScope()
@@ -455,32 +396,13 @@ internal fun SettingsScreen(
         }
         if (keystoreWarning) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                AuraCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    title = "Encrypted storage locked",
+                    subtitle = keystoreWarningText
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.Warning,
-                                contentDescription = "Warning",
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "Encrypted storage locked",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            keystoreWarningText,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                        Spacer(Modifier.height(8.dp))
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.End) {
                             OutlinedButton(
                                 onClick = {
@@ -489,7 +411,7 @@ internal fun SettingsScreen(
                             ) {
                                 Text("Dismiss (Keystore restored)")
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Button(
                                 onClick = {
                                     context.startActivity(
@@ -501,7 +423,7 @@ internal fun SettingsScreen(
                                     containerColor = MaterialTheme.colorScheme.error
                                 )
                             ) {
-                                Text("Open Android Security Settings")
+                                Text("Open Security Settings")
                             }
                         }
                     }
@@ -534,14 +456,18 @@ internal fun SettingsScreen(
                 }
             }
         }
-        item { SectionTitle("Voice", Icons.Rounded.Mic) }
         item {
-            SwitchRow(
-                title = "Wake on \u201CAura\u201D, \u201CHey Aura\u201D or \u201COK Aura\u201D",
-                subtitle = "Runs a low-power local wake listener. When Owner Voice Lock is enabled, the wake phrase can be heard from anyone, but the command is discarded unless the following speech matches your enrolled voice.",
-                checked = draft.wakeWordEnabled,
-                onChecked = { draft = draft.copy(wakeWordEnabled = it) }
-            )
+            AuraSection(
+                title = "Voice",
+                description = "Offline wake word, Whisper STT, Piper TTS, and Owner Voice Lock."
+            ) {
+                itemSwitchRow(
+                    title = "Wake on \"Aura\", \"Hey Aura\" or \"OK Aura\"",
+                    subtitle = "Runs a low-power local wake listener. When Owner Voice Lock is enabled, the wake phrase can be heard from anyone, but the command is discarded unless the following speech matches your enrolled voice.",
+                    checked = draft.wakeWordEnabled,
+                    onChecked = { draft = draft.copy(wakeWordEnabled = it) }
+                )
+            }
         }
         item {
             Card {
@@ -599,7 +525,7 @@ internal fun SettingsScreen(
                         if (ownerVoiceEnrollmentBusy) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("Registering voice\u2026")
+                            Text("Registering voice…")
                         } else {
                             Icon(Icons.Rounded.Mic, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
@@ -621,7 +547,7 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Only accept my enrolled voice",
                 subtitle = if (ownerVoiceEnrolled) {
                     "Checks every spoken command locally against your encrypted voice profile. Unknown voices and noise are ignored before command execution."
@@ -648,7 +574,7 @@ internal fun SettingsScreen(
         }
         item { PrivacyCenterEntry() }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Speak replies",
                 subtitle = "Only voice turns are spoken: the mic button or the word Aura. Typed chats stay silent. Bengali, including romanized Bengali, uses the Bengali voice.",
                 checked = draft.spokenReplies,
@@ -671,7 +597,7 @@ internal fun SettingsScreen(
                         AssistChip(
                             onClick = { draft = draft.copy(speechLanguage = code) },
                             label = {
-                                Text(if (draft.speechLanguage == code) "\u2713 $label" else label)
+                                Text(if (draft.speechLanguage == code) "✓ $label" else label)
                             }
                         )
                     }
@@ -680,7 +606,7 @@ internal fun SettingsScreen(
         }
         item { SectionTitle("Optional AI reasoning", Icons.Rounded.AutoAwesome) }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Use optional AI for complex or programming questions",
                 subtitle = "Local commands, encrypted memory, weather, news and Wikipedia are always tried first.",
                 checked = draft.aiEnabled,
@@ -706,7 +632,7 @@ internal fun SettingsScreen(
                             label = {
                                 Text(
                                     if (draft.aiProvider == provider) {
-                                        "\u2713 $label"
+                                        "✓ $label"
                                     } else {
                                         label
                                     }
@@ -751,7 +677,7 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Allow public AI fallback",
                 subtitle = "OFF by default. When enabled, Automatic mode may send a request to configured Gemini/Groq only if OpenAI-compatible endpoint cannot answer. Selecting Gemini or Groq directly is also explicit consent for that provider.",
                 checked = draft.allowPublicAiFallback,
@@ -759,7 +685,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Use OpenAI-compatible endpoint",
                 subtitle = "Uses your OpenAI-compatible endpoint (OpenAI, OpenRouter, Groq, custom, etc.). HTTPS cloud endpoints work directly from the phone; localhost requires ADB reverse bridge.",
                 checked = draft.localAiEnabled,
@@ -797,10 +723,9 @@ internal fun SettingsScreen(
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
             )
-            ApiKeyMisplacementWarning("localAiApiKey", draft.localAiApiKey, draft)
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Use OpenAI-compatible vision",
                 subtitle = "Sends only the image or screen frame you explicitly approve to your OpenAI-compatible vision endpoint.",
                 checked = draft.privateVisionEnabled,
@@ -828,7 +753,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Share private memory and recent chat with AI",
                 subtitle = "Off by default. When disabled, optional AI receives only the current request. Turn it on only for a provider you trust.",
                 checked = draft.allowAiPrivateContext,
@@ -850,7 +775,7 @@ internal fun SettingsScreen(
                         AssistChip(
                             onClick = { draft = draft.copy(responseStyle = style) },
                             label = {
-                                Text(if (draft.responseStyle == style) "\u2713 $label" else label)
+                                Text(if (draft.responseStyle == style) "✓ $label" else label)
                             }
                         )
                     }
@@ -858,123 +783,18 @@ internal fun SettingsScreen(
             }
         }
         item {
-            OutlinedTextField(
-                value = draft.geminiApiKey,
-                onValueChange = {
-                    draft = draft.copy(geminiApiKey = it.take(260))
-                },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Gemini API key") },
-                supportingText = {
-                    Text(
-                        "Use a Google AI Studio project key. Stored encrypted on this phone; never embedded in the APK."
-                    )
-                },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true
-            )
-            ApiKeyMisplacementWarning("geminiApiKey", draft.geminiApiKey, draft)
-        }
-        item {
-            Column {
-                Text("Gemini model", fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(
-                        listOf(
-                            "gemini-3.5-flash-lite" to "Fast / low cost",
-                            "gemini-3.6-flash" to "Quality / coding"
-                        )
-                    ) { (model, label) ->
-                        AssistChip(
-                            onClick = { draft = draft.copy(geminiModel = model) },
-                            label = {
-                                Text(
-                                    if (draft.geminiModel == model) {
-                                        "\u2713 $label"
-                                    } else {
-                                        label
-                                    }
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            OutlinedTextField(
+            AuraNvidiaKeyField(
+                label = "NVIDIA API Key (Nemotron 3 Ultra)",
                 value = draft.nvidiaApiKey,
                 onValueChange = {
-                    val key = it.take(220)
                     draft = draft.copy(
-                        nvidiaApiKey = key,
-                        aiEnabled = draft.aiEnabled || key.isNotBlank(),
-                        privateVisionEnabled = draft.privateVisionEnabled || key.isNotBlank()
+                        nvidiaApiKey = it.take(220),
+                        aiEnabled = draft.aiEnabled || it.isNotBlank(),
+                        privateVisionEnabled = draft.privateVisionEnabled || it.isNotBlank()
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("NVIDIA API key (automatic task routing)") },
-                supportingText = {
-                    Text(
-                        "Dedicated encrypted keys can override the main NVIDIA key for FLUX.2 Klein image generation, Riva Translate for supported language pairs, Nemotron Page Elements layout detection, and Cosmos3 Nano media reasoning/video. Cosmos Video Studio supports text-to-video and video-to-video when a source MP4 is selected. Riva Translate does not support Bengali. Qwen general image editing uses its separate DashScope/self-hosted key. Speech NIM and FourCastNet settings are stored but have no Android runtime client in this build. Table/chart semantic extraction is a separate reasoning step, not a Page Elements capability. Cloud requests send selected prompts/images/video to the chosen provider; do not upload confidential or sensitive content."
-                    )
-                },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true
+                error = NvidiaApiKeyValidator.validate(draft.nvidiaApiKey).error
             )
-            ApiKeyMisplacementWarning("nvidiaApiKey", draft.nvidiaApiKey, draft)
-        }
-        item {
-            OutlinedTextField(
-                value = draft.groqApiKey,
-                onValueChange = { draft = draft.copy(groqApiKey = it.take(220)) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Groq API key (optional fallback)") },
-                supportingText = {
-                    Text("Groq chat uses the selected GPT-OSS model. Groq Vision uses Qwen 3.8 27B when Groq is selected or public fallback is explicitly enabled.")
-                },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true
-            )
-            ApiKeyMisplacementWarning("groqApiKey", draft.groqApiKey, draft)
-        }
-        item {
-            Column {
-                Text("Groq model", fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(
-                        listOf(
-                            "openai/gpt-oss-20b" to "Fast",
-                            "openai/gpt-oss-120b" to "Higher quality"
-                        )
-                    ) { (model, label) ->
-                        AssistChip(
-                            onClick = { draft = draft.copy(aiModel = model) },
-                            label = {
-                                Text(if (draft.aiModel == model) "\u2713 $label" else label)
-                            }
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                )
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Private-key note", fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Google AI Pro and Gemini API quota are separate products. AURA uses the API key and quota shown in Google AI Studio. This direct-key mode is intended for your private sideloaded phone build.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
         }
         item {
             Card(
@@ -987,7 +807,7 @@ internal fun SettingsScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "After saving wake listening, the notification must show AURA's private wake listener. " +
-                            "Say \u201CAura\u201D, \u201CHey Aura\u201D or \u201COK Aura\u201D, wait for the tone, then speak the command. With Owner Voice Lock ON, non-owner speech is rejected locally.",
+                            "Say \"Aura\", \"Hey Aura\" or \"OK Aura\", wait for the tone, then speak the command. With Owner Voice Lock ON, non-owner speech is rejected locally.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -995,7 +815,7 @@ internal fun SettingsScreen(
         }
         item { SectionTitle("Unified Analyzer", Icons.Rounded.Analytics) }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Enable Unified Analyzer",
                 subtitle = "Turns on notification triage, detailed news, research, image analysis and temporal memory commands.",
                 checked = draft.analyzerEnabled,
@@ -1003,7 +823,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Capture notification previews",
                 subtitle = "After Android grants notification access, store bounded encrypted previews for WhatsApp, mail, Slack, Jira and other apps.",
                 checked = draft.notificationCaptureEnabled,
@@ -1013,7 +833,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Only monitor selected apps",
                 subtitle = "When enabled, AURA captures notifications only from apps you select below. Your selection is stored in encrypted settings.",
                 checked = draft.notificationAppFilterEnabled,
@@ -1029,7 +849,7 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Detailed cloud summaries",
                 subtitle = "Send only selected, secret-redacted notification text to Gemini when you explicitly request a detailed summary.",
                 checked = draft.cloudAnalyzerSummaries,
@@ -1039,7 +859,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Proactive important alerts",
                 subtitle = "Locally classify urgent, deadline, security, payment, appointment and college notifications and show a private AURA alert.",
                 checked = draft.proactiveAnalyzerAlerts,
@@ -1049,7 +869,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Tell me important messages immediately",
                 subtitle = "AURA speaks an alert only for important WhatsApp, mail and college notifications (college, classroom, exam, notice and similar). Other apps stay on screen. Runs fully on the phone.",
                 checked = draft.importantMessageVoiceAlerts,
@@ -1059,7 +879,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Read message details while phone is locked",
                 subtitle = "OFF is safer: on the lock screen AURA says only the app and sender. Turn this ON only if you want the message preview spoken aloud while locked.",
                 checked = draft.importantMessageSpeakDetailsWhenLocked,
@@ -1083,7 +903,7 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Scheduled private digests",
                 subtitle = "Use Android WorkManager to create inexact battery-aware important-notification digests in the background.",
                 checked = draft.scheduledAnalyzerDigests,
@@ -1105,7 +925,7 @@ internal fun SettingsScreen(
                             label = {
                                 Text(
                                     if (draft.notificationRetentionDays == days) {
-                                        "\u2713 $days day" + if (days == 1) "" else "s"
+                                        "✓ $days day" + if (days == 1) "" else "s"
                                     } else {
                                         "$days day" + if (days == 1) "" else "s"
                                     }
@@ -1117,7 +937,7 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Screen and image analysis",
                 subtitle = "OpenAI-compatible vision first, then NVIDIA when configured. Gemini and Groq Vision are available only when their provider is selected or public AI fallback is explicitly enabled.",
                 checked = draft.screenAnalysisEnabled,
@@ -1127,7 +947,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Deep research",
                 subtitle = "Uses GNews live headlines + Nemotron 3 Ultra (or Gemini) for synthesis. No Modal/Aura Cloud required. Configure NVIDIA or Gemini API key in Settings.",
                 checked = draft.researchEnabled,
@@ -1160,7 +980,7 @@ internal fun SettingsScreen(
                         AssistChip(
                             onClick = { draft = draft.copy(researchMode = mode) },
                             label = {
-                                Text(if (draft.researchMode == mode) "\u2713 $label" else label)
+                                Text(if (draft.researchMode == mode) "✓ $label" else label)
                             }
                         )
                     }
@@ -1174,7 +994,7 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Temporal memory history",
                 subtitle = "Keep encrypted previous versions when a saved preference or fact changes instead of erasing the timeline.",
                 checked = draft.temporalMemoryEnabled,
@@ -1223,7 +1043,7 @@ internal fun SettingsScreen(
         }
         item { SectionTitle("Smart interaction", Icons.Rounded.AutoAwesome) }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Correct command spelling",
                 subtitle = "Conservatively repairs common voice and typing mistakes such as Wataop, vollume, onscren, translet, Pasuri and sumarize without rewriting long general questions.",
                 checked = draft.smartCommandCorrection,
@@ -1231,7 +1051,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "AI command repair",
                 subtitle = "When a short command remains unclear, Gemini may correct only the wording and return it to AURA's local parser and safety policy. Requires optional AI and a Gemini key.",
                 checked = draft.aiCommandRepairEnabled,
@@ -1241,7 +1061,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Automatically play exact YouTube result",
                 subtitle = "Resolve a spoken song or video title to one YouTube video and open it directly. Falls back to search results when confidence or API access is insufficient.",
                 checked = draft.autoPlayYouTube,
@@ -1270,7 +1090,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Dry butler banter",
                 subtitle = "Adds occasional original, restrained humour to normal device commands. Serious, urgent, security, payment, medical, research and news replies stay direct.",
                 checked = draft.butlerBanterEnabled,
@@ -1290,7 +1110,7 @@ internal fun SettingsScreen(
                             label = {
                                 Text(
                                     if (draft.butlerBanterLevel == option.first) {
-                                        "\u2713 ${option.second}"
+                                        "✓ ${option.second}"
                                     } else {
                                         option.second
                                     }
@@ -1371,7 +1191,7 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SwitchRow(
+            itemSwitchRow(
                 title = "Background reminders",
                 subtitle = "Allow approved reminders to notify you after the app closes.",
                 checked = draft.backgroundReminders,
@@ -1388,8 +1208,8 @@ internal fun SettingsScreen(
                     Text("Android 11 background voice", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "When wake listening is on, Android must show \u201CAURA private wake listening.\u201D " +
-                            "This is the safe foreground-microphone rule. On Vivo, also set AURA\u2019s battery use to Unrestricted so the system does not stop it.",
+                        "When wake listening is on, Android must show \"AURA private wake listening.\" " +
+                            "This is the safe foreground-microphone rule. On Vivo, also set AURA’s battery use to Unrestricted so the system does not stop it.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -1465,7 +1285,7 @@ internal fun SettingsScreen(
             )
         }
         item {
-            Button(
+            AuraButton(
                 onClick = {
                     imageSettings.openAiKey = openAiDraft
                     imageSettings.qwenEditKey = qwenEditKeyDraft
@@ -1486,9 +1306,11 @@ internal fun SettingsScreen(
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Icon(Icons.Rounded.Lock, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Save on-device settings")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Lock, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Save on-device settings")
+                }
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
@@ -1524,7 +1346,7 @@ internal fun SettingsScreen(
                                 .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(appLabel, fontWeight = FontWeight.Medium)
                                 Text(
                                     packageName,
@@ -1558,8 +1380,9 @@ internal fun SettingsScreen(
     }
 }
 
+/** Switch row using AuraSwitchRow internally for consistent design tokens. */
 @Composable
-internal fun SwitchRow(
+private fun itemSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -1567,23 +1390,12 @@ internal fun SwitchRow(
     onChecked: (Boolean) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Medium)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = checked,
-                onCheckedChange = onChecked,
-                enabled = enabled
-            )
-        }
+        AuraSwitchRow(
+            title = title,
+            subtitle = subtitle,
+            checked = checked,
+            onCheckedChange = onChecked,
+            enabled = enabled
+        )
     }
 }
