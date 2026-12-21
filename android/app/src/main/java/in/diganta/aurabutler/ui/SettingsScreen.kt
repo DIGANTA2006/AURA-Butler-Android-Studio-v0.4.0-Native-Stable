@@ -201,6 +201,12 @@ private fun loadInstalledAppLabels(context: Context): List<Pair<String, String>>
             .sortedBy { it.second.lowercase(Locale.ROOT) }
     }.getOrDefault(emptyList())
 
+private fun isDefaultDialerRoleHeld(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    return context.getSystemService(RoleManager::class.java)
+        ?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+}
+
 @Composable
 private fun KeyCheckRow(label: String, key: String, status: String?, onTest: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -309,10 +315,7 @@ internal fun SettingsScreen(
     val phoneRoleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            context.getSystemService(RoleManager::class.java)
-        } else null
-        defaultPhoneRoleHeld = manager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+        defaultPhoneRoleHeld = isDefaultDialerRoleHeld(context)
         phoneRoleStatus = if (defaultPhoneRoleHeld) {
             "AURA is selected. Incoming call controls open in the main AURA app."
         } else {
@@ -332,9 +335,7 @@ internal fun SettingsScreen(
         }
     }
     LaunchedEffect(context) {
-        defaultPhoneRoleHeld = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
-        } else false
+        defaultPhoneRoleHeld = isDefaultDialerRoleHeld(context)
     }
     var showNotificationAppPicker by remember { mutableStateOf(false) }
     val imageSettings = remember(context) { ImageSettings(context) }
