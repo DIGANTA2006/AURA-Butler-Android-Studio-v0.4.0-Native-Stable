@@ -237,8 +237,7 @@ class YouTubeVideoResolver {
 
     private companion object {
         const val TAG = "AuraYouTubeResolver"
-        const val ENDPOINT =
-            "https://www.googleapis.com/youtube/v3/search"
+        const val ENDPOINT = ProviderEndpoints.YOUTUBE_SEARCH
         const val CONNECT_TIMEOUT_MS = 8_000
         const val READ_TIMEOUT_MS = 12_000
         const val MAX_QUERY_CHARS = 180
