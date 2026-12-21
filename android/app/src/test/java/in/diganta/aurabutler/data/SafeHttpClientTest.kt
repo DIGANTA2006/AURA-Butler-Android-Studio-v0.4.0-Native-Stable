@@ -26,6 +26,22 @@ class SafeHttpClientTest {
     }
 
     @Test
+    fun readUtf8AllowsExplicitMediaResponsesAboveTheNormalJsonCap() {
+        val mediaBytes = ByteArray(9 * 1024 * 1024) { 'x'.code.toByte() }
+        val decoded = SafeHttpClient.readUtf8(
+            ByteArrayInputStream(mediaBytes),
+            maxBytes = SafeHttpClient.MAX_ALLOWED_MEDIA_RESPONSE_BYTES
+        )
+        assertEquals(mediaBytes.size, decoded.length)
+        assertEquals(8 * 1024 * 1024, SafeHttpClient.MAX_ALLOWED_RESPONSE_BYTES)
+    }
+
+    @Test
+    fun mediaResponseCapRemainsFinite() {
+        assertEquals(32 * 1024 * 1024, SafeHttpClient.MAX_ALLOWED_MEDIA_RESPONSE_BYTES)
+    }
+
+    @Test
     fun postRejectsNonPositiveTimeoutBeforeOpeningConnection() {
         val error = runCatching {
             SafeHttpClient.postJson(
