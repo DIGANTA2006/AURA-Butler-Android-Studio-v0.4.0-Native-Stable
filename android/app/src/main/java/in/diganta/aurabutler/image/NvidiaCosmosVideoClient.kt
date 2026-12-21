@@ -15,8 +15,9 @@ import java.io.IOException
 object NvidiaCosmosVideoClient {
     private const val ENDPOINT = `in`.diganta.aurabutler.data.ProviderEndpoints.NVIDIA_COSMOS3_NANO
     private const val USER_AGENT = "AURA-Butler-Android/0.21.0"
-    // Cosmos returns base64 MP4 inside JSON; its response is larger than normal chat JSON.
-    private const val MAX_RESPONSE_BYTES = SafeHttpClient.MAX_ALLOWED_MEDIA_RESPONSE_BYTES
+    // Cosmos returns a base64 MP4 inside JSON; the HTTP body includes base64 overhead.
+    private const val MAX_RESPONSE_BODY_BYTES = SafeHttpClient.MAX_ALLOWED_MEDIA_RESPONSE_BYTES
+    private const val MAX_VIDEO_BYTES = 24 * 1024 * 1024
     // Base64 expands source MP4 bytes; keep the upload within the shared HTTP request cap.
     private const val MAX_INPUT_VIDEO_BYTES = 8 * 1024 * 1024
     internal const val READ_TIMEOUT_MS = 300_000
@@ -27,10 +28,59 @@ object NvidiaCosmosVideoClient {
         prompt: String,
         inputVideoBytes: ByteArray? = null
     ): String {
-        val key = apiKey.trim()
-        require(key.isNotBlank()) { "Add your NVIDIA API key in Settings first." }
-        val cleanPrompt = prompt.trim()
-        require(cleanPrompt.length in 8..2_000) { "Describe the video in 8 to 2,000 characters." }
+        val body = buildRequestBody(
+            prompt = prompt,
+            inputVideoBytes = inputVideoBytes,
+            resolution = "480_16_9",
+            numFrames = 121,
+            inferenceSteps = 35,
+            guidanceScale = 6,
+            fps = 24
+        )
+        val videoBytes = generateVideoBytes(apiKey, body)
+        return saveVideo(context.applicationContext, videoBytes)
+    }
+
+    /**
+     * Performs a small real Cosmos request to verify the video inference endpoint,
+     * not just NVIDIA's general model catalogue. The generated MP4 is discarded.
+     * This consumes an inference request and may use NVIDIA account quota.
+     */
+    suspend fun testAccess(apiKey: String): String {
+        val body = buildRequestBody(
+            prompt = "A simple blue sphere gently rotates on a plain white background. Keep the camera fixed.",
+            inputVideoBytes = null,
+            resolution = "256_16_9",
+            numFrames = 25,
+            inferenceSteps = 1,
+            guidanceScale = 1,
+            fps = 1
+        )
+        val bytes = generateVideoBytes(apiKey, body)
+        return "Cosmos video inference succeeded. NVIDIA returned a " +
+            (bytes.size / 1024) + " KB MP4 test clip (discarded)."
+    }
+
+    internal fun buildRequestBody(
+        prompt: String,
+        inputVideoBytes: ByteArray?,
+        resolution: String,
+        numFrames: Int,
+        inferenceSteps: Int,
+        guidanceScale: Int,
+        fps: Int
+    ): JSONObject {
+        val keyPrompt = prompt.trim()
+        require(keyPrompt.length in 8..2_000) { "Describe the video in 8 to 2,000 characters." }
+        require(resolution in setOf("256_16_9", "480_16_9")) {
+            "AURA supports 256p or 480p 16:9 Cosmos output."
+        }
+        require(numFrames in 25..297) {
+            "Cosmos video must contain between 25 and 297 frames at the selected resolution."
+        }
+        require(inferenceSteps in 1..100) { "Cosmos inference steps must be between 1 and 100." }
+        require(guidanceScale in 1..7) { "Cosmos guidance scale must be between 1 and 7." }
+        require(fps in 1..60) { "Cosmos frame rate must be between 1 and 60 FPS." }
         if (inputVideoBytes != null) {
             require(inputVideoBytes.isNotEmpty() && inputVideoBytes.size <= MAX_INPUT_VIDEO_BYTES) {
                 "Choose an MP4 video no larger than 8 MB. Trim or compress longer clips first."
@@ -43,16 +93,22 @@ object NvidiaCosmosVideoClient {
         val isVideoEdit = inputVideoBytes != null
         val body = JSONObject()
             .put("model_mode", if (isVideoEdit) "video2video" else "text2video")
-            .put("prompt", cleanPrompt)
-            .put("num_inference_steps", 35)
-            .put("guidance_scale", 6)
+            .put("prompt", keyPrompt)
+            .put("num_inference_steps", inferenceSteps)
+            .put("guidance_scale", guidanceScale)
             .put("flow_shift", 3)
-            .put("fps", 24)
-            .put("resolution", "480_16_9")
-            .put("num_frames", 121)
+            .put("fps", fps)
+            .put("resolution", resolution)
+            .put("num_frames", numFrames)
         inputVideoBytes?.let { bytes ->
-            body.put("input_reference", "data:video/mp4;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}")
+            body.put("input_reference", "data:video/mp4;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP))
         }
+        return body
+    }
+
+    private suspend fun generateVideoBytes(apiKey: String, body: JSONObject): ByteArray {
+        val key = apiKey.trim()
+        require(key.isNotBlank()) { "Add a Cosmos-specific or main NVIDIA API key in Settings first." }
         val response = SafeHttpClient.postJsonFollowingTrustedRedirectsCancellable(
             endpoint = ENDPOINT,
             body = body.toString(),
@@ -60,11 +116,13 @@ object NvidiaCosmosVideoClient {
             userAgent = USER_AGENT,
             connectTimeoutMs = 15_000,
             readTimeoutMs = READ_TIMEOUT_MS,
-            maxResponseBytes = MAX_RESPONSE_BYTES,
+            maxResponseBytes = MAX_RESPONSE_BODY_BYTES,
             maxRedirects = 3
         )
         if (response.status == 202) {
-            throw IOException("Cosmos accepted an asynchronous video job, but this AURA build does not have a verified job-result polling contract. Do not submit again immediately; that could create a duplicate job or charge.")
+            throw IOException(
+                "Cosmos accepted an asynchronous video job, but this AURA build does not have a verified job-result polling contract. Do not submit again immediately; that could create a duplicate job or charge."
+            )
         }
         if (response.status !in 200..299) {
             val detail = runCatching {
@@ -80,23 +138,36 @@ object NvidiaCosmosVideoClient {
                     413 -> "Cosmos rejected the source video or request size. Trim or compress the MP4 and try again."
                     422 -> detail.ifBlank { "Cosmos rejected the prompt or generation settings." }.take(260)
                     429 -> "NVIDIA Cosmos is rate-limited or temporarily busy."
-                    else -> detail.ifBlank { "NVIDIA Cosmos returned HTTP ${response.status}." }.take(260)
+                    else -> detail.ifBlank { "NVIDIA Cosmos returned HTTP " + response.status + "." }.take(260)
                 }
             )
         }
 
-        val encoded = runCatching { JSONObject(response.body).optString("b64_video") }
-            .getOrDefault("")
-        if (encoded.isBlank()) throw IOException("Cosmos returned no MP4 video. The endpoint may have returned an image or an incomplete job.")
+        val json = runCatching { JSONObject(response.body) }
+            .getOrElse { throw IOException("Cosmos returned invalid JSON instead of a video response.") }
+        val encoded = json.optString("b64_video").trim()
+        if (encoded.isBlank()) {
+            val imageReturned = json.optString("b64_image").isNotBlank()
+            throw IOException(
+                if (imageReturned) {
+                    "Cosmos returned an image, not an MP4 video. Check model_mode and endpoint deployment."
+                } else {
+                    "Cosmos returned no MP4 video. The endpoint may have returned an incomplete job."
+                }
+            )
+        }
         val videoBytes = try {
             Base64.decode(encoded, Base64.DEFAULT)
         } catch (_: IllegalArgumentException) {
             throw IOException("Cosmos returned an invalid MP4 payload.")
         }
-        if (videoBytes.isEmpty() || videoBytes.size > MAX_RESPONSE_BYTES) {
-            throw IOException("Cosmos returned a video outside AURA's size limit.")
+        if (videoBytes.isEmpty() || videoBytes.size > MAX_VIDEO_BYTES) {
+            throw IOException("Cosmos returned a video outside AURA's 24 MB saved-video limit.")
         }
-        return saveVideo(context.applicationContext, videoBytes)
+        if (!Mp4ContainerValidator.isValidMp4(videoBytes)) {
+            throw IOException("Cosmos returned data that is not a valid MP4 container.")
+        }
+        return videoBytes
     }
 
     private fun saveVideo(context: Context, bytes: ByteArray): String {
