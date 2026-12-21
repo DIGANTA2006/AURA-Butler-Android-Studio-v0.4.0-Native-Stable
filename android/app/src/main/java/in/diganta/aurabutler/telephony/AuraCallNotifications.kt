@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import `in`.diganta.aurabutler.MainActivity
 import android.os.Build
 import androidx.core.app.NotificationCompat
 
@@ -32,10 +33,11 @@ internal object AuraCallNotifications {
     fun show(context: Context, snapshot: AuraCallSnapshot, notificationId: Int) {
         createChannel(context)
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val activityIntent = Intent(context, AuraPhoneActivity::class.java).apply {
+        val activityIntent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             data = Uri.parse("aura://native-call/${snapshot.id}")
-            putExtra(AuraPhoneActivity.EXTRA_CALL_ID, snapshot.id)
+            putExtra("aura_open_calls", true)
+            putExtra(AuraCallActionReceiver.EXTRA_CALL_ID, snapshot.id)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val contentIntent = PendingIntent.getActivity(
