@@ -6,8 +6,6 @@ import `in`.diganta.aurabutler.runtime.SecretRedactor
 import `in`.diganta.aurabutler.runtime.StudentBudgetGuard
 import `in`.diganta.aurabutler.runtime.AiWorkload
 import java.io.IOException
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -99,7 +97,8 @@ class GeminiAnalyzerProvider {
             userAgent = USER_AGENT,
             connectTimeoutMs = CONNECT_TIMEOUT_MS,
             readTimeoutMs = READ_TIMEOUT_MS,
-            maxResponseBytes = MAX_RESPONSE_BYTES
+            maxResponseBytes = MAX_RESPONSE_BYTES,
+            extraHeaders = mapOf("x-goog-api-key" to settings.geminiApiKey.trim())
         )
         val status = response.status
         val responseText = response.body
@@ -237,7 +236,8 @@ class GeminiAnalyzerProvider {
             userAgent = USER_AGENT,
             connectTimeoutMs = CONNECT_TIMEOUT_MS,
             readTimeoutMs = READ_TIMEOUT_MS,
-            maxResponseBytes = MAX_RESPONSE_BYTES
+            maxResponseBytes = MAX_RESPONSE_BYTES,
+            extraHeaders = mapOf("x-goog-api-key" to settings.geminiApiKey.trim())
         )
         val status = response.status
         val responseText = response.body
@@ -301,8 +301,7 @@ class GeminiAnalyzerProvider {
 
     private fun endpointFor(settings: ButlerSettings): String {
         val model = settings.geminiModel.trim().ifBlank { GeminiAiProvider.MODEL_FAST }
-        val encodedKey = URLEncoder.encode(settings.geminiApiKey.trim(), StandardCharsets.UTF_8.name())
-        return "$ENDPOINT_PREFIX$model:generateContent?key=$encodedKey"
+        return ProviderEndpoints.geminiGenerateContent(model)
     }
 
     data class NotificationItem(
@@ -313,8 +312,6 @@ class GeminiAnalyzerProvider {
     )
 
     companion object {
-        private const val ENDPOINT_PREFIX =
-            "https://generativelanguage.googleapis.com/v1beta/models/"
         private const val CONNECT_TIMEOUT_MS = 12_000
         private const val READ_TIMEOUT_MS = 42_000
         private const val MAX_INLINE_IMAGE_BYTES = 10 * 1024 * 1024
