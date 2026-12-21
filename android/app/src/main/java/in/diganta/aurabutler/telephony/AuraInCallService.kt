@@ -6,6 +6,7 @@ import android.telecom.CallAudioState
 import android.telecom.CallEndpoint
 import android.telecom.InCallService
 import androidx.annotation.RequiresApi
+import `in`.diganta.aurabutler.MainActivity
 
 /** Android binds this service only when AURA is selected as the default phone app. */
 class AuraInCallService : InCallService() {
@@ -17,13 +18,13 @@ class AuraInCallService : InCallService() {
 
     override fun onBringToForeground(showDialpad: Boolean) {
         super.onBringToForeground(showDialpad)
-        // Telecom calls this when the active in-call UI must return to the foreground.
+        // Keep incoming and active call controls inside the main AURA app.
         runCatching {
-            startActivity(Intent(this, AuraPhoneActivity::class.java).apply {
+            startActivity(Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                putExtra(AuraPhoneActivity.EXTRA_SHOW_DIALPAD, showDialpad)
+                putExtra("aura_open_calls", true)
             })
         }
     }
