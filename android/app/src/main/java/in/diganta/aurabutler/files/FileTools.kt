@@ -20,7 +20,9 @@ import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicLong
 
@@ -44,6 +46,7 @@ object FileTools {
     private const val PDF_RENDER_SCALE = 2f
     private const val PDF_MAX_PAGES = 60
     private const val MAX_PDF_SOURCE_BYTES = 100L * 1024L * 1024L
+    private const val MAX_IMAGE_SOURCE_BYTES = 200L * 1024L * 1024L
     private const val MAX_SHRINK_STEPS = 24
     private const val A4_WIDTH_PT = 595
     private const val A4_HEIGHT_PT = 842
@@ -70,7 +73,7 @@ object FileTools {
                     return Report(emptyList(), listOf("Target size must be between 10 KB and 50 MB."))
                 }
                 request.uris.forEach { uri ->
-                    attempt(problems, labelOf(uri)) { outputs += compressOne(context, uri, request.targetBytes) }
+                    attempt(problems, labelOf(context, uri)) { outputs += compressOne(context, uri, request.targetBytes) }
                 }
             }
             is Request.Resize -> {
@@ -78,11 +81,11 @@ object FileTools {
                     return Report(emptyList(), listOf("Size must be between 10 and 100 percent."))
                 }
                 request.uris.forEach { uri ->
-                    attempt(problems, labelOf(uri)) { outputs += resizeOne(context, uri, request.percent) }
+                    attempt(problems, labelOf(context, uri)) { outputs += resizeOne(context, uri, request.percent) }
                 }
             }
             is Request.PdfToImages -> request.uris.forEach { uri ->
-                attempt(problems, labelOf(uri)) { outputs += pdfToImages(context, uri, request.png, problems) }
+                attempt(problems, labelOf(context, uri)) { outputs += pdfToImages(context, uri, request.png, problems) }
             }
             is Request.ImagesToPdf -> {
                 if (request.uris.isNotEmpty()) {
@@ -105,7 +108,21 @@ object FileTools {
         }
     }
 
-    private fun labelOf(uri: Uri): String = uri.lastPathSegment ?: "This file"
+    private fun labelOf(context: Context, uri: Uri): String =
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0)?.takeIf(String::isNotBlank) else null
+            }
+        }.getOrNull()
+            ?: uri.lastPathSegment
+                ?.takeIf { segment -> segment.isNotBlank() && !segment.all(Char::isDigit) }
+            ?: "Selected file"
 
     private fun compressOne(context: Context, uri: Uri, targetBytes: Long): Output {
         val source = flattenOnWhite(decodeOriented(context, uri, MAX_SIDE_PX))
@@ -190,8 +207,7 @@ object FileTools {
         // return pipes or non-seekable descriptors, so stage a bounded local copy first.
         val temporaryPdf = File.createTempFile("aura_pdf_", ".pdf", context.cacheDir)
         try {
-            val input = context.contentResolver.openInputStream(uri)
-                ?: throw IOException("could not open this PDF")
+            val input = openUriStream(context, uri)
             input.use { source ->
                 temporaryPdf.outputStream().buffered().use { destination ->
                     val buffer = ByteArray(64 * 1024)
@@ -321,27 +337,104 @@ object FileTools {
         canvas.drawBitmap(bitmap, null, RectF(left, top, left + drawWidth, top + drawHeight), null)
     }
 
-    /** Decodes with downsampling and applies the EXIF rotation, so photos are not turned sideways. */
+    /**
+     * Copies one selected image to a bounded cache file before decoding it.
+     * Android photo/document providers can return one-shot pipes or null from
+     * openInputStream; staging once also makes the bounds/decode/EXIF passes reliable.
+     */
     private fun decodeOriented(context: Context, uri: Uri, maxSide: Int): Bitmap {
-        val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: throw IOException("could not open this file")
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            throw IOException("this is not an image")
+        val sourceFile = copyUriToCache(
+            context = context,
+            uri = uri,
+            prefix = "aura_image_",
+            suffix = ".source",
+            maxBytes = MAX_IMAGE_SOURCE_BYTES,
+            tooLargeMessage = "Image is larger than the 200 MB on-device processing limit."
+        )
+        try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            FileInputStream(sourceFile).use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                throw IOException("The selected file is not a supported image.")
+            }
+
+            var sample = 1
+            val longest = maxOf(bounds.outWidth, bounds.outHeight)
+            while (longest / sample > maxSide) sample *= 2
+
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = FileInputStream(sourceFile).use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: throw IOException("Android could not decode this image. Try exporting it as JPG or PNG.")
+
+            val orientation = FileInputStream(sourceFile).use {
+                ExifInterface(it).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            }
+            return rotate(decoded, orientation)
+        } finally {
+            sourceFile.delete()
         }
-        var sample = 1
-        val longest = maxOf(bounds.outWidth, bounds.outHeight)
-        while (longest / sample > maxSide) {
-            sample *= 2
+    }
+
+    /**
+     * Prefer ContentResolver.openInputStream, then fall back to a file descriptor.
+     * The second path handles providers that expose a descriptor but no stream.
+     */
+    private fun openUriStream(context: Context, uri: Uri): InputStream {
+        var firstFailure: Exception? = null
+        try {
+            context.contentResolver.openInputStream(uri)?.let { return it }
+        } catch (error: Exception) {
+            firstFailure = error
         }
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            ?: throw IOException("could not decode this image")
-        val orientation = resolver.openInputStream(uri)?.use {
-            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-        } ?: ExifInterface.ORIENTATION_NORMAL
-        return rotate(decoded, orientation)
+
+        try {
+            context.contentResolver.openFileDescriptor(uri, "r")?.let { descriptor ->
+                return ParcelFileDescriptor.AutoCloseInputStream(descriptor)
+            }
+        } catch (error: Exception) {
+            if (firstFailure == null) firstFailure = error
+        }
+
+        throw IOException(
+            "Android could not read the selected file. Choose it again from Files or Photos and allow AURA to access it.",
+            firstFailure
+        )
+    }
+
+    /** Stages a provider URI once so non-seekable/cloud picker streams can be read safely. */
+    private fun copyUriToCache(
+        context: Context,
+        uri: Uri,
+        prefix: String,
+        suffix: String,
+        maxBytes: Long,
+        tooLargeMessage: String
+    ): File {
+        val staged = File.createTempFile(prefix, suffix, context.cacheDir)
+        try {
+            openUriStream(context, uri).use { source ->
+                staged.outputStream().buffered().use { destination ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > maxBytes) throw IOException(tooLargeMessage)
+                        destination.write(buffer, 0, count)
+                    }
+                }
+            }
+            if (staged.length() == 0L) throw IOException("The selected file is empty.")
+            return staged
+        } catch (error: Exception) {
+            staged.delete()
+            throw error
+        }
     }
 
     private fun rotate(bitmap: Bitmap, orientation: Int): Bitmap {

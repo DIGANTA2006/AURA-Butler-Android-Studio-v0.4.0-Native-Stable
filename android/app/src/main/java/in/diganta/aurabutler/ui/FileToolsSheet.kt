@@ -3,7 +3,9 @@ package `in`.diganta.aurabutler.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +52,9 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val configuration = LocalConfiguration.current
+    val scrollState = rememberScrollState()
+    val maxSheetHeight = (configuration.screenHeightDp - 80).coerceAtLeast(360).dp
 
     var tool by remember { mutableStateOf(FileToolKind.COMPRESS) }
     var files by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -62,39 +68,66 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked ->
         if (picked.isNotEmpty()) {
+            picked.forEach { uri ->
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            }
             files = picked
             result = emptyList()
         }
+    }
+
+    LaunchedEffect(result) {
+        if (result.isNotEmpty()) scrollState.animateScrollTo(scrollState.maxValue)
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .heightIn(max = maxSheetHeight)
+                .verticalScroll(scrollState)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("File tools", style = MaterialTheme.typography.titleLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("File tools", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") }
+            }
             Text(
                 "Runs on your phone. Results are saved to Downloads/Butler.",
                 style = MaterialTheme.typography.bodySmall
             )
 
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FileToolKind.entries.forEach { kind ->
-                    FilterChip(
-                        selected = tool == kind,
-                        onClick = {
-                            tool = kind
-                            files = emptyList() // A selection is specific to one tool's MIME type.
-                            result = emptyList()
-                        },
-                        label = { Text(kind.label) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FileToolKind.entries.chunked(2).forEach { rowKinds ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowKinds.forEach { kind ->
+                            FilterChip(
+                                selected = tool == kind,
+                                onClick = {
+                                    tool = kind
+                                    files = emptyList()
+                                    result = emptyList()
+                                },
+                                modifier = Modifier.weight(1f),
+                                label = { Text(kind.label, maxLines = 1) }
+                            )
+                        }
+                        if (rowKinds.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
 
@@ -123,26 +156,48 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
 
             when (tool) {
                 FileToolKind.COMPRESS -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (configuration.screenWidthDp < 390) {
                         OutlinedTextField(
                             value = amount,
-                            onValueChange = { amount = it },
+                            onValueChange = { amount = it.filter(Char::isDigit).take(8) },
                             singleLine = true,
                             label = { Text("Target size") },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.width(8.dp))
-                        FilterChip(
-                            selected = !inMegabytes,
-                            onClick = { inMegabytes = false },
-                            label = { Text("KB") }
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        FilterChip(
-                            selected = inMegabytes,
-                            onClick = { inMegabytes = true },
-                            label = { Text("MB") }
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = !inMegabytes,
+                                onClick = { inMegabytes = false },
+                                label = { Text("KB") }
+                            )
+                            FilterChip(
+                                selected = inMegabytes,
+                                onClick = { inMegabytes = true },
+                                label = { Text("MB") }
+                            )
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = amount,
+                                onValueChange = { amount = it.filter(Char::isDigit).take(8) },
+                                singleLine = true,
+                                label = { Text("Target size") },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            FilterChip(
+                                selected = !inMegabytes,
+                                onClick = { inMegabytes = false },
+                                label = { Text("KB") }
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            FilterChip(
+                                selected = inMegabytes,
+                                onClick = { inMegabytes = true },
+                                label = { Text("MB") }
+                            )
+                        }
                     }
                     Text(
                         "Output is JPG. The image is shrunk until it fits the target. AURA can make an image smaller, but it cannot add detail to make it bigger.",
@@ -182,6 +237,7 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
             }
 
             Button(
+                modifier = Modifier.fillMaxWidth(),
                 enabled = files.isNotEmpty() && !busy,
                 onClick = {
                     val request = buildRequest(tool, files, amount, inMegabytes, percent, toPng, fitA4)

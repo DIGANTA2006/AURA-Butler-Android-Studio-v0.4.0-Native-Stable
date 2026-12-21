@@ -178,7 +178,11 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AuraApp(viewModel: ButlerViewModel) {
+fun AuraApp(
+    viewModel: ButlerViewModel,
+    initialDialNumber: String = "",
+    onDialNumberHandled: () -> Unit = {}
+) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -685,8 +689,17 @@ fun AuraApp(viewModel: ButlerViewModel) {
                     NavigationBarItem(
                         selected = state.selectedTab == tab,
                         onClick = { viewModel.selectTab(tab) },
-                        icon = { Icon(icon, contentDescription = null) },
-                        label = { Text(label) }
+                        icon = { Icon(icon, contentDescription = label) },
+                        label = {
+                            Text(
+                                label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip,
+                                fontSize = 9.sp
+                            )
+                        },
+                        alwaysShowLabel = configuration.screenWidthDp >= 440
                     )
                 }
             }
@@ -739,7 +752,9 @@ fun AuraApp(viewModel: ButlerViewModel) {
                 )
 
                 AppTab.CALL_HISTORY -> CallHistoryScreen(
-                    onBack = { viewModel.selectTab(AppTab.BUTLER) }
+                    onBack = { viewModel.selectTab(AppTab.BUTLER) },
+                    initialDialNumber = initialDialNumber,
+                    onInitialDialNumberHandled = onDialNumberHandled
                 )
 
                 AppTab.MAINTENANCE -> MaintenanceScreen(
