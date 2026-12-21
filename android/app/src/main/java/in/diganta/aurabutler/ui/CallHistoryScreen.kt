@@ -1,8 +1,11 @@
 package `in`.diganta.aurabutler.ui
 
+import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
+import android.content.pm.PackageManager
+import android.telecom.TelecomManager
 import android.media.MediaPlayer
 import android.widget.Toast
 import android.os.Build
@@ -45,7 +48,10 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +65,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import `in`.diganta.aurabutler.telephony.AuraCallHistoryRecord
+import `in`.diganta.aurabutler.telephony.AuraCallRegistry
 import `in`.diganta.aurabutler.telephony.EncryptedCallHistoryStore
 import `in`.diganta.aurabutler.telephony.MissedCallDetector
 import `in`.diganta.aurabutler.ui.glass.GlassSurface
@@ -85,6 +93,25 @@ fun CallHistoryScreen(
     var playingAudio by remember { mutableStateOf<String?>(null) }
     var historyError by remember { mutableStateOf<String?>(null) }
     val audioPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
+    val liveCalls by AuraCallRegistry.snapshots.collectAsState()
+    var pendingSimCall by remember { mutableStateOf<String?>(null) }
+    val callPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val number = pendingSimCall
+        pendingSimCall = null
+        if (granted && !number.isNullOrBlank()) {
+            runCatching {
+                context.getSystemService(TelecomManager::class.java)
+                    ?.placeCall(Uri.fromParts("tel", number, null), Bundle())
+                    ?: throw IllegalStateException("Android Telecom is unavailable.")
+            }.onFailure {
+                Toast.makeText(context, "Could not place SIM call: ${it.message ?: "Telecom error"}", Toast.LENGTH_LONG).show()
+            }
+        } else if (!granted) {
+            Toast.makeText(context, "Phone permission was not granted.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     fun stopAudioPlayback() {
         val player = audioPlayer.value
@@ -155,10 +182,17 @@ fun CallHistoryScreen(
             Toast.makeText(context, "No valid phone number is saved for this call.", Toast.LENGTH_SHORT).show()
             return
         }
-        try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
-        } catch (_: Exception) {
-            Toast.makeText(context, "No compatible dialler is installed.", Toast.LENGTH_LONG).show()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            pendingSimCall = number
+            callPermissionLauncher.launch(Manifest.permission.CALL_PHONE)
+            return
+        }
+        runCatching {
+            context.getSystemService(TelecomManager::class.java)
+                ?.placeCall(Uri.fromParts("tel", number, null), Bundle())
+                ?: throw IllegalStateException("Android Telecom is unavailable.")
+        }.onFailure {
+            Toast.makeText(context, "Could not place SIM call: ${it.message ?: "Telecom error"}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -246,7 +280,7 @@ fun CallHistoryScreen(
                 }
             }
 
-            // Call list
+            // Live SIM calls stay inside AURA's main Calls tab.
             if (loading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -254,44 +288,98 @@ fun CallHistoryScreen(
                 ) {
                     androidx.compose.material3.CircularProgressIndicator()
                 }
-            } else if (records.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(8.dp))
-                        if (historyError != null) {
-                            Text("Call history is unavailable", style = MaterialTheme.typography.titleMedium)
-                            Text(historyError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        } else {
-                            Text("No calls yet", style = MaterialTheme.typography.titleMedium)
-                            Text("Missed, answered, and AURA VoIP calls appear here",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
             } else {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(16.dp),
+                        .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(records) { record ->
-                        CallHistoryCard(
-                            record = record,
-                            onTap = { selectedRecord = record },
-                            onCallBack = { callBack(record) },
-                            onPlayAudio = {
-                                if (playingAudio == record.id) stopAudioPlayback() else playAudio(record)
-                            },
-                            isPlaying = playingAudio == record.id,
-                            onDelete = { deleteRecord(record) }
-                        )
+                    if (liveCalls.isNotEmpty()) {
+                        item {
+                            Text("Live calls", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                        items(liveCalls, key = { "live-${it.id}" }) { call ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        if (call.isRinging && call.incoming) "Incoming SIM call" else "SIM call",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(call.phoneNumber ?: "Unknown caller")
+                                    Text(call.stateLabel, style = MaterialTheme.typography.bodySmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (call.isRinging && call.incoming) {
+                                            Button(onClick = { AuraCallRegistry.answer(call.id) }) { Text("Answer") }
+                                            OutlinedButton(onClick = { AuraCallRegistry.reject(call.id) }) { Text("Decline") }
+                                        } else {
+                                            if (call.isActive && call.canHold) {
+                                                OutlinedButton(onClick = { AuraCallRegistry.hold(call.id) }) { Text("Hold") }
+                                            }
+                                            if (call.isHolding) {
+                                                OutlinedButton(onClick = { AuraCallRegistry.unhold(call.id) }) { Text("Resume") }
+                                            }
+                                            Button(onClick = { AuraCallRegistry.disconnect(call.id) }) { Text("End call") }
+                                        }
+                                    }
+                                    Text(
+                                        "Android lets AURA control SIM call state, but does not provide cellular call audio to ordinary apps. AI voice conversation is unavailable on this SIM-call path.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
+
+                    if (records.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(8.dp))
+                                    if (historyError != null) {
+                                        Text("Call history is unavailable", style = MaterialTheme.typography.titleMedium)
+                                        Text(historyError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                    } else {
+                                        Text("No previous calls", style = MaterialTheme.typography.titleMedium)
+                                        Text("Incoming and outgoing SIM calls and AURA VoIP sessions appear here.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        item {
+                            Text("Recent calls", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                        items(records, key = { it.id }) { record ->
+                            CallHistoryCard(
+                                record = record,
+                                onTap = { selectedRecord = record },
+                                onCallBack = { callBack(record) },
+                                onPlayAudio = {
+                                    if (playingAudio == record.id) stopAudioPlayback() else playAudio(record)
+                                },
+                                isPlaying = playingAudio == record.id,
+                                onDelete = { deleteRecord(record) }
+                            )
+                        }
+                    }
+                    item { Spacer(Modifier.height(96.dp)) }
                 }
             }
         }
