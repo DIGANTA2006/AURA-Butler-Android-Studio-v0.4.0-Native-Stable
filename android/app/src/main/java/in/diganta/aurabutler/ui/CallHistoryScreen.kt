@@ -325,6 +325,41 @@ fun CallHistoryScreen(
                                     singleLine = true,
                                     label = { Text("Phone number") }
                                 )
+                                listOf(
+                                    listOf("1", "2", "3"),
+                                    listOf("4", "5", "6"),
+                                    listOf("7", "8", "9"),
+                                    listOf("*", "0", "#")
+                                ).forEach { keyRow ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        keyRow.forEach { key ->
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (dialNumber.length < 32) dialNumber += key
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(key)
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    TextButton(
+                                        onClick = { dialNumber = "" },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Clear") }
+                                    TextButton(
+                                        onClick = { dialNumber = dialNumber.dropLast(1) },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Backspace") }
+                                }
                                 Button(
                                     onClick = { placeSimCall(dialNumber) },
                                     enabled = dialNumber.count(Char::isDigit) >= 5,
