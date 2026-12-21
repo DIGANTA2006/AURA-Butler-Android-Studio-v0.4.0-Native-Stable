@@ -119,7 +119,7 @@ fun AuraSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
         ) {
             Text(
                 text = title,
@@ -286,9 +286,9 @@ fun AuraExpandableSection(
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = if (isExpanded) "◀" else "▶",
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = if (isExpanded) "◀" else "▶",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -362,7 +362,7 @@ fun AuraChip(
 
     androidx.compose.material3.Button(
         onClick = onClick ?: {},
-        enabled = true,
+        enabled = onClick != null,
         modifier = modifier,
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
             containerColor = containerColor,
