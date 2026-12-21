@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import `in`.diganta.aurabutler.data.ApiKeyChecker
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
 import `in`.diganta.aurabutler.image.NvidiaImageClient
 import `in`.diganta.aurabutler.image.NvidiaCosmosVideoClient
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun ModelRoutingKeysCard(
-    hasNvidiaMasterKey: Boolean,
+    masterNvidiaKey: String,
     qwenEditKey: String,
     onQwenEditKeyChange: (String) -> Unit,
     qwenEditUrl: String,
@@ -82,7 +83,7 @@ internal fun ModelRoutingKeysCard(
     var testingFourCastNet by remember { mutableStateOf(false) }
     var fourCastNetCheckStatus by remember { mutableStateOf("") }
 
-    val fallbackHint = if (hasNvidiaMasterKey) {
+    val fallbackHint = if (masterNvidiaKey.isNotBlank()) {
         "Optional — leave blank to reuse your main NVIDIA API key."
     } else {
         "Paste an nvapi- key here or in the main NVIDIA API key field above."
@@ -176,7 +177,11 @@ internal fun ModelRoutingKeysCard(
                         fluxCheckStatus = "Checking FLUX.2 key..."
                         scope.launch {
                             val message = withContext(Dispatchers.IO) {
-                                runCatching { NvidiaImageClient.testAccess(fluxKey) }
+                                runCatching {
+                                    NvidiaImageClient.testAccess(
+                                        ModelRoutingKeyStore.resolveKey(fluxKey, masterNvidiaKey)
+                                    )
+                                }
                                     .fold(
                                         onSuccess = { it },
                                         onFailure = { error ->
@@ -257,7 +262,11 @@ internal fun ModelRoutingKeysCard(
                         cosmosCheckStatus = "Checking Cosmos key..."
                         scope.launch {
                             val message = withContext(Dispatchers.IO) {
-                                runCatching { NvidiaCosmosVideoClient.testAccess(cosmosKey) }
+                                runCatching {
+                                    NvidiaCosmosVideoClient.testAccess(
+                                        ModelRoutingKeyStore.resolveKey(cosmosKey, masterNvidiaKey)
+                                    )
+                                }
                                     .fold(
                                         onSuccess = { it },
                                         onFailure = { error ->
