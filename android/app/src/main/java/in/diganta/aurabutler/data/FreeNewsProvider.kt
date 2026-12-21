@@ -86,7 +86,7 @@ class FreeNewsProvider {
     ): List<NewsStory> {
         val endpoint = if (topic.isNullOrBlank()) {
             buildString {
-                append("https://gnews.io/api/v4/top-headlines")
+                append(ProviderEndpoints.GNEWS_TOP_HEADLINES)
                 append("?category=general")
                 append("&lang=en&country=in")
                 append("&max=$limit")
@@ -94,7 +94,7 @@ class FreeNewsProvider {
             }
         } else {
             buildString {
-                append("https://gnews.io/api/v4/search")
+                append(ProviderEndpoints.GNEWS_SEARCH)
                 append("?q=${encode(topic.take(180))}")
                 append("&lang=en&country=in")
                 append("&max=$limit")

@@ -3,6 +3,8 @@ package `in`.diganta.aurabutler.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.media.MediaPlayer
+import android.widget.Toast
 import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.foundation.background
@@ -25,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +67,7 @@ import `in`.diganta.aurabutler.ui.theme.AuraColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,21 +83,125 @@ fun CallHistoryScreen(
     var loading by remember { mutableStateOf(true) }
     var selectedRecord by remember { mutableStateOf<AuraCallHistoryRecord?>(null) }
     var playingAudio by remember { mutableStateOf<String?>(null) }
+    var historyError by remember { mutableStateOf<String?>(null) }
+    val audioPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
 
-    // Load call history on start
-    fun loadHistory() {
-        loading = true
-        scope.launch(Dispatchers.IO) {
-            val store = EncryptedCallHistoryStore(context)
-            val all = store.recent(200)
-            records = all
-            loading = false
+    fun stopAudioPlayback() {
+        val player = audioPlayer.value
+        audioPlayer.value = null
+        playingAudio = null
+        if (player != null) {
+            runCatching { player.setOnCompletionListener(null) }
+            runCatching { player.setOnErrorListener(null) }
+            runCatching { player.stop() }
+            runCatching { player.release() }
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        loadHistory()
+    fun playAudio(record: AuraCallHistoryRecord) {
+        val audioPath = record.audioPath?.trim()?.takeIf(String::isNotBlank)
+        if (audioPath == null) {
+            Toast.makeText(context, "No recording is attached to this call.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        stopAudioPlayback()
+        val player = MediaPlayer()
+        audioPlayer.value = player
+        player.setOnPreparedListener { prepared ->
+            try {
+                prepared.start()
+                playingAudio = record.id
+            } catch (error: Exception) {
+                audioPlayer.value = null
+                playingAudio = null
+                runCatching { prepared.release() }
+                Toast.makeText(context, "Playback failed: ${error.message ?: "unknown audio error"}", Toast.LENGTH_LONG).show()
+            }
+        }
+        player.setOnCompletionListener { completed ->
+            if (audioPlayer.value === completed) {
+                audioPlayer.value = null
+                playingAudio = null
+            }
+            runCatching { completed.release() }
+        }
+        player.setOnErrorListener { failed, _, _ ->
+            if (audioPlayer.value === failed) {
+                audioPlayer.value = null
+                playingAudio = null
+            }
+            runCatching { failed.release() }
+            Toast.makeText(context, "This call recording could not be played.", Toast.LENGTH_LONG).show()
+            true
+        }
+        try {
+            if (audioPath.startsWith("content://") || audioPath.startsWith("file://")) {
+                player.setDataSource(context, Uri.parse(audioPath))
+            } else {
+                player.setDataSource(audioPath)
+            }
+            player.prepareAsync()
+        } catch (error: Exception) {
+            audioPlayer.value = null
+            playingAudio = null
+            runCatching { player.release() }
+            Toast.makeText(context, "Could not open recording: ${error.message ?: "invalid audio file"}", Toast.LENGTH_LONG).show()
+        }
     }
+
+    fun callBack(record: AuraCallHistoryRecord) {
+        val number = record.phoneNumber.orEmpty().filter { it.isDigit() || it in "+*#" }
+        if (number.count { it.isDigit() } < 5) {
+            Toast.makeText(context, "No valid phone number is saved for this call.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+        } catch (_: Exception) {
+            Toast.makeText(context, "No compatible dialler is installed.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun deleteRecord(record: AuraCallHistoryRecord) {
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    EncryptedCallHistoryStore(context).delete(record.id)
+                }
+                records = records.filterNot { it.id == record.id }
+                if (selectedRecord?.id == record.id) selectedRecord = null
+                if (playingAudio == record.id) stopAudioPlayback()
+                Toast.makeText(context, "Call record deleted.", Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "Delete failed: ${error.message ?: "encrypted history unavailable"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun loadHistory() {
+        loading = true
+        historyError = null
+        scope.launch {
+            try {
+                records = withContext(Dispatchers.IO) {
+                    EncryptedCallHistoryStore(context).recent(100)
+                }
+            } catch (error: Exception) {
+                historyError = error.message ?: "Encrypted call history is unavailable."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            audioPlayer.value?.let { runCatching { it.release() } }
+            audioPlayer.value = null
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) { loadHistory() }
 
     // Header stats
     val missedCount = records.count { it.transport == "SIM_MISSED" }
@@ -153,10 +262,15 @@ fun CallHistoryScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
-                        Text("No calls yet", style = MaterialTheme.typography.titleMedium)
-                        Text("Missed, answered, and AI-handled calls appear here",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (historyError != null) {
+                            Text("Call history is unavailable", style = MaterialTheme.typography.titleMedium)
+                            Text(historyError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Text("No calls yet", style = MaterialTheme.typography.titleMedium)
+                            Text("Missed, answered, and AURA VoIP calls appear here",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             } else {
@@ -171,7 +285,10 @@ fun CallHistoryScreen(
                             record = record,
                             onTap = { selectedRecord = record },
                             onCallBack = { callBack(record) },
-                            onPlayAudio = { playAudio(record) },
+                            onPlayAudio = {
+                                if (playingAudio == record.id) stopAudioPlayback() else playAudio(record)
+                            },
+                            isPlaying = playingAudio == record.id,
                             onDelete = { deleteRecord(record) }
                         )
                     }
@@ -246,6 +363,7 @@ fun CallHistoryCard(
     onTap: () -> Unit,
     onCallBack: () -> Unit,
     onPlayAudio: () -> Unit,
+    isPlaying: Boolean,
     onDelete: () -> Unit
 ) {
     val isMissed = record.transport == "SIM_MISSED"
@@ -312,14 +430,20 @@ fun CallHistoryCard(
             }
 
             // Action buttons
-            Row {
-                record.audioPath?.let {
-                    OutlinedButton(onClick = onPlayAudio, modifier = Modifier.width(40.dp)) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!record.audioPath.isNullOrBlank()) {
+                    IconButton(onClick = onPlayAudio) {
+                        Icon(
+                            if (isPlaying) Icons.Default.CallEnd else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Stop recording" else "Play recording"
+                        )
                     }
                 }
-                OutlinedButton(onClick = onCallBack, modifier = Modifier.width(40.dp)) {
-                    Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(20.dp))
+                IconButton(onClick = onCallBack, enabled = !record.phoneNumber.isNullOrBlank()) {
+                    Icon(Icons.Default.Call, contentDescription = "Call back")
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Default.Delete, contentDescription = "Delete call record")
                 }
             }
         }
@@ -379,16 +503,4 @@ fun formatDuration(record: AuraCallHistoryRecord): String {
         return "${mins}m ${remSecs}s"
     }
     return "N/A"
-}
-
-fun callBack(record: AuraCallHistoryRecord) {
-    // Implement call back logic
-}
-
-fun playAudio(record: AuraCallHistoryRecord) {
-    // Implement audio playback
-}
-
-fun deleteRecord(record: AuraCallHistoryRecord) {
-    // Implement delete
 }

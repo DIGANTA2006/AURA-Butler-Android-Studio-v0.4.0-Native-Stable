@@ -36,7 +36,7 @@ data class PageElementsResult(
  * without Android org.json stubs.
  */
 object NemotronPageElementsClient {
-    const val ENDPOINT = "https://ai.api.nvidia.com/v1/cv/nvidia/nemotron-page-elements-v3"
+    const val ENDPOINT = ProviderEndpoints.NVIDIA_PAGE_ELEMENTS_V3
     private const val USER_AGENT = "AURA-Butler-Android/0.22.0"
     private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
     private const val MAX_INLINE_BASE64_CHARS = 262_000 // ~195 KB binary; NVIDIA's hosted limit is ~1 MB base64

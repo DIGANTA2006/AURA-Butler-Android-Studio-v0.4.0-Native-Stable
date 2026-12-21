@@ -93,7 +93,7 @@ class NvidiaTranslationProvider {
 
     companion object {
         const val MODEL = "nvidia/riva-translate-4b-instruct-v2"
-        const val ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
+        const val ENDPOINT = ProviderEndpoints.NVIDIA_CHAT_COMPLETIONS
         const val MAX_INPUT_CHARS = 18_000
         private const val USER_AGENT = "AURA-Butler-Android/0.21.0"
     }

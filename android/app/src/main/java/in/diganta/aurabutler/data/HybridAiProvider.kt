@@ -25,29 +25,29 @@ import kotlinx.coroutines.withTimeout
  * ADR-014: In DEVICE_ONLY mode, no network calls are made and no budget is consumed.
  * Token-aware streaming replaces fixed character caps.
  *
- * NVIDIA-only configuration: Nemotron 3 Ultra powers all features.
+ * NVIDIA, Gemini, Groq and private OpenAI-compatible providers are dispatched by policy.
  */
 class HybridAiProvider(
     private val local: AiProvider = OpenAiCompatibleProvider(),
     private val gemini: AiProvider = GeminiAiProvider(),
     private val groq: AiProvider = GroqAiProvider(),
-    private val nvidia: AiProvider = NvidiaAiProvider(),
+    private val nvidia: AiProvider? = null,
     private val nvidiaTranslation: NvidiaTranslationProvider = NvidiaTranslationProvider(),
     private val modelRoutingKeyStore: ModelRoutingKeyStore? = null
 ) : AiProvider {
 
-    private val nvidiaProvider = if (nvidia is NvidiaAiProvider) nvidia else NvidiaAiProvider(modelRoutingKeyStore)
+    private val nvidiaProvider: AiProvider = nvidia ?: NvidiaAiProvider(modelRoutingKeyStore)
     private val circuitBreakers = mapOf(
         PROVIDER_LOCAL to ProviderCircuitBreaker(),
         PROVIDER_GEMINI to ProviderCircuitBreaker(),
-        PROVIDER_GROQ to ProviderCircuitBreaker()
+        PROVIDER_GROQ to ProviderCircuitBreaker(),
+        PROVIDER_NVIDIA to ProviderCircuitBreaker()
     )
 
     override suspend fun answer(
         message: String,
         context: ConversationContext
     ): String? = tryNvidiaTranslation(message, context)
-        ?: tryNvidia(context) { provider -> provider.answer(message, context) }
         ?: runProviders(message, context) { provider -> provider.answer(message, context) }
 
     override suspend fun answerStreaming(
@@ -67,22 +67,6 @@ class HybridAiProvider(
                 onDelta(translation)
                 return translation
             }
-            if (NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)) {
-                var streamed = false
-                val text = try {
-                    nvidiaProvider.answerStreaming(message, context) { delta ->
-                        streamed = true
-                        onDelta(delta)
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                }
-                // Once text has reached the screen, a fallback would repeat it, so the NVIDIA result stands.
-                // A null after partial output means the reply was cut short.
-                if (text != null || streamed) return text
-            }
             return runStreamingProviders(message, context, onDelta, operatingMode)
         } finally {
             AdaptiveResourceGovernor.release(ticket)
@@ -101,21 +85,6 @@ class HybridAiProvider(
             throw cancelled
         } catch (_: Exception) {
             // Preserve the normal assistant path if the specialist endpoint is unavailable.
-            null
-        }
-    }
-
-    /** Tries NVIDIA first when it is set up. Any failure falls through to the existing providers. */
-    private suspend fun tryNvidia(
-        context: ConversationContext,
-        call: suspend (AiProvider) -> String?
-    ): String? {
-        if (!NvidiaAiProvider.isChatReady(modelRoutingKeyStore, context.settings)) return null
-        return try {
-            call(nvidiaProvider)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
             null
         }
     }
@@ -292,15 +261,16 @@ class HybridAiProvider(
         PROVIDER_LOCAL -> local
         PROVIDER_GEMINI -> gemini
         PROVIDER_GROQ -> groq
+        PROVIDER_NVIDIA -> nvidiaProvider
         else -> throw IllegalArgumentException("Unknown AI provider.")
     }
 
     private fun timeoutFor(provider: String): Long = when (provider) {
         PROVIDER_LOCAL -> LOCAL_PROVIDER_TIMEOUT_MS
-        PROVIDER_GEMINI -> PUBLIC_PROVIDER_TIMEOUT_MS
-        PROVIDER_GROQ -> PUBLIC_PROVIDER_TIMEOUT_MS
+        PROVIDER_NVIDIA -> NVIDIA_PROVIDER_TIMEOUT_MS
         else -> PUBLIC_PROVIDER_TIMEOUT_MS
     }
+
 
     private fun safeFailure(error: Exception): String {
         val detail = error.message.orEmpty()
@@ -325,27 +295,56 @@ class HybridAiProvider(
     }
 
     internal fun providerOrder(settings: ButlerSettings, operatingMode: OperatingMode = settings.operatingMode): List<String> {
+        val selected = normalizeProvider(settings.aiProvider)
         val nvidiaReady = NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)
 
-        // DEVICE_ONLY operating mode overrides everything — zero network calls.
-        if (operatingMode == OperatingMode.DEVICE_ONLY) {
-            return listOf(PROVIDER_LOCAL)
-        }
+        if (operatingMode == OperatingMode.DEVICE_ONLY) return listOf(PROVIDER_LOCAL)
 
-        // NVIDIA-only routing: Nemotron 3 Ultra powers all features
-        return buildList {
-            if (nvidiaReady) add(PROVIDER_NVIDIA)
-            // No Gemini/Groq/Local fallbacks — NVIDIA only
+        return when (selected) {
+            PROVIDER_LOCAL -> listOf(PROVIDER_LOCAL)
+            PROVIDER_GEMINI -> buildList {
+                add(PROVIDER_GEMINI)
+                add(PROVIDER_LOCAL)
+                if (settings.allowPublicAiFallback) add(PROVIDER_GROQ)
+            }
+            PROVIDER_GROQ -> buildList {
+                add(PROVIDER_GROQ)
+                add(PROVIDER_LOCAL)
+                if (settings.allowPublicAiFallback) add(PROVIDER_GEMINI)
+            }
+            PROVIDER_NVIDIA -> buildList {
+                add(PROVIDER_NVIDIA)
+                add(PROVIDER_LOCAL)
+                if (settings.allowPublicAiFallback) {
+                    add(PROVIDER_GEMINI)
+                    add(PROVIDER_GROQ)
+                }
+            }
+            else -> buildList {
+                if (nvidiaReady) add(PROVIDER_NVIDIA)
+                add(PROVIDER_LOCAL)
+                if (settings.allowPublicAiFallback) {
+                    add(PROVIDER_GEMINI)
+                    add(PROVIDER_GROQ)
+                }
+            }
         }
     }
 
     internal fun configured(provider: String, settings: ButlerSettings): Boolean =
         when (provider) {
             PROVIDER_NVIDIA -> NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)
+            PROVIDER_LOCAL -> settings.localAiEnabled &&
+                settings.localAiEndpoint.isNotBlank() && settings.localAiModel.isNotBlank()
+            PROVIDER_GEMINI -> settings.geminiApiKey.isNotBlank()
+            PROVIDER_GROQ -> settings.groqApiKey.isNotBlank()
             else -> false
         }
 
     private fun displayName(provider: String): String = when (provider) {
+        PROVIDER_LOCAL -> "OpenAI-compatible"
+        PROVIDER_GEMINI -> "Gemini"
+        PROVIDER_GROQ -> "Groq"
         PROVIDER_NVIDIA -> "Nemotron 3 Ultra"
         else -> "AI"
     }
@@ -371,22 +370,41 @@ class HybridAiProvider(
             settings: ButlerSettings,
             provider: String = PROVIDER_NVIDIA
         ): Boolean {
+            if (!settings.aiEnabled || settings.operatingMode == OperatingMode.DEVICE_ONLY) return false
             val selected = normalizeProvider(settings.aiProvider)
             return when (normalizeProvider(provider)) {
-                PROVIDER_NVIDIA ->
-                    selected == PROVIDER_NVIDIA || settings.nvidiaApiKey.isNotBlank()
+                PROVIDER_NVIDIA -> settings.nvidiaApiKey.isNotBlank() &&
+                    selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)
+                PROVIDER_GEMINI -> settings.geminiApiKey.isNotBlank() &&
+                    (selected == PROVIDER_GEMINI ||
+                        (settings.allowPublicAiFallback && selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)))
+                PROVIDER_GROQ -> settings.groqApiKey.isNotBlank() &&
+                    (selected == PROVIDER_GROQ ||
+                        (settings.allowPublicAiFallback && selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)))
                 else -> false
             }
         }
 
         fun configuredProviderLabel(settings: ButlerSettings): String {
             if (!settings.aiEnabled) return "local-only"
-            if (settings.nvidiaApiKey.isNotBlank()) return "Nemotron 3 Ultra"
-            return "local-only"
+            return when (normalizeProvider(settings.aiProvider)) {
+                PROVIDER_NVIDIA -> if (settings.nvidiaApiKey.isNotBlank()) "Nemotron 3 Ultra" else "local-only"
+                PROVIDER_GEMINI -> if (settings.geminiApiKey.isNotBlank()) "Gemini" else "local-only"
+                PROVIDER_GROQ -> if (settings.groqApiKey.isNotBlank()) "Groq" else "local-only"
+                PROVIDER_LOCAL -> if (settings.localAiEnabled) "OpenAI-compatible" else "local-only"
+                else -> when {
+                    NvidiaRules.isTaskApiReady(settings) -> "Nemotron 3 Ultra"
+                    settings.localAiEnabled -> "OpenAI-compatible"
+                    settings.allowPublicAiFallback && settings.geminiApiKey.isNotBlank() -> "Gemini fallback"
+                    settings.allowPublicAiFallback && settings.groqApiKey.isNotBlank() -> "Groq fallback"
+                    else -> "local-only"
+                }
+            }
         }
 
         private const val LOCAL_PROVIDER_TIMEOUT_MS = 125_000L
         private const val PUBLIC_PROVIDER_TIMEOUT_MS = 40_000L
+        private const val NVIDIA_PROVIDER_TIMEOUT_MS = 125_000L
         // ADR-014: Removed MAX_STREAM_CHARACTERS — token-aware streaming handles large responses
     }
 }

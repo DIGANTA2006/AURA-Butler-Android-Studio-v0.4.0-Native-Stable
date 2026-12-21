@@ -90,7 +90,7 @@ fun CosmosVideoStudioSheet(
         ) {
             Text("Cosmos video studio", style = MaterialTheme.typography.titleLarge)
             Text(
-                "NVIDIA Cosmos3 Nano supports text-to-video and video-to-video editing. Leave the source empty to create a video, or select an MP4 to edit it. Source clips are limited to 8 MB and are uploaded to NVIDIA for processing. Output MP4 files are saved to Movies/AURA.",
+                "Generate an MP4 from a text prompt, or select an MP4 and describe how Cosmos3 Nano should transform it. Source clips are limited to 8 MB and are uploaded to NVIDIA for processing. AURA saves returned videos to Movies/AURA.",
                 style = MaterialTheme.typography.bodySmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,7 +146,7 @@ fun CosmosVideoStudioSheet(
                 if (busy) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator()
-                        Text("Generating...")
+                        Text(if (sourceVideo == null) "Generating..." else "Editing video...")
                     }
                 } else {
                     Text(if (sourceVideo == null) "Generate video" else "Edit video")

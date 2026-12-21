@@ -88,7 +88,7 @@ class ModelRoutingKeyStore(context: Context) {
 
     companion object {
         const val DEFAULT_SPEECH_NIM_ENDPOINT = "https://grpc.nvcf.nvidia.com:443"
-        const val DEFAULT_FOURCASTNET_ENDPOINT = "https://climate.api.nvidia.com/v1/nvidia/fourcastnet"
+        const val DEFAULT_FOURCASTNET_ENDPOINT = ProviderEndpoints.NVIDIA_FOURCASTNET
         const val DEFAULT_QWEN_EDIT_ENDPOINT =
             "https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
 

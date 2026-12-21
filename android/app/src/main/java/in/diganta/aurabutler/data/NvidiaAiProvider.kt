@@ -289,17 +289,17 @@ class NvidiaAiProvider(
 
     companion object {
         fun isChatReady(modelRoutingStore: ModelRoutingKeyStore?, settings: ButlerSettings): Boolean {
-            val nemotronKey = modelRoutingStore?.nemotronApiKey?.trim().orEmpty() ?: ""
+            val modelKey = modelRoutingStore?.nemotronApiKey?.trim().orEmpty()
             val masterKey = settings.nvidiaApiKey.trim()
-            return NvidiaRules.isTaskApiReady(settings) &&
+            return settings.aiEnabled &&
+                settings.operatingMode != `in`.diganta.aurabutler.runtime.OperatingMode.DEVICE_ONLY &&
                 settings.aiProvider.trim().lowercase() in setOf("", "automatic", "nvidia") &&
-                (nemotronKey.isNotBlank() || masterKey.isNotBlank())
+                (modelKey.isNotBlank() || masterKey.isNotBlank())
         }
 
         const val MODEL_FAST = NvidiaRules.CHAT_MODEL
         const val MODEL_QUALITY = "nvidia/nemotron-3-ultra-550b-a55b"
-        private const val DEFAULT_ENDPOINT =
-            "https://integrate.api.nvidia.com/v1/chat/completions"
+        private const val DEFAULT_ENDPOINT = ProviderEndpoints.NVIDIA_CHAT_COMPLETIONS
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 120_000
         private const val MAX_ATTEMPTS_PER_MODEL = 2

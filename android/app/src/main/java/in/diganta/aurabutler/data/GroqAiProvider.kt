@@ -271,8 +271,7 @@ class GroqAiProvider : AiProvider {
     companion object {
         const val MODEL_FAST = "openai/gpt-oss-20b"
         const val MODEL_QUALITY = "openai/gpt-oss-120b"
-        private const val DEFAULT_ENDPOINT =
-            "https://api.groq.com/openai/v1/chat/completions"
+        private const val DEFAULT_ENDPOINT = ProviderEndpoints.GROQ_CHAT_COMPLETIONS
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 28_000
         private const val MAX_ATTEMPTS_PER_MODEL = 2

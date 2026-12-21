@@ -157,6 +157,8 @@ import `in`.diganta.aurabutler.model.AuraUiState
 import `in`.diganta.aurabutler.model.ButlerAction
 import `in`.diganta.aurabutler.intelligence.ProactiveEngine
 import `in`.diganta.aurabutler.data.ApiKeyChecker
+import `in`.diganta.aurabutler.data.GeminiAiProvider
+import `in`.diganta.aurabutler.data.GroqAiProvider
 import `in`.diganta.aurabutler.data.NvidiaApiKeyValidator
 import `in`.diganta.aurabutler.data.SecureStore
 import `in`.diganta.aurabutler.image.ImageSettings
@@ -202,7 +204,7 @@ private fun loadInstalledAppLabels(context: Context): List<Pair<String, String>>
 @Composable
 private fun KeyCheckRow(label: String, key: String, status: String?, onTest: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
             Text(label, fontWeight = FontWeight.Medium)
             Text(
                 status ?: if (key.isBlank()) "Not entered" else "Not tested yet",
@@ -643,9 +645,53 @@ internal fun SettingsScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Automatic tries configured NVIDIA Nemotron first, then OpenAI-compatible endpoint. Gemini/Groq are used only when you explicitly select them or enable the public-fallback switch below.",
+                    "Automatic uses Nemotron first, then your configured OpenAI-compatible endpoint. Gemini and Groq are available when selected; public fallback is separately opt-in.",
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = draft.geminiApiKey,
+                onValueChange = { draft = draft.copy(geminiApiKey = it.take(260), aiEnabled = draft.aiEnabled || it.isNotBlank()) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Gemini API key") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                supportingText = { Text("Stored in Android Keystore-backed encrypted settings. Do not put keys in source code.") }
+            )
+        }
+        item {
+            Column {
+                Text("Gemini model", fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf(GeminiAiProvider.MODEL_FAST to "Flash Lite", GeminiAiProvider.MODEL_QUALITY to "Flash")) { (model, label) ->
+                        AssistChip(onClick = { draft = draft.copy(geminiModel = model) }, label = { Text(if (draft.geminiModel == model) "✓ $label" else label) })
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = draft.groqApiKey,
+                onValueChange = { draft = draft.copy(groqApiKey = it.take(260), aiEnabled = draft.aiEnabled || it.isNotBlank()) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Groq API key") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                supportingText = { Text("Stored in Android Keystore-backed encrypted settings. Select Groq above to use it.") }
+            )
+        }
+        item {
+            Column {
+                Text("Groq model", fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf(GroqAiProvider.MODEL_FAST to "GPT-OSS 20B", GroqAiProvider.MODEL_QUALITY to "GPT-OSS 120B")) { (model, label) ->
+                        AssistChip(onClick = { draft = draft.copy(aiModel = model) }, label = { Text(if (draft.aiModel == model) "✓ $label" else label) })
+                    }
+                }
             }
         }
         item {

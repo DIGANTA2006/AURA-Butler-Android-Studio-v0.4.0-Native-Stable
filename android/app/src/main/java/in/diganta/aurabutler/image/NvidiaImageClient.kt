@@ -7,7 +7,7 @@ import java.io.IOException
 
 /** FLUX.2 Klein 4B hosted NIM endpoint. Uses the same encrypted NVIDIA key as Nemotron. */
 object NvidiaImageClient {
-    private const val ENDPOINT = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b"
+    private const val ENDPOINT = `in`.diganta.aurabutler.data.ProviderEndpoints.NVIDIA_FLUX_KLEIN_4B
     private const val USER_AGENT = "AURA-Butler-Android/0.21.0"
     private const val STEPS = 4
     private val supportedDimensions = intArrayOf(768, 832, 896, 960, 1024, 1088, 1152, 1216, 1280, 1344)
