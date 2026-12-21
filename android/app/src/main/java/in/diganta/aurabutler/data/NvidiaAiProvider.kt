@@ -298,8 +298,7 @@ class NvidiaAiProvider(
 
         const val MODEL_FAST = NvidiaRules.CHAT_MODEL
         const val MODEL_QUALITY = "nvidia/nemotron-3-ultra-550b-a55b"
-        private const val DEFAULT_ENDPOINT =
-            "https://integrate.api.nvidia.com/v1/chat/completions"
+        private const val DEFAULT_ENDPOINT = ProviderEndpoints.NVIDIA_CHAT_COMPLETIONS
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 120_000
         private const val MAX_ATTEMPTS_PER_MODEL = 2
