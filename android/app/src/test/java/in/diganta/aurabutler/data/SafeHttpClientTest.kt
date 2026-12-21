@@ -98,14 +98,13 @@ class SafeHttpClientTest {
 
     @Test
     fun postFollowsLocalHttp302Redirect() {
-        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             val serverThread = thread(isDaemon = true) {
                 runCatching {
                     server.accept().use { socket ->
-                        socket.getInputStream().bufferedReader().use { reader ->
-                            reader.readLine()
-                            while (reader.readLine().isNotEmpty()) Unit
-                        }
+                        val reader = socket.getInputStream().bufferedReader()
+                        reader.readLine()
+                        while (reader.readLine().isNotEmpty()) Unit
                         socket.getOutputStream().write(
                             ("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:${server.localPort}/final\r\n" +
                                 "Content-Length: 0\r\n\r\n").toByteArray(StandardCharsets.UTF_8)
