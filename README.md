@@ -1,3 +1,13 @@
+## App Screenshots
+
+<p align="center">
+  <img src="Screenshot_20261221_181512.png" width="30%" alt="AURA home screen" />
+  <img src="Screenshot_20261221_181553.png" width="30%" alt="AURA analyzer screen" />
+  <img src="Screenshot_20261221_181617.png" width="30%" alt="AURA health screen" />
+</p>
+
+
+
 # AURA Butler
 
 A private, local-first personal assistant for Android (arm64). Voice wake-word, offline transcription and speech, encrypted memory, reminders, alarms, timers, calculator, device controls, and approved calls/messages — no cloud-AI key required for local commands.
