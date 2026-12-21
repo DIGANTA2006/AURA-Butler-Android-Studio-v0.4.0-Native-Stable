@@ -1345,7 +1345,7 @@ internal fun SettingsScreen(
         }
         item {
             ModelRoutingKeysCard(
-                hasNvidiaMasterKey = draft.nvidiaApiKey.isNotBlank(),
+                masterNvidiaKey = draft.nvidiaApiKey,
                 qwenEditKey = qwenEditKeyDraft,
                 onQwenEditKeyChange = { qwenEditKeyDraft = it.take(260) },
                 qwenEditUrl = qwenEditUrlDraft,
