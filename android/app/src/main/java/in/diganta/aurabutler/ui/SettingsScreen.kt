@@ -205,10 +205,17 @@ private fun loadInstalledAppLabels(context: Context): List<Pair<String, String>>
 private fun KeyCheckRow(label: String, key: String, status: String?, onTest: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(label, fontWeight = FontWeight.Medium)
+            Text(
+                label,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(
                 status ?: if (key.isBlank()) "Not entered" else "Not tested yet",
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
         OutlinedButton(onClick = onTest, enabled = key.isNotBlank()) {
