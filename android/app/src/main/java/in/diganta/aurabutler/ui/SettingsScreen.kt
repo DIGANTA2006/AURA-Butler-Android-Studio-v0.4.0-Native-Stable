@@ -882,13 +882,6 @@ internal fun SettingsScreen(
             )
         }
         item {
-            ApiKeyChecksCard(
-                draft = draft,
-                openAiKey = openAiDraft,
-                onOpenAiKeyChange = { openAiDraft = it.take(260) }
-            )
-        }
-        item {
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
@@ -1179,6 +1172,13 @@ internal fun SettingsScreen(
                 },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
+            )
+        }
+        item {
+            ApiKeyChecksCard(
+                draft = draft,
+                openAiKey = openAiDraft,
+                onOpenAiKeyChange = { openAiDraft = it.take(260) }
             )
         }
         item {
