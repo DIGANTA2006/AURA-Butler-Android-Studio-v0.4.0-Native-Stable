@@ -166,6 +166,7 @@ internal fun ModelRoutingKeysCard(
                 NvidiaModelKeyRow(
                     label = "FLUX.2 Klein 4B key (Image creation)",
                     key = fluxKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onFluxKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingFlux,
@@ -197,6 +198,7 @@ internal fun ModelRoutingKeysCard(
                 NvidiaModelKeyRow(
                     label = "Riva Translate 4B key (Translation)",
                     key = rivaKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onRivaKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingRiva,
@@ -208,7 +210,11 @@ internal fun ModelRoutingKeysCard(
                         rivaCheckStatus = "Checking Riva Translate key..."
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, rivaKey, "")
+                                ApiKeyChecker.check(
+                                    ApiKeyChecker.Service.NVIDIA,
+                                    ModelRoutingKeyStore.resolveKey(rivaKey, masterNvidiaKey),
+                                    ""
+                                )
                             }
                             rivaCheckStatus = res.message
                             testingRiva = false
@@ -218,6 +224,7 @@ internal fun ModelRoutingKeysCard(
                 NvidiaModelKeyRow(
                     label = "Nemotron Page Elements v3 key (Documents)",
                     key = pageElementsKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onPageElementsKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingPageElements,
@@ -229,7 +236,11 @@ internal fun ModelRoutingKeysCard(
                         pageElementsCheckStatus = "Checking Page Elements key..."
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, pageElementsKey, "")
+                                ApiKeyChecker.check(
+                                    ApiKeyChecker.Service.NVIDIA,
+                                    ModelRoutingKeyStore.resolveKey(pageElementsKey, masterNvidiaKey),
+                                    ""
+                                )
                             }
                             pageElementsCheckStatus = res.message
                             testingPageElements = false
@@ -251,6 +262,7 @@ internal fun ModelRoutingKeysCard(
                 NvidiaModelKeyRow(
                     label = "Cosmos 3 Nano key (Video)",
                     key = cosmosKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onCosmosKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingCosmos,
@@ -282,6 +294,7 @@ internal fun ModelRoutingKeysCard(
                 NvidiaModelKeyRow(
                     label = "Nemotron 3 Ultra key (Chat)",
                     key = nemotronKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onNemotronKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingNemotron,
@@ -293,7 +306,11 @@ internal fun ModelRoutingKeysCard(
                         nemotronCheckStatus = "Checking Nemotron key..."
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, nemotronKey, "")
+                                ApiKeyChecker.check(
+                                    ApiKeyChecker.Service.NVIDIA,
+                                    ModelRoutingKeyStore.resolveKey(nemotronKey, masterNvidiaKey),
+                                    ""
+                                )
                             }
                             nemotronCheckStatus = res.message
                             testingNemotron = false
@@ -388,6 +405,7 @@ internal fun ModelRoutingKeysCard(
 private fun NvidiaModelKeyRow(
     label: String,
     key: String,
+    masterNvidiaKey: String,
     onKeyChange: (String) -> Unit,
     fallbackHint: String,
     testing: Boolean,
@@ -396,6 +414,7 @@ private fun NvidiaModelKeyRow(
     onCheckStatusChange: (String) -> Unit,
     onTestClick: () -> Unit
 ) {
+    val resolvedKey = ModelRoutingKeyStore.resolveKey(key, masterNvidiaKey)
     Column(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = key,
@@ -408,7 +427,7 @@ private fun NvidiaModelKeyRow(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                enabled = !testing && key.isNotBlank(),
+                enabled = !testing && resolvedKey.isNotBlank(),
                 onClick = onTestClick
             ) {
                 Text(if (testing) "Checking..." else "Test")

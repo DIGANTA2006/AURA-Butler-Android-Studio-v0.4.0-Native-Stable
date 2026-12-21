@@ -58,6 +58,11 @@ fun CosmosVideoStudioSheet(
     var sourceVideoName by remember { mutableStateOf("") }
     val routingKeys = remember(context) { ModelRoutingKeyStore(context) }
     val effectiveCosmosKey = ModelRoutingKeyStore.resolveKey(routingKeys.cosmosApiKey, nvidiaKey)
+    val cosmosKeySource = when {
+        routingKeys.cosmosApiKey.isNotBlank() -> "Using the dedicated Cosmos key saved in Settings."
+        nvidiaKey.isNotBlank() -> "Using the main NVIDIA key saved in Settings."
+        else -> "No Cosmos or main NVIDIA key is saved. Add one in Settings."
+    }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             loadingSource = true
@@ -92,6 +97,12 @@ fun CosmosVideoStudioSheet(
             Text(
                 "Generate an MP4 from a text prompt, or select an MP4 and describe how Cosmos3 Nano should transform it. Source clips are limited to 8 MB and are uploaded to NVIDIA for processing. AURA saves returned videos to Movies/AURA.",
                 style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                cosmosKeySource,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (effectiveCosmosKey.isBlank()) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
@@ -152,9 +163,7 @@ fun CosmosVideoStudioSheet(
                     Text(if (sourceVideo == null) "Generate video" else "Edit video")
                 }
             }
-            if (effectiveCosmosKey.isBlank()) {
-                Text("Add a Cosmos-specific or main NVIDIA API key in Settings.", style = MaterialTheme.typography.bodySmall)
-            } else if (!cloudAllowed) {
+            if (effectiveCosmosKey.isNotBlank() && !cloudAllowed) {
                 Text("Cloud AI is disabled or Device-only mode is active. Enable cloud use in Settings first.", style = MaterialTheme.typography.bodySmall)
             }
             if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
