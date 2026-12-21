@@ -279,7 +279,10 @@ fun AuraExpandableSection(
             onClick = onToggle,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
@@ -289,10 +292,9 @@ fun AuraExpandableSection(
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = if (isExpanded) "◀" else "▶",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         if (isExpanded) {
@@ -305,6 +307,7 @@ fun AuraExpandableSection(
 }
 
 /** Primary button with Aura styling. */
+
 @Composable
 fun AuraButton(
     onClick: () -> Unit,
