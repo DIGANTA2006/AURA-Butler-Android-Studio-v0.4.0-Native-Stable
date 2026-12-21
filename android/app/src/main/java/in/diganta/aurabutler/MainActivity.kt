@@ -44,8 +44,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleAnalyzerIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra("aura_open_analyzer", false) == true) {
-            viewModel.selectTab(AppTab.ANALYZER)
+        when {
+            intent?.getBooleanExtra("aura_open_calls", false) == true ->
+                viewModel.selectTab(AppTab.CALL_HISTORY)
+            intent?.getBooleanExtra("aura_open_analyzer", false) == true ->
+                viewModel.selectTab(AppTab.ANALYZER)
         }
     }
 
