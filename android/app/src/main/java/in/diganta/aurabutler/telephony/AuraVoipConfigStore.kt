@@ -35,17 +35,23 @@ class AuraVoipConfigStore(context: Context) {
     @Synchronized
     fun save(config: AuraVoipConfig) {
         require(config.validate() == null) { config.validate() ?: "Invalid VoIP configuration." }
-        check(preferences.edit()
+        val saved = preferences.edit()
             .putString(KEY_URL, config.signalingUrl.trim())
             .putString(KEY_CLIENT, config.clientId.trim())
             .putString(KEY_TOKEN, config.accessToken.trim())
             .putString(KEY_LANGUAGE, config.preferredLanguage.lowercase())
-            .commit()) { "Encrypted VoIP settings could not be committed." }
+            .commit()
+        if (!saved && EncryptedPrefsRecovery.isPersistent(preferences)) {
+            throw IllegalStateException("Encrypted VoIP settings could not be committed.")
+        }
     }
 
     @Synchronized
     fun clear() {
-        check(preferences.edit().clear().commit()) { "Encrypted VoIP settings could not be cleared." }
+        val cleared = preferences.edit().clear().commit()
+        if (!cleared && EncryptedPrefsRecovery.isPersistent(preferences)) {
+            throw IllegalStateException("Encrypted VoIP settings could not be cleared.")
+        }
     }
 
     private companion object {

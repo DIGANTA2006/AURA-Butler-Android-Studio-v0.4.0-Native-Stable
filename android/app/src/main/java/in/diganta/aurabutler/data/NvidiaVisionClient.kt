@@ -25,10 +25,8 @@ object NvidiaVisionClient {
     private var modelCache: ModelCache? = null
 
     fun analyze(imageBytes: ByteArray, mimeType: String, prompt: String, settings: ButlerSettings, modelRoutingStore: ModelRoutingKeyStore? = null): String {
-        val resolvedStore = modelRoutingStore ?: ModelRoutingKeyStore(settings as? android.content.Context
-            ?: throw IllegalArgumentException("ModelRoutingKeyStore requires a Context or explicit instance"))
         val key = ModelRoutingKeyStore.resolveKey(
-            resolvedStore.cosmosApiKey,
+            modelRoutingStore?.cosmosApiKey.orEmpty(),
             settings.nvidiaApiKey
         )
         require(key.isNotBlank()) { "Add your NVIDIA API key in Settings first." }

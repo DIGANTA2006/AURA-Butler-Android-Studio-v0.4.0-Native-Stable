@@ -2,9 +2,13 @@ package `in`.diganta.aurabutler.data
 
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.nio.charset.StandardCharsets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.concurrent.thread
 
 class SafeHttpClientTest {
     @Test
@@ -74,5 +78,48 @@ class SafeHttpClientTest {
     @Test
     fun requestBodyLimitIsSixteenMiB() {
         assertEquals(16 * 1024 * 1024, SafeHttpClient.MAX_ALLOWED_REQUEST_BYTES)
+    }
+
+    @Test
+    fun postFollowsLocalHttp302Redirect() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            val serverThread = thread(isDaemon = true) {
+                runCatching {
+                    server.accept().use { socket ->
+                        socket.getInputStream().bufferedReader().use { reader ->
+                            reader.readLine()
+                            while (reader.readLine().isNotEmpty()) Unit
+                        }
+                        socket.getOutputStream().write(
+                            ("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:${server.localPort}/final\r\n" +
+                                "Content-Length: 0\r\n\r\n").toByteArray(StandardCharsets.UTF_8)
+                        )
+                        socket.getOutputStream().flush()
+                    }
+                    server.accept().use { socket ->
+                        val reader = socket.getInputStream().bufferedReader()
+                        reader.readLine()
+                        while (reader.readLine().isNotEmpty()) Unit
+                        socket.getOutputStream().write(
+                            ("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}")
+                                .toByteArray(StandardCharsets.UTF_8)
+                        )
+                        socket.getOutputStream().flush()
+                    }
+                }
+            }
+
+            val response = SafeHttpClient.postJson(
+                endpoint = "http://127.0.0.1:${server.localPort}/start",
+                body = "{}",
+                userAgent = "AURA-test",
+                connectTimeoutMs = 2_000,
+                readTimeoutMs = 2_000
+            )
+
+            assertEquals(200, response.status)
+            assertEquals("{}", response.body)
+            serverThread.join(2_000)
+        }
     }
 }

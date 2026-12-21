@@ -81,11 +81,10 @@ class EncryptedCallHistoryStore(context: Context) {
     /** Explicit user action: clears the stored history. */
     @Synchronized
     fun clear() {
-        check(EncryptedPrefsRecovery.isPersistent(preferences)) {
-            "Encrypted call history is temporarily unavailable; AURA did not claim to delete the saved history. Restore Android Keystore access and try again."
-        }
         preferences.edit().remove(KEY_RECORDS).commit().also { saved ->
-            if (!saved) throw HistoryUnavailableException("Encrypted call history could not be cleared.")
+            if (!saved && EncryptedPrefsRecovery.isPersistent(preferences)) {
+                throw HistoryUnavailableException("Encrypted call history could not be cleared.")
+            }
         }
     }
 
@@ -131,7 +130,7 @@ class EncryptedCallHistoryStore(context: Context) {
 
     private fun writeJson(value: JSONArray) {
         val saved = preferences.edit().putString(KEY_RECORDS, value.toString()).commit()
-        if (!saved) {
+        if (!saved && EncryptedPrefsRecovery.isPersistent(preferences)) {
             throw HistoryUnavailableException("Encrypted call history could not be saved.")
         }
     }
