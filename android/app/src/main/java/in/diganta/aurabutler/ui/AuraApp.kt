@@ -685,8 +685,17 @@ fun AuraApp(viewModel: ButlerViewModel) {
                     NavigationBarItem(
                         selected = state.selectedTab == tab,
                         onClick = { viewModel.selectTab(tab) },
-                        icon = { Icon(icon, contentDescription = null) },
-                        label = { Text(label) }
+                        icon = { Icon(icon, contentDescription = label) },
+                        label = {
+                            Text(
+                                label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip,
+                                fontSize = 9.sp
+                            )
+                        },
+                        alwaysShowLabel = configuration.screenWidthDp >= 440
                     )
                 }
             }
