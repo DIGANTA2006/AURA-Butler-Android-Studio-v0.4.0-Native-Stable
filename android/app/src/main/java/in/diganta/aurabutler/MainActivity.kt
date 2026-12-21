@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import `in`.diganta.aurabutler.background.WakeWordService
 import `in`.diganta.aurabutler.ui.AuraApp
@@ -20,6 +21,7 @@ import `in`.diganta.aurabutler.ui.theme.AuraTheme
 class MainActivity : ComponentActivity() {
     private val viewModel: ButlerViewModel by viewModels()
     private var receiverRegistered = false
+    private val pendingDialNumber = mutableStateOf("")
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             viewModel.refreshFromStore()
@@ -31,7 +33,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AuraTheme {
-                AuraApp(viewModel)
+                AuraApp(
+                    viewModel = viewModel,
+                    initialDialNumber = pendingDialNumber.value,
+                    onDialNumberHandled = { pendingDialNumber.value = "" }
+                )
             }
         }
         handleAnalyzerIntent(intent)
@@ -45,6 +51,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handleAnalyzerIntent(intent: Intent?) {
         when {
+            intent?.action == Intent.ACTION_DIAL -> {
+                pendingDialNumber.value = intent.data?.schemeSpecificPart.orEmpty()
+                viewModel.selectTab(AppTab.CALL_HISTORY)
+            }
             intent?.getBooleanExtra("aura_open_calls", false) == true ->
                 viewModel.selectTab(AppTab.CALL_HISTORY)
             intent?.getBooleanExtra("aura_open_analyzer", false) == true ->
