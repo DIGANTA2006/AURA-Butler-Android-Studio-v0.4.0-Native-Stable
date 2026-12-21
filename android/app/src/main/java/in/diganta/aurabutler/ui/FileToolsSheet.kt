@@ -3,8 +3,7 @@ package `in`.diganta.aurabutler.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +45,7 @@ import `in`.diganta.aurabutler.files.FileTools
 import `in`.diganta.aurabutler.files.FileToolKind
 
 /** File tools sheet: compress, resize, PDF to JPG/PNG, and images to PDF. Works offline. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
     if (!visible) return
@@ -109,22 +108,26 @@ fun FileToolsSheet(visible: Boolean, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall
             )
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                maxItemsInEachRow = 2
-            ) {
-                FileToolKind.entries.forEach { kind ->
-                    FilterChip(
-                        selected = tool == kind,
-                        onClick = {
-                            tool = kind
-                            files = emptyList() // A selection is specific to one tool's MIME type.
-                            result = emptyList()
-                        },
-                        label = { Text(kind.label) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FileToolKind.entries.chunked(2).forEach { rowKinds ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowKinds.forEach { kind ->
+                            FilterChip(
+                                selected = tool == kind,
+                                onClick = {
+                                    tool = kind
+                                    files = emptyList()
+                                    result = emptyList()
+                                },
+                                modifier = Modifier.weight(1f),
+                                label = { Text(kind.label, maxLines = 1) }
+                            )
+                        }
+                        if (rowKinds.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
 
