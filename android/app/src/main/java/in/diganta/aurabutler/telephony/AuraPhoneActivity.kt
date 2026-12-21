@@ -81,6 +81,17 @@ class AuraPhoneActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == Intent.ACTION_DIAL) {
+            startActivity(Intent(this, `in`.diganta.aurabutler.MainActivity::class.java).apply {
+                action = Intent.ACTION_DIAL
+                data = intent.data
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            })
+            finish()
+            return
+        }
         handleDialIntent(intent)
         AuraCallNotifications.createChannel(this)
         AuraCallRegistry.initializeStorage(applicationContext)
