@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import `in`.diganta.aurabutler.data.ApiKeyChecker
 import `in`.diganta.aurabutler.image.NvidiaImageClient
+import `in`.diganta.aurabutler.image.NvidiaCosmosVideoClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -237,8 +238,13 @@ internal fun ModelRoutingKeysCard(
                     label = { Text("Nemotron Page Elements endpoint URL") },
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text(
+                    "Test Cosmos performs one real 256p, 25-frame video request and discards the MP4. This confirms Cosmos inference access rather than the general NVIDIA catalogue; it may use NVIDIA model quota.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 NvidiaModelKeyRow(
-                    label = "Cosmos 3 Nano / Reasoner key (Video)",
+                    label = "Cosmos 3 Nano key (Video)",
                     key = cosmosKey,
                     onKeyChange = onCosmosKeyChange,
                     fallbackHint = fallbackHint,
@@ -250,10 +256,16 @@ internal fun ModelRoutingKeysCard(
                         testingCosmos = true
                         cosmosCheckStatus = "Checking Cosmos key..."
                         scope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, cosmosKey, "")
+                            val message = withContext(Dispatchers.IO) {
+                                runCatching { NvidiaCosmosVideoClient.testAccess(cosmosKey) }
+                                    .fold(
+                                        onSuccess = { it },
+                                        onFailure = { error ->
+                                            error.message ?: "Cosmos video inference check failed."
+                                        }
+                                    )
                             }
-                            cosmosCheckStatus = res.message
+                            cosmosCheckStatus = message
                             testingCosmos = false
                         }
                     }
