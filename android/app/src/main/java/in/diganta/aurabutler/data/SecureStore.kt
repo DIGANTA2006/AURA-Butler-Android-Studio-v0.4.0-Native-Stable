@@ -763,7 +763,8 @@ class SecureStore(context: Context) {
         when (preferences.getString(KEY_GEMINI_MODEL, "").orEmpty().trim()) {
             "gemini-2.5-pro",
             "gemini-3.1-pro-preview",
-            "gemini-3.5-flash" ->
+            "gemini-3.5-flash",
+            "gemini-3.6-flash" ->
                 editor.putString(KEY_GEMINI_MODEL, GeminiAiProvider.MODEL_QUALITY)
 
             "gemini-2.0-flash",
