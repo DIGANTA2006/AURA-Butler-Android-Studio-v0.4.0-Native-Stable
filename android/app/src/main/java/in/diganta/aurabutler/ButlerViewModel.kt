@@ -1458,7 +1458,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveSettings(settings: ButlerSettings) {
-        val normalized = settings.copy(
+        val normalized = try {
+            settings.copy(
             preferredName = settings.preferredName.trim().ifBlank { "Diganta" },
             formOfAddress = settings.formOfAddress.trim().ifBlank { "Diganta" },
             homeCity = settings.homeCity.trim().ifBlank { "Kadra, Chandrakona Road" },
@@ -1509,7 +1510,15 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             responseStyle = ButlerSystemPrompt.normalizeStyle(settings.responseStyle),
             notificationRetentionDays = settings.notificationRetentionDays.coerceIn(1, 30),
             butlerBanterLevel = settings.butlerBanterLevel.coerceIn(0, 2)
-        )
+            )
+        } catch (error: `in`.diganta.aurabutler.runtime.EndpointValidationException) {
+            _uiState.update {
+                it.copy(
+                    transientMessage = "Settings were not saved. ${error.message ?: "The configured HTTPS endpoint is not allowed."} Check the text and vision endpoint URLs."
+                )
+            }
+            return
+        }
         store.saveSettingsBlocking(normalized)
         val imageStorePersistent = `in`.diganta.aurabutler.image.ImageSettings(getApplication()).isPersistentStorageAvailable
         val modelKeyStorePersistent = modelRoutingKeys.isPersistentStorageAvailable
