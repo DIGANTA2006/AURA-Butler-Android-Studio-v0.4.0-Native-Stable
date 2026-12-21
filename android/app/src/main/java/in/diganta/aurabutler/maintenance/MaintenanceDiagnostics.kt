@@ -251,10 +251,10 @@ object MaintenanceDiagnostics {
             test("Groq chat") { GroqAiProvider().answer(prompt, conversation) }
         } else results += "SKIPPED | Groq chat | Not configured or public-provider consent is off."
 
-        if (NvidiaRules.isTaskApiReady(settings)) {
-            val modelRoutingStore = ModelRoutingKeyStore(context.applicationContext)
+        val modelRoutingStore = ModelRoutingKeyStore(context.applicationContext)
+        if (NvidiaAiProvider.isChatReady(modelRoutingStore, settings)) {
             test("NVIDIA Nemotron chat") { NvidiaAiProvider(modelRoutingStore).answer(prompt, conversation) }
-        } else results += "SKIPPED | NVIDIA chat | Main NVIDIA key is blank, cloud AI is disabled, or Device-only mode is active."
+        } else results += "SKIPPED | NVIDIA chat | No Nemotron or NVIDIA master key is configured, Nemotron is not selected, cloud AI is disabled, or Device-only mode is active."
 
         results.joinToString("\n")
     }
