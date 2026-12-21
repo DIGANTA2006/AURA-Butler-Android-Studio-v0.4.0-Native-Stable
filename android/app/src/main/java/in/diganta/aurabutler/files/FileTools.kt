@@ -73,7 +73,7 @@ object FileTools {
                     return Report(emptyList(), listOf("Target size must be between 10 KB and 50 MB."))
                 }
                 request.uris.forEach { uri ->
-                    attempt(problems, labelOf(uri)) { outputs += compressOne(context, uri, request.targetBytes) }
+                    attempt(problems, labelOf(context, uri)) { outputs += compressOne(context, uri, request.targetBytes) }
                 }
             }
             is Request.Resize -> {
@@ -81,11 +81,11 @@ object FileTools {
                     return Report(emptyList(), listOf("Size must be between 10 and 100 percent."))
                 }
                 request.uris.forEach { uri ->
-                    attempt(problems, labelOf(uri)) { outputs += resizeOne(context, uri, request.percent) }
+                    attempt(problems, labelOf(context, uri)) { outputs += resizeOne(context, uri, request.percent) }
                 }
             }
             is Request.PdfToImages -> request.uris.forEach { uri ->
-                attempt(problems, labelOf(uri)) { outputs += pdfToImages(context, uri, request.png, problems) }
+                attempt(problems, labelOf(context, uri)) { outputs += pdfToImages(context, uri, request.png, problems) }
             }
             is Request.ImagesToPdf -> {
                 if (request.uris.isNotEmpty()) {
@@ -108,9 +108,21 @@ object FileTools {
         }
     }
 
-    private fun labelOf(uri: Uri): String = uri.lastPathSegment
-        ?.takeIf { segment -> segment.isNotBlank() && !segment.all(Char::isDigit) }
-        ?: "Selected file"
+    private fun labelOf(context: Context, uri: Uri): String =
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0)?.takeIf(String::isNotBlank) else null
+            }
+        }.getOrNull()
+            ?: uri.lastPathSegment
+                ?.takeIf { segment -> segment.isNotBlank() && !segment.all(Char::isDigit) }
+            ?: "Selected file"
 
     private fun compressOne(context: Context, uri: Uri, targetBytes: Long): Output {
         val source = flattenOnWhite(decodeOriented(context, uri, MAX_SIDE_PX))
