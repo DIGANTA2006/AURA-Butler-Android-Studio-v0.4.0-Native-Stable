@@ -16,6 +16,8 @@ object NvidiaCosmosVideoClient {
     private const val ENDPOINT = `in`.diganta.aurabutler.data.ProviderEndpoints.NVIDIA_COSMOS3_NANO
     private const val USER_AGENT = "AURA-Butler-Android/0.21.0"
     private const val MAX_RESPONSE_BYTES = SafeHttpClient.MAX_ALLOWED_RESPONSE_BYTES
+    // Base64 expands source MP4 bytes; keep the upload within the shared HTTP request cap.
+    private const val MAX_INPUT_VIDEO_BYTES = 8 * 1024 * 1024
     internal const val READ_TIMEOUT_MS = 300_000
 
     suspend fun generateAndSave(
@@ -29,14 +31,17 @@ object NvidiaCosmosVideoClient {
         val cleanPrompt = prompt.trim()
         require(cleanPrompt.length in 8..2_000) { "Describe the video in 8 to 2,000 characters." }
         if (inputVideoBytes != null) {
-            throw IOException(
-                "The published Cosmos3 Nano request schema supports text-to-video but does not document " +
-                    "source-MP4 video-to-video input. AURA will not send an unsupported request field."
-            )
+            require(inputVideoBytes.isNotEmpty() && inputVideoBytes.size <= MAX_INPUT_VIDEO_BYTES) {
+                "Choose an MP4 video no larger than 8 MB. Trim or compress longer clips first."
+            }
+            require(Mp4ContainerValidator.isValidMp4(inputVideoBytes)) {
+                "The selected file is not a valid MP4 container. Choose or export a real .mp4 video."
+            }
         }
 
+        val isVideoEdit = inputVideoBytes != null
         val body = JSONObject()
-            .put("model_mode", "text2video")
+            .put("model_mode", if (isVideoEdit) "video2video" else "text2video")
             .put("prompt", cleanPrompt)
             .put("num_inference_steps", 35)
             .put("guidance_scale", 6)
@@ -44,6 +49,9 @@ object NvidiaCosmosVideoClient {
             .put("fps", 24)
             .put("resolution", "480_16_9")
             .put("num_frames", 121)
+        inputVideoBytes?.let { bytes ->
+            body.put("input_reference", "data:video/mp4;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}")
+        }
         val response = SafeHttpClient.postJsonFollowingTrustedRedirectsCancellable(
             endpoint = ENDPOINT,
             body = body.toString(),
@@ -66,7 +74,7 @@ object NvidiaCosmosVideoClient {
             throw IOException(
                 when (response.status) {
                     401, 403 -> "NVIDIA Cosmos rejected the saved API key."
-                    404 -> "NVIDIA Cosmos3 Nano is not enabled for this API account/key or the model endpoint is not provisioned. Confirm Cosmos access in NVIDIA Build; the /v1/models catalogue alone does not grant inference access."
+                    404 -> "NVIDIA Cosmos3 Nano may not be provisioned for this API account/key. Confirm Public API Endpoint access in NVIDIA Build; a working /v1/models catalogue does not guarantee access to this model endpoint."
                     408, 504 -> "NVIDIA Cosmos video generation timed out. Try a shorter prompt."
                     413 -> "Cosmos rejected the source video or request size. Trim or compress the MP4 and try again."
                     422 -> detail.ifBlank { "Cosmos rejected the prompt or generation settings." }.take(260)
