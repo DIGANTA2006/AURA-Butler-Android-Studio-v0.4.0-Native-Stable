@@ -98,7 +98,7 @@ class SafeHttpClientTest {
 
     @Test
     fun postFollowsLocalHttp302Redirect() {
-        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             val serverThread = thread(isDaemon = true) {
                 runCatching {
                     server.accept().use { socket ->
