@@ -69,7 +69,7 @@ object NvidiaCosmosVideoClient {
         inferenceSteps: Int,
         guidanceScale: Int,
         fps: Int
-    ): JSONObject {
+    ): Map<String, Any> {
         val keyPrompt = prompt.trim()
         require(keyPrompt.length in 8..2_000) { "Describe the video in 8 to 2,000 characters." }
         require(resolution in setOf("256_16_9", "480_16_9")) {
@@ -91,27 +91,28 @@ object NvidiaCosmosVideoClient {
         }
 
         val isVideoEdit = inputVideoBytes != null
-        val body = JSONObject()
-            .put("model_mode", if (isVideoEdit) "video2video" else "text2video")
-            .put("prompt", keyPrompt)
-            .put("num_inference_steps", inferenceSteps)
-            .put("guidance_scale", guidanceScale)
-            .put("flow_shift", 3)
-            .put("fps", fps)
-            .put("resolution", resolution)
-            .put("num_frames", numFrames)
+        val body = linkedMapOf<String, Any>(
+            "model_mode" to if (isVideoEdit) "video2video" else "text2video",
+            "prompt" to keyPrompt,
+            "num_inference_steps" to inferenceSteps,
+            "guidance_scale" to guidanceScale,
+            "flow_shift" to 3,
+            "fps" to fps,
+            "resolution" to resolution,
+            "num_frames" to numFrames
+        )
         inputVideoBytes?.let { bytes ->
-            body.put("input_reference", "data:video/mp4;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP))
+            body["input_reference"] = "data:video/mp4;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
         }
         return body
     }
 
-    private suspend fun generateVideoBytes(apiKey: String, body: JSONObject): ByteArray {
+    private suspend fun generateVideoBytes(apiKey: String, body: Map<String, Any>): ByteArray {
         val key = apiKey.trim()
         require(key.isNotBlank()) { "Add a Cosmos-specific or main NVIDIA API key in Settings first." }
         val response = SafeHttpClient.postJsonFollowingTrustedRedirectsCancellable(
             endpoint = ENDPOINT,
-            body = body.toString(),
+            body = JSONObject(body).toString(),
             bearerToken = key,
             userAgent = USER_AGENT,
             connectTimeoutMs = 15_000,

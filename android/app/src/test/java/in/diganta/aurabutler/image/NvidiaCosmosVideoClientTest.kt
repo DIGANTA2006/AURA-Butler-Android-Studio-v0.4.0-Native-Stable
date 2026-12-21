@@ -4,12 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], manifest = Config.NONE)
 class NvidiaCosmosVideoClientTest {
     @Test
     fun buildsTheDocumentedTextToVideoRequest() {
@@ -23,13 +18,13 @@ class NvidiaCosmosVideoClientTest {
             fps = 1
         )
 
-        assertEquals("text2video", body.getString("model_mode"))
-        assertEquals("256_16_9", body.getString("resolution"))
-        assertEquals(25, body.getInt("num_frames"))
-        assertEquals(1, body.getInt("num_inference_steps"))
-        assertEquals(1, body.getInt("guidance_scale"))
-        assertEquals(1, body.getInt("fps"))
-        assertFalse(body.has("input_reference"))
+        assertEquals("text2video", body["model_mode"])
+        assertEquals("256_16_9", body["resolution"])
+        assertEquals(25, body["num_frames"])
+        assertEquals(1, body["num_inference_steps"])
+        assertEquals(1, body["guidance_scale"])
+        assertEquals(1, body["fps"])
+        assertFalse("input_reference" in body)
     }
 
     @Test

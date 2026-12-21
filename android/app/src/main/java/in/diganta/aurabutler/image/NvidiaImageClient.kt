@@ -15,10 +15,10 @@ object NvidiaImageClient {
     fun generate(apiKey: String, request: ImageRequest): ByteArray {
         val key = apiKey.trim()
         require(key.isNotBlank()) { "Add your NVIDIA API key in Settings first." }
-        val body = buildRequestBody(request)
+        val body = JSONObject(buildRequestBody(request)).toString()
         val response = SafeHttpClient.postJsonFollowingTrustedRedirects(
             endpoint = ENDPOINT,
-            body = body.toString(),
+            body = body,
             bearerToken = key,
             userAgent = USER_AGENT,
             connectTimeoutMs = 15_000,
@@ -59,16 +59,17 @@ object NvidiaImageClient {
      * Builds only fields supported by NVIDIA's published FLUX.2 Klein 4B schema.
      * In particular, the hosted endpoint does not accept a seed field.
      */
-    internal fun buildRequestBody(request: ImageRequest): JSONObject {
+    internal fun buildRequestBody(request: ImageRequest): Map<String, Any> {
         val (width, height) = nearestSupportedDimensions(request.width, request.height)
         val prompt = request.prompt.trim().take(10_000)
         require(prompt.isNotBlank()) { "Describe the image before generating it." }
-        return JSONObject()
-            .put("prompt", prompt)
-            .put("width", width)
-            .put("height", height)
-            .put("samples", 1)
-            .put("steps", request.steps.coerceIn(1, STEPS))
+        return linkedMapOf(
+            "prompt" to prompt,
+            "width" to width,
+            "height" to height,
+            "samples" to 1,
+            "steps" to request.steps.coerceIn(1, STEPS)
+        )
     }
 
     /**
