@@ -202,10 +202,12 @@ class TemporalMemoryStore(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    private fun hasEncryptedRows(): Boolean = readableDatabase.rawQuery(
-        "SELECT 1 FROM fact_versions LIMIT 1",
-        null
-    ).use { it.moveToFirst() }
+    private fun hasEncryptedRows(): Boolean =
+        readableDatabase.rawQuery(
+            "SELECT 1 FROM fact_versions " +
+                "WHERE label_cipher LIKE 'v1:%' OR value_cipher LIKE 'v1:%' LIMIT 1",
+            null
+        ).use { it.moveToFirst() }
 
     private fun recordLocked(
         item: MemoryItem,

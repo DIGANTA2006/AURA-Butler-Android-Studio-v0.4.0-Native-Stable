@@ -314,7 +314,13 @@ object SafeHttpClient {
                 }
 
                 val status = connection.responseCode
-                if (status == HttpURLConnection.HTTP_SEE_OTHER) {
+                if (status in setOf(
+                        HttpURLConnection.HTTP_MOVED_PERM,
+                        HttpURLConnection.HTTP_MOVED_TEMP,
+                        HttpURLConnection.HTTP_SEE_OTHER,
+                        307,
+                        308
+                    )) {
                     val location = connection.getHeaderField("Location")
                         ?.trim()
                         ?.takeIf(String::isNotBlank)
@@ -342,10 +348,11 @@ object SafeHttpClient {
                     validateTrustedRedirect(
                         originalHost = originalHost,
                         originalIsModal = originalIsModal,
+                        originalIsLocalHttp = originalIsLocalHttp,
                         target = next
                     )
                     current = next.toString()
-                    method = "GET"
+                    method = if (status in setOf(307, 308)) method else "GET"
                     redirects += 1
                     continue
                 }
@@ -366,18 +373,21 @@ object SafeHttpClient {
     private fun validateTrustedRedirect(
         originalHost: String,
         originalIsModal: Boolean,
+        originalIsLocalHttp: Boolean,
         target: URI
     ) {
         val scheme = target.scheme?.lowercase().orEmpty()
         val host = target.host?.lowercase().orEmpty()
-        require(scheme == "https") { "AURA blocked an unencrypted cloud redirect." }
         require(host.isNotBlank()) { "AURA blocked a redirect without a host." }
+        require(target.userInfo.isNullOrBlank()) { "AURA blocked credentials in a redirect URL." }
+        require(host == originalHost) { "AURA blocked an unexpected cross-domain redirect." }
+        if (originalIsLocalHttp) {
+            require(scheme == "http") { "AURA blocked a private HTTP redirect that changed scheme." }
+            return
+        }
+        require(scheme == "https") { "AURA blocked an unencrypted cloud redirect." }
         require(target.port == -1 || target.port == 443) {
             "AURA blocked a redirect to a non-standard HTTPS port."
-        }
-        require(target.userInfo.isNullOrBlank()) { "AURA blocked credentials in a redirect URL." }
-        require(host == originalHost) {
-            "AURA blocked an unexpected cross-domain cloud redirect."
         }
     }
 
