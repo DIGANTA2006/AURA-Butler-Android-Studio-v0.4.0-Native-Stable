@@ -25,7 +25,7 @@ import kotlinx.coroutines.withTimeout
  * ADR-014: In DEVICE_ONLY mode, no network calls are made and no budget is consumed.
  * Token-aware streaming replaces fixed character caps.
  *
- * NVIDIA-only configuration: Nemotron 3 Ultra powers all features.
+ * NVIDIA, Gemini, Groq and private OpenAI-compatible providers are dispatched by policy.
  */
 class HybridAiProvider(
     private val local: AiProvider = OpenAiCompatibleProvider(),
@@ -73,7 +73,7 @@ class HybridAiProvider(
         }
     }
 
-    /** Routes only explicit, supported language-pair translations to Riva; all other prompts stay on Nemotron. */
+    /** Routes only explicit, supported language-pair translations to Riva; other prompts use the selected AI provider. */
     private suspend fun tryNvidiaTranslation(message: String, context: ConversationContext): String? {
         return try {
             nvidiaTranslation.translateIfRequested(
