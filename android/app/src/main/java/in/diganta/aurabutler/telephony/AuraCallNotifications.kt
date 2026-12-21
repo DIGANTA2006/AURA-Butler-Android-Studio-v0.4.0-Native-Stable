@@ -101,9 +101,10 @@ internal object AuraCallNotifications {
                 }
             )
         }
-        val activityIntent = Intent(context, AuraPhoneActivity::class.java).apply {
+        val activityIntent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             data = Uri.parse("aura://voip-report/${record.id}")
+            putExtra("aura_open_calls", true)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val contentIntent = PendingIntent.getActivity(
