@@ -70,6 +70,15 @@ fun ImageStudioSheet(
     val scope = rememberCoroutineScope()
     val settings = remember { ImageSettings(context) }
     val routingKeys = remember { `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context) }
+    val effectiveFluxKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(
+        routingKeys.fluxApiKey,
+        nvidiaKey
+    )
+    val fluxKeySource = when {
+        routingKeys.fluxApiKey.isNotBlank() -> "Dedicated FLUX key saved in Settings"
+        nvidiaKey.isNotBlank() -> "Using the main NVIDIA key from Settings"
+        else -> "No FLUX or main NVIDIA key saved"
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var mode by remember { mutableStateOf(ImageStudioMode.GENERATE) }
@@ -136,6 +145,12 @@ fun ImageStudioSheet(
                 Text(
                     "Auto uses the saved NVIDIA key for FLUX.2 Klein text-to-image, then falls back to OpenAI or Free.",
                     style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    "FLUX key status: $fluxKeySource",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (effectiveFluxKey.isBlank()) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Text(
@@ -328,16 +343,15 @@ fun ImageStudioSheet(
                             withContext(Dispatchers.IO) {
                                 if (mode == ImageStudioMode.GENERATE) {
                                     // Use routingKeys for FLUX key resolution (single source of truth)
-                                    val fluxKey = `in`.diganta.aurabutler.data.ModelRoutingKeyStore.resolveKey(routingKeys.fluxApiKey, nvidiaKey)
                                     ImageGenerator.generate(
                                         context = context,
                                         settings = settings,
-                                        nvidiaKey = fluxKey,
+                                        nvidiaKey = effectiveFluxKey,
                                         request = ImageRequest(
                                             prompt = prompt.trim(),
                                             width = aspect.width,
                                             height = aspect.height,
-                                            steps = 2,
+                                            steps = 4,
                                             seed = null
                                         ),
                                         choice = provider

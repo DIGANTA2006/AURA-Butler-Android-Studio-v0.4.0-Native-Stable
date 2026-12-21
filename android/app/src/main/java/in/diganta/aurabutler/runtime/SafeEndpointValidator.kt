@@ -28,7 +28,11 @@ class SafeEndpointValidator(
         "climate.api.nvidia.com",
         "generativelanguage.googleapis.com",
         "api.openai.com",
-        "gnews.io"
+        "gnews.io",
+        // Exact AURA-owned Modal deployments listed in endpoint-manifest.json.
+        "diganta2006--aura-dual-model-server-qwentext-web.modal.run",
+        "diganta2006--aura-dual-model-server-gemmavision-web.modal.run",
+        "diganta2006--aura-dual-model-server-researchgateway-web.modal.run"
     ),
     private val allowedRedirectPorts: Set<Int> = setOf(443),
     private val requireHttps: Boolean = true,
@@ -302,7 +306,10 @@ class SafeEndpointValidator(
         }
 
         private fun isAllowedCloudHostStatic(host: String): Boolean {
-            return host == "api.groq.com" || host == "integrate.api.nvidia.com" || host == "ai.api.nvidia.com" || host == "climate.api.nvidia.com" || host == "generativelanguage.googleapis.com" || host == "api.openai.com" || host == "gnews.io"
+            return host == "api.groq.com" || host == "integrate.api.nvidia.com" || host == "ai.api.nvidia.com" || host == "climate.api.nvidia.com" || host == "generativelanguage.googleapis.com" || host == "api.openai.com" || host == "gnews.io" ||
+                host == "diganta2006--aura-dual-model-server-qwentext-web.modal.run" ||
+                host == "diganta2006--aura-dual-model-server-gemmavision-web.modal.run" ||
+                host == "diganta2006--aura-dual-model-server-researchgateway-web.modal.run"
         }
     }
 }

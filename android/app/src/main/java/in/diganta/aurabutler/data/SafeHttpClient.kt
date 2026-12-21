@@ -251,7 +251,7 @@ object SafeHttpClient {
         require(readTimeoutMs in 1..MAX_TIMEOUT_MS) {
             "AURA requires a positive, bounded HTTP read timeout."
         }
-        require(maxResponseBytes in 1..MAX_ALLOWED_RESPONSE_BYTES) {
+        require(maxResponseBytes in 1..MAX_ALLOWED_MEDIA_RESPONSE_BYTES) {
             "AURA requires a bounded HTTP response size."
         }
 
@@ -402,7 +402,7 @@ object SafeHttpClient {
         isCancelled: () -> Boolean
     ): String {
         if (stream == null) return ""
-        require(maxBytes in 1..MAX_ALLOWED_RESPONSE_BYTES)
+        require(maxBytes in 1..MAX_ALLOWED_MEDIA_RESPONSE_BYTES)
         stream.use { input ->
             val output = ByteArrayOutputStream(minOf(maxBytes, 32 * 1024))
             val buffer = ByteArray(8 * 1024)
@@ -425,6 +425,9 @@ object SafeHttpClient {
 
     const val DEFAULT_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     const val MAX_ALLOWED_RESPONSE_BYTES = 8 * 1024 * 1024
+    // Video APIs return base64-encoded MP4 inside JSON. Keep the larger cap scoped
+    // to callers that explicitly opt into media-sized responses.
+    const val MAX_ALLOWED_MEDIA_RESPONSE_BYTES = 32 * 1024 * 1024
     const val MAX_ALLOWED_REQUEST_BYTES = 16 * 1024 * 1024
     private const val MAX_TIMEOUT_MS = 5 * 60 * 1_000
 }

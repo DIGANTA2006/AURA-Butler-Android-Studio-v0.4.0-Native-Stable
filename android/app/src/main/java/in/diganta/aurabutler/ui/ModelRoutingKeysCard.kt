@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import `in`.diganta.aurabutler.data.ApiKeyChecker
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
+import `in`.diganta.aurabutler.image.NvidiaImageClient
+import `in`.diganta.aurabutler.image.NvidiaCosmosVideoClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,7 +38,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun ModelRoutingKeysCard(
-    hasNvidiaMasterKey: Boolean,
+    masterNvidiaKey: String,
     qwenEditKey: String,
     onQwenEditKeyChange: (String) -> Unit,
     qwenEditUrl: String,
@@ -80,7 +83,7 @@ internal fun ModelRoutingKeysCard(
     var testingFourCastNet by remember { mutableStateOf(false) }
     var fourCastNetCheckStatus by remember { mutableStateOf("") }
 
-    val fallbackHint = if (hasNvidiaMasterKey) {
+    val fallbackHint = if (masterNvidiaKey.isNotBlank()) {
         "Optional — leave blank to reuse your main NVIDIA API key."
     } else {
         "Paste an nvapi- key here or in the main NVIDIA API key field above."
@@ -155,9 +158,15 @@ internal fun ModelRoutingKeysCard(
             }
 
             if (showAdvancedOverrides) {
+                Text(
+                    "Test FLUX sends one real 768px image-generation request to NVIDIA and discards the result. This confirms inference access, not just catalogue access, and may use your NVIDIA model quota.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 NvidiaModelKeyRow(
                     label = "FLUX.2 Klein 4B key (Image creation)",
                     key = fluxKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onFluxKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingFlux,
@@ -168,10 +177,20 @@ internal fun ModelRoutingKeysCard(
                         testingFlux = true
                         fluxCheckStatus = "Checking FLUX.2 key..."
                         scope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, fluxKey, "")
+                            val message = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    NvidiaImageClient.testAccess(
+                                        ModelRoutingKeyStore.resolveKey(fluxKey, masterNvidiaKey)
+                                    )
+                                }
+                                    .fold(
+                                        onSuccess = { it },
+                                        onFailure = { error ->
+                                            error.message ?: "FLUX inference check failed."
+                                        }
+                                    )
                             }
-                            fluxCheckStatus = res.message
+                            fluxCheckStatus = message
                             testingFlux = false
                         }
                     }
@@ -179,6 +198,7 @@ internal fun ModelRoutingKeysCard(
                 NvidiaModelKeyRow(
                     label = "Riva Translate 4B key (Translation)",
                     key = rivaKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onRivaKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingRiva,
@@ -190,7 +210,11 @@ internal fun ModelRoutingKeysCard(
                         rivaCheckStatus = "Checking Riva Translate key..."
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, rivaKey, "")
+                                ApiKeyChecker.check(
+                                    ApiKeyChecker.Service.NVIDIA,
+                                    ModelRoutingKeyStore.resolveKey(rivaKey, masterNvidiaKey),
+                                    ""
+                                )
                             }
                             rivaCheckStatus = res.message
                             testingRiva = false
@@ -200,6 +224,7 @@ internal fun ModelRoutingKeysCard(
                 NvidiaModelKeyRow(
                     label = "Nemotron Page Elements v3 key (Documents)",
                     key = pageElementsKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onPageElementsKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingPageElements,
@@ -211,7 +236,11 @@ internal fun ModelRoutingKeysCard(
                         pageElementsCheckStatus = "Checking Page Elements key..."
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, pageElementsKey, "")
+                                ApiKeyChecker.check(
+                                    ApiKeyChecker.Service.NVIDIA,
+                                    ModelRoutingKeyStore.resolveKey(pageElementsKey, masterNvidiaKey),
+                                    ""
+                                )
                             }
                             pageElementsCheckStatus = res.message
                             testingPageElements = false
@@ -225,9 +254,15 @@ internal fun ModelRoutingKeysCard(
                     label = { Text("Nemotron Page Elements endpoint URL") },
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text(
+                    "Test Cosmos performs one real 256p, 25-frame video request and discards the MP4. This confirms Cosmos inference access rather than the general NVIDIA catalogue; it may use NVIDIA model quota.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 NvidiaModelKeyRow(
-                    label = "Cosmos 3 Nano / Reasoner key (Video)",
+                    label = "Cosmos 3 Nano key (Video)",
                     key = cosmosKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onCosmosKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingCosmos,
@@ -238,10 +273,20 @@ internal fun ModelRoutingKeysCard(
                         testingCosmos = true
                         cosmosCheckStatus = "Checking Cosmos key..."
                         scope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, cosmosKey, "")
+                            val message = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    NvidiaCosmosVideoClient.testAccess(
+                                        ModelRoutingKeyStore.resolveKey(cosmosKey, masterNvidiaKey)
+                                    )
+                                }
+                                    .fold(
+                                        onSuccess = { it },
+                                        onFailure = { error ->
+                                            error.message ?: "Cosmos video inference check failed."
+                                        }
+                                    )
                             }
-                            cosmosCheckStatus = res.message
+                            cosmosCheckStatus = message
                             testingCosmos = false
                         }
                     }
@@ -249,6 +294,7 @@ internal fun ModelRoutingKeysCard(
                 NvidiaModelKeyRow(
                     label = "Nemotron 3 Ultra key (Chat)",
                     key = nemotronKey,
+                    masterNvidiaKey = masterNvidiaKey,
                     onKeyChange = onNemotronKeyChange,
                     fallbackHint = fallbackHint,
                     testing = testingNemotron,
@@ -260,7 +306,11 @@ internal fun ModelRoutingKeysCard(
                         nemotronCheckStatus = "Checking Nemotron key..."
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, nemotronKey, "")
+                                ApiKeyChecker.check(
+                                    ApiKeyChecker.Service.NVIDIA,
+                                    ModelRoutingKeyStore.resolveKey(nemotronKey, masterNvidiaKey),
+                                    ""
+                                )
                             }
                             nemotronCheckStatus = res.message
                             testingNemotron = false
@@ -355,6 +405,7 @@ internal fun ModelRoutingKeysCard(
 private fun NvidiaModelKeyRow(
     label: String,
     key: String,
+    masterNvidiaKey: String,
     onKeyChange: (String) -> Unit,
     fallbackHint: String,
     testing: Boolean,
@@ -363,6 +414,7 @@ private fun NvidiaModelKeyRow(
     onCheckStatusChange: (String) -> Unit,
     onTestClick: () -> Unit
 ) {
+    val resolvedKey = ModelRoutingKeyStore.resolveKey(key, masterNvidiaKey)
     Column(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = key,
@@ -375,7 +427,7 @@ private fun NvidiaModelKeyRow(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                enabled = !testing && key.isNotBlank(),
+                enabled = !testing && resolvedKey.isNotBlank(),
                 onClick = onTestClick
             ) {
                 Text(if (testing) "Checking..." else "Test")

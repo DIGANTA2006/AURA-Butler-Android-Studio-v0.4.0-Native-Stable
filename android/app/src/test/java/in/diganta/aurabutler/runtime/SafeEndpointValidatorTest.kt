@@ -56,6 +56,28 @@ class SafeEndpointValidatorTest {
         )
     }
 
+    @Test fun allowsOnlyTheThreePinnedAuraModalInferenceHosts() {
+        assertEquals(
+            "https://diganta2006--aura-dual-model-server-qwentext-web.modal.run/v1/chat/completions",
+            SafeEndpointValidator.normalizeOpenAiEndpoint(
+                "https://diganta2006--aura-dual-model-server-qwentext-web.modal.run/v1"
+            )
+        )
+        assertEquals(
+            "https://diganta2006--aura-dual-model-server-gemmavision-web.modal.run/v1/chat/completions",
+            SafeEndpointValidator.normalizeOpenAiEndpoint(
+                "https://diganta2006--aura-dual-model-server-gemmavision-web.modal.run/v1"
+            )
+        )
+        assertTrue(
+            runCatching {
+                SafeEndpointValidator.normalizeOpenAiEndpoint(
+                    "https://attacker.modal.run/v1"
+                )
+            }.exceptionOrNull() is IllegalArgumentException
+        )
+    }
+
     @Test fun stillRejectsUnlistedCloudHosts() {
         val error = runCatching {
             SafeEndpointValidator.normalizeOpenAiEndpoint("https://untrusted.example.net/v1")
