@@ -15,7 +15,8 @@ import java.io.IOException
 object NvidiaCosmosVideoClient {
     private const val ENDPOINT = `in`.diganta.aurabutler.data.ProviderEndpoints.NVIDIA_COSMOS3_NANO
     private const val USER_AGENT = "AURA-Butler-Android/0.21.0"
-    private const val MAX_RESPONSE_BYTES = SafeHttpClient.MAX_ALLOWED_RESPONSE_BYTES
+    // Cosmos returns base64 MP4 inside JSON; its response is larger than normal chat JSON.
+    private const val MAX_RESPONSE_BYTES = SafeHttpClient.MAX_ALLOWED_MEDIA_RESPONSE_BYTES
     // Base64 expands source MP4 bytes; keep the upload within the shared HTTP request cap.
     private const val MAX_INPUT_VIDEO_BYTES = 8 * 1024 * 1024
     internal const val READ_TIMEOUT_MS = 300_000
