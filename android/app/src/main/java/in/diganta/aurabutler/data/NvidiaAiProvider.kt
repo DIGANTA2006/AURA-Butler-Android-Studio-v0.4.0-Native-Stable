@@ -289,11 +289,12 @@ class NvidiaAiProvider(
 
     companion object {
         fun isChatReady(modelRoutingStore: ModelRoutingKeyStore?, settings: ButlerSettings): Boolean {
-            val nemotronKey = modelRoutingStore?.nemotronApiKey?.trim().orEmpty() ?: ""
+            val modelKey = modelRoutingStore?.nemotronApiKey?.trim().orEmpty()
             val masterKey = settings.nvidiaApiKey.trim()
-            return NvidiaRules.isTaskApiReady(settings) &&
+            return settings.aiEnabled &&
+                settings.operatingMode != `in`.diganta.aurabutler.runtime.OperatingMode.DEVICE_ONLY &&
                 settings.aiProvider.trim().lowercase() in setOf("", "automatic", "nvidia") &&
-                (nemotronKey.isNotBlank() || masterKey.isNotBlank())
+                (modelKey.isNotBlank() || masterKey.isNotBlank())
         }
 
         const val MODEL_FAST = NvidiaRules.CHAT_MODEL
