@@ -15,19 +15,7 @@ object NvidiaImageClient {
     fun generate(apiKey: String, request: ImageRequest): ByteArray {
         val key = apiKey.trim()
         require(key.isNotBlank()) { "Add your NVIDIA API key in Settings first." }
-        val (width, height) = nearestSupportedDimensions(request.width, request.height)
-        val seed = ((request.seed ?: (System.currentTimeMillis() % Int.MAX_VALUE)).coerceAtLeast(0L) % Int.MAX_VALUE).toInt()
-        // `mode` and `cfg_scale` are optional in the published FLUX.2 Klein
-        // contract. Omit them: the live endpoint has returned 422 for both
-        // explicit fields on some deployments (extra_forbidden for mode and
-        // a cfg_scale minimum validation mismatch).
-        val body = JSONObject()
-            .put("prompt", request.prompt.trim().take(10_000))
-            .put("width", width)
-            .put("height", height)
-            .put("samples", 1)
-            .put("seed", seed)
-            .put("steps", request.steps.coerceIn(1, STEPS))
+        val body = buildRequestBody(request)
         val response = SafeHttpClient.postJsonFollowingTrustedRedirects(
             endpoint = ENDPOINT,
             body = body.toString(),
@@ -65,6 +53,41 @@ object NvidiaImageClient {
         } catch (_: IllegalArgumentException) {
             throw IOException("NVIDIA FLUX returned an invalid image payload.")
         }
+    }
+
+    /**
+     * Builds only fields supported by NVIDIA's published FLUX.2 Klein 4B schema.
+     * In particular, the hosted endpoint does not accept a seed field.
+     */
+    internal fun buildRequestBody(request: ImageRequest): JSONObject {
+        val (width, height) = nearestSupportedDimensions(request.width, request.height)
+        val prompt = request.prompt.trim().take(10_000)
+        require(prompt.isNotBlank()) { "Describe the image before generating it." }
+        return JSONObject()
+            .put("prompt", prompt)
+            .put("width", width)
+            .put("height", height)
+            .put("samples", 1)
+            .put("steps", request.steps.coerceIn(1, STEPS))
+    }
+
+    /**
+     * Runs a real, small FLUX inference request. This is intentionally separate
+     * from the general NVIDIA /v1/models catalogue test.
+     */
+    fun testAccess(apiKey: String): String {
+        val bytes = generate(
+            apiKey = apiKey,
+            request = ImageRequest(
+                prompt = "A single simple blue circle centered on a plain white background.",
+                width = 768,
+                height = 768,
+                steps = STEPS,
+                seed = null
+            )
+        )
+        if (bytes.isEmpty()) throw IOException("NVIDIA FLUX returned an empty test image.")
+        return "FLUX inference succeeded. NVIDIA returned a ${bytes.size / 1024} KB test image (discarded)."
     }
 
     /** Selects a supported width/height pair while preserving the requested aspect ratio. */
