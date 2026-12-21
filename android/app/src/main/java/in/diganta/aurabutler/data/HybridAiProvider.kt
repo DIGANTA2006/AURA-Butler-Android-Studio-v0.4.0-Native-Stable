@@ -73,7 +73,7 @@ class HybridAiProvider(
         }
     }
 
-    /** Routes only explicit, supported language-pair translations to Riva; other prompts use the selected AI provider. */
+    /** Routes only explicit, supported language-pair translations to Riva; all other prompts stay on Nemotron. */
     private suspend fun tryNvidiaTranslation(message: String, context: ConversationContext): String? {
         return try {
             nvidiaTranslation.translateIfRequested(
@@ -261,15 +261,16 @@ class HybridAiProvider(
         PROVIDER_LOCAL -> local
         PROVIDER_GEMINI -> gemini
         PROVIDER_GROQ -> groq
+        PROVIDER_NVIDIA -> nvidiaProvider
         else -> throw IllegalArgumentException("Unknown AI provider.")
     }
 
     private fun timeoutFor(provider: String): Long = when (provider) {
         PROVIDER_LOCAL -> LOCAL_PROVIDER_TIMEOUT_MS
-        PROVIDER_GEMINI -> PUBLIC_PROVIDER_TIMEOUT_MS
-        PROVIDER_GROQ -> PUBLIC_PROVIDER_TIMEOUT_MS
+        PROVIDER_NVIDIA -> NVIDIA_PROVIDER_TIMEOUT_MS
         else -> PUBLIC_PROVIDER_TIMEOUT_MS
     }
+
 
     private fun safeFailure(error: Exception): String {
         val detail = error.message.orEmpty()
@@ -296,25 +297,36 @@ class HybridAiProvider(
     internal fun providerOrder(settings: ButlerSettings, operatingMode: OperatingMode = settings.operatingMode): List<String> {
         val selected = normalizeProvider(settings.aiProvider)
         val nvidiaReady = NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)
+
         if (operatingMode == OperatingMode.DEVICE_ONLY) return listOf(PROVIDER_LOCAL)
+
         return when (selected) {
             PROVIDER_LOCAL -> listOf(PROVIDER_LOCAL)
             PROVIDER_GEMINI -> buildList {
-                add(PROVIDER_GEMINI); add(PROVIDER_LOCAL)
+                add(PROVIDER_GEMINI)
+                add(PROVIDER_LOCAL)
                 if (settings.allowPublicAiFallback) add(PROVIDER_GROQ)
             }
             PROVIDER_GROQ -> buildList {
-                add(PROVIDER_GROQ); add(PROVIDER_LOCAL)
+                add(PROVIDER_GROQ)
+                add(PROVIDER_LOCAL)
                 if (settings.allowPublicAiFallback) add(PROVIDER_GEMINI)
             }
             PROVIDER_NVIDIA -> buildList {
-                add(PROVIDER_NVIDIA); add(PROVIDER_LOCAL)
-                if (settings.allowPublicAiFallback) { add(PROVIDER_GEMINI); add(PROVIDER_GROQ) }
+                add(PROVIDER_NVIDIA)
+                add(PROVIDER_LOCAL)
+                if (settings.allowPublicAiFallback) {
+                    add(PROVIDER_GEMINI)
+                    add(PROVIDER_GROQ)
+                }
             }
             else -> buildList {
                 if (nvidiaReady) add(PROVIDER_NVIDIA)
                 add(PROVIDER_LOCAL)
-                if (settings.allowPublicAiFallback) { add(PROVIDER_GEMINI); add(PROVIDER_GROQ) }
+                if (settings.allowPublicAiFallback) {
+                    add(PROVIDER_GEMINI)
+                    add(PROVIDER_GROQ)
+                }
             }
         }
     }
@@ -322,34 +334,19 @@ class HybridAiProvider(
     internal fun configured(provider: String, settings: ButlerSettings): Boolean =
         when (provider) {
             PROVIDER_NVIDIA -> NvidiaAiProvider.isChatReady(modelRoutingKeyStore, settings)
-            PROVIDER_LOCAL -> settings.localAiEnabled && settings.localAiEndpoint.isNotBlank() && settings.localAiModel.isNotBlank()
+            PROVIDER_LOCAL -> settings.localAiEnabled &&
+                settings.localAiEndpoint.isNotBlank() && settings.localAiModel.isNotBlank()
             PROVIDER_GEMINI -> settings.geminiApiKey.isNotBlank()
             PROVIDER_GROQ -> settings.groqApiKey.isNotBlank()
             else -> false
         }
 
-    private fun providerFor(name: String): AiProvider = when (name) {
-        PROVIDER_LOCAL -> local
-        PROVIDER_GEMINI -> gemini
-        PROVIDER_GROQ -> groq
-        PROVIDER_NVIDIA -> nvidiaProvider
-        else -> throw IllegalArgumentException("Unknown AI provider.")
-    }
-
-    private fun timeoutFor(provider: String): Long = when (provider) {
-        PROVIDER_LOCAL -> LOCAL_PROVIDER_TIMEOUT_MS
-        PROVIDER_NVIDIA -> NVIDIA_PROVIDER_TIMEOUT_MS
-        else -> PUBLIC_PROVIDER_TIMEOUT_MS
-    }
-
-    private fun safeFailure(error: Exception): String {
-        val detail = error.message.orEmpty().replace('\\n', ' ').replace('\\r', ' ').take(320)
-        return SecretRedactor.redact(detail.ifBlank { error.javaClass.simpleName }, 240)
-    }
-
-    private fun isQuotaFailure(error: Exception): Boolean {
-        val detail = error.message.orEmpty().lowercase(Locale.ROOT)
-        return listOf("quota", "rate limit", "too many requests", "429", "resource_exhausted").any(detail::contains)
+    private fun displayName(provider: String): String = when (provider) {
+        PROVIDER_LOCAL -> "OpenAI-compatible"
+        PROVIDER_GEMINI -> "Gemini"
+        PROVIDER_GROQ -> "Groq"
+        PROVIDER_NVIDIA -> "Nemotron 3 Ultra"
+        else -> "AI"
     }
 
     companion object {
@@ -359,7 +356,9 @@ class HybridAiProvider(
         const val PROVIDER_GROQ = "groq"
         const val PROVIDER_NVIDIA = "nvidia"
 
-        fun normalizeProvider(value: String): String = when (value.trim().lowercase(Locale.ROOT)) {
+        fun normalizeProvider(value: String): String = when (
+            value.trim().lowercase(Locale.ROOT)
+        ) {
             PROVIDER_LOCAL -> PROVIDER_LOCAL
             PROVIDER_GEMINI -> PROVIDER_GEMINI
             PROVIDER_GROQ -> PROVIDER_GROQ
@@ -367,38 +366,46 @@ class HybridAiProvider(
             else -> PROVIDER_AUTOMATIC
         }
 
-        fun publicProviderAllowed(settings: ButlerSettings, provider: String = PROVIDER_NVIDIA): Boolean {
+        fun publicProviderAllowed(
+            settings: ButlerSettings,
+            provider: String = PROVIDER_NVIDIA
+        ): Boolean {
             if (!settings.aiEnabled || settings.operatingMode == OperatingMode.DEVICE_ONLY) return false
             val selected = normalizeProvider(settings.aiProvider)
             return when (normalizeProvider(provider)) {
+                PROVIDER_NVIDIA -> settings.nvidiaApiKey.isNotBlank() &&
+                    selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)
                 PROVIDER_GEMINI -> settings.geminiApiKey.isNotBlank() &&
-                    (selected == PROVIDER_GEMINI || (settings.allowPublicAiFallback && selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)))
+                    (selected == PROVIDER_GEMINI ||
+                        (settings.allowPublicAiFallback && selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)))
                 PROVIDER_GROQ -> settings.groqApiKey.isNotBlank() &&
-                    (selected == PROVIDER_GROQ || (settings.allowPublicAiFallback && selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)))
-                PROVIDER_NVIDIA -> settings.nvidiaApiKey.isNotBlank() && selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)
+                    (selected == PROVIDER_GROQ ||
+                        (settings.allowPublicAiFallback && selected in setOf(PROVIDER_AUTOMATIC, PROVIDER_NVIDIA)))
                 else -> false
             }
         }
 
         fun configuredProviderLabel(settings: ButlerSettings): String {
             if (!settings.aiEnabled) return "local-only"
-            val selected = normalizeProvider(settings.aiProvider)
-            return when {
-                selected == PROVIDER_NVIDIA && settings.nvidiaApiKey.isNotBlank() -> "Nemotron 3 Ultra"
-                selected == PROVIDER_GEMINI && settings.geminiApiKey.isNotBlank() -> "Gemini"
-                selected == PROVIDER_GROQ && settings.groqApiKey.isNotBlank() -> "Groq"
-                selected == PROVIDER_LOCAL && settings.localAiEnabled -> "OpenAI-compatible"
-                selected == PROVIDER_AUTOMATIC && NvidiaRules.isTaskApiReady(settings) -> "Nemotron 3 Ultra"
-                selected == PROVIDER_AUTOMATIC && settings.localAiEnabled -> "OpenAI-compatible"
-                selected == PROVIDER_AUTOMATIC && settings.allowPublicAiFallback && settings.geminiApiKey.isNotBlank() -> "Gemini fallback"
-                selected == PROVIDER_AUTOMATIC && settings.allowPublicAiFallback && settings.groqApiKey.isNotBlank() -> "Groq fallback"
-                else -> "local-only"
+            return when (normalizeProvider(settings.aiProvider)) {
+                PROVIDER_NVIDIA -> if (settings.nvidiaApiKey.isNotBlank()) "Nemotron 3 Ultra" else "local-only"
+                PROVIDER_GEMINI -> if (settings.geminiApiKey.isNotBlank()) "Gemini" else "local-only"
+                PROVIDER_GROQ -> if (settings.groqApiKey.isNotBlank()) "Groq" else "local-only"
+                PROVIDER_LOCAL -> if (settings.localAiEnabled) "OpenAI-compatible" else "local-only"
+                else -> when {
+                    NvidiaRules.isTaskApiReady(settings) -> "Nemotron 3 Ultra"
+                    settings.localAiEnabled -> "OpenAI-compatible"
+                    settings.allowPublicAiFallback && settings.geminiApiKey.isNotBlank() -> "Gemini fallback"
+                    settings.allowPublicAiFallback && settings.groqApiKey.isNotBlank() -> "Groq fallback"
+                    else -> "local-only"
+                }
             }
         }
 
         private const val LOCAL_PROVIDER_TIMEOUT_MS = 125_000L
         private const val PUBLIC_PROVIDER_TIMEOUT_MS = 40_000L
         private const val NVIDIA_PROVIDER_TIMEOUT_MS = 125_000L
+        // ADR-014: Removed MAX_STREAM_CHARACTERS — token-aware streaming handles large responses
     }
 }
 
