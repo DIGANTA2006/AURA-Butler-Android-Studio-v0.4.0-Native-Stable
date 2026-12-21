@@ -28,7 +28,7 @@ class GeminiAiProvider : AiProvider {
         if (key.isBlank()) return@withContext null
 
         val model = settings.geminiModel.trim().ifBlank { MODEL_FAST }
-        val endpoint = "$ENDPOINT_PREFIX$model:generateContent"
+        val endpoint = ProviderEndpoints.geminiGenerateContent(model)
 
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.TEXT, endpoint)
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
@@ -57,7 +57,7 @@ class GeminiAiProvider : AiProvider {
         if (key.isBlank()) return@withContext null
 
         val model = settings.geminiModel.trim().ifBlank { MODEL_FAST }
-        val endpoint = "$ENDPOINT_PREFIX$model:streamGenerateContent?alt=sse"
+        val endpoint = ProviderEndpoints.geminiStreamGenerateContent(model)
 
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.TEXT, endpoint)
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
@@ -319,7 +319,7 @@ class GeminiAiProvider : AiProvider {
         val key = settings.geminiApiKey.trim()
         require(key.isNotBlank()) { "Gemini API key is required for grounded research." }
         val model = settings.geminiModel.trim().ifBlank { MODEL_FAST }
-        val endpoint = "$ENDPOINT_PREFIX$model:generateContent"
+        val endpoint = ProviderEndpoints.geminiGenerateContent(model)
 
         val budgetLease = StudentBudgetGuard.tryReserve(AiWorkload.RESEARCH, endpoint)
         if (!budgetLease.allowed) throw IOException(budgetLease.message)
@@ -424,9 +424,7 @@ class GeminiAiProvider : AiProvider {
 
     companion object {
         const val MODEL_FAST = "gemini-3.5-flash-lite"
-        const val MODEL_QUALITY = "gemini-3.6-flash"
-        private const val ENDPOINT_PREFIX =
-            "https://generativelanguage.googleapis.com/v1beta/models/"
+        const val MODEL_QUALITY = "gemini-3.8-flash"
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 120_000
         private const val RESEARCH_READ_TIMEOUT_MS = 90_000
