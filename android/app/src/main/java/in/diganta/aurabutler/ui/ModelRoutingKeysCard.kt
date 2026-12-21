@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import `in`.diganta.aurabutler.data.ApiKeyChecker
+import `in`.diganta.aurabutler.image.NvidiaImageClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -155,6 +156,11 @@ internal fun ModelRoutingKeysCard(
             }
 
             if (showAdvancedOverrides) {
+                Text(
+                    "Test FLUX sends one real 768px image-generation request to NVIDIA and discards the result. This confirms inference access, not just catalogue access, and may use your NVIDIA model quota.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 NvidiaModelKeyRow(
                     label = "FLUX.2 Klein 4B key (Image creation)",
                     key = fluxKey,
@@ -168,10 +174,16 @@ internal fun ModelRoutingKeysCard(
                         testingFlux = true
                         fluxCheckStatus = "Checking FLUX.2 key..."
                         scope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                ApiKeyChecker.check(ApiKeyChecker.Service.NVIDIA, fluxKey, "")
+                            val message = withContext(Dispatchers.IO) {
+                                runCatching { NvidiaImageClient.testAccess(fluxKey) }
+                                    .fold(
+                                        onSuccess = { it },
+                                        onFailure = { error ->
+                                            error.message ?: "FLUX inference check failed."
+                                        }
+                                    )
                             }
-                            fluxCheckStatus = res.message
+                            fluxCheckStatus = message
                             testingFlux = false
                         }
                     }
