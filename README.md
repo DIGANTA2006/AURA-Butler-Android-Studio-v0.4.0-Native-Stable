@@ -26,6 +26,21 @@ A private, local-first personal assistant for Android (arm64). Voice wake-word, 
 
 > **Important:** this source does not bundle `.onnx` voice-model weights. Local wake-word, Whisper and Piper need compatible model files provisioned under `android/app/src/main/assets/voice/`. See [docs/SETUP.md](docs/SETUP.md) for the exact missing files. Without them, Android system TTS may still speak replies.
 
+## Install the APK
+
+Download the latest release APK directly from GitHub:
+
+[**AURA Butler APK**](https://github.com/DIGANTA2006/aura-butler-android/releases/latest)
+
+1. Open the link above and download the `.apk` from the **Assets** section.
+2. On your phone, enable **Install unknown apps** for your browser (Settings → Apps → Your browser → Install unknown apps).
+3. Open the downloaded APK and tap **Install**.
+4. If an older version of AURA is already installed, **uninstall it first** — the APK is signed with a different key and won't upgrade over it.
+5. Grant microphone, notification, and phone permissions when prompted.
+6. On Vivo/Funtouch OS, set battery use for AURA to **Unrestricted** and enable **Auto start**.
+
+> Built for `arm64-v8a` phones (API 26+). Does not run on x86 emulators. Voice features need `.onnx` model weights provisioned separately — see [docs/SETUP.md](docs/SETUP.md).
+
 ## Privacy & security
 
 - Durable state stays on your phone; recordings and transcripts are not uploaded.
