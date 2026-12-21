@@ -39,12 +39,12 @@ enum class FileToolKind(val label: String, val actionLabel: String) {
  */
 object FileTools {
     private const val OUTPUT_FOLDER = "Butler"
-    private const val MAX_SIDE_PX = 4000
+    private const val MAX_SIDE_PX = 3072
     private const val PDF_IMAGE_MAX_SIDE = 2480
     private const val PDF_RENDER_SCALE = 2f
     private const val PDF_MAX_PAGES = 60
     private const val MAX_PDF_SOURCE_BYTES = 100L * 1024L * 1024L
-    private const val MAX_SHRINK_STEPS = 6
+    private const val MAX_SHRINK_STEPS = 24
     private const val A4_WIDTH_PT = 595
     private const val A4_HEIGHT_PT = 842
     private const val PAGE_MARGIN_PT = 24f
@@ -122,13 +122,11 @@ object FileTools {
             repeat(MAX_SHRINK_STEPS) {
                 val fitted = encodeWithinTarget(current, targetBytes)
                 if (fitted != null) return fitted
-                val smaller = Bitmap.createScaledBitmap(
-                    current,
-                    shrink(current.width),
-                    shrink(current.height),
-                    true
-                )
-                if (smaller !== current) current.recycle()
+                val nextWidth = shrink(current.width)
+                val nextHeight = shrink(current.height)
+                if (nextWidth == current.width && nextHeight == current.height) return null
+                val smaller = Bitmap.createScaledBitmap(current, nextWidth, nextHeight, true)
+                if (smaller !== current && !current.isRecycled) current.recycle()
                 current = smaller
             }
             return null
@@ -156,7 +154,9 @@ object FileTools {
 
     private fun encodeJpeg(bitmap: Bitmap, quality: Int): ByteArray {
         val out = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)) {
+            throw IOException("Android could not encode the compressed image.")
+        }
         return out.toByteArray()
     }
 
@@ -170,7 +170,9 @@ object FileTools {
         val name = "${baseName(context, uri)}_${percent}pct.jpg"
         return try {
             save(context, name, "image/jpeg") { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                if (!scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)) {
+                    throw IOException("Android could not encode the resized image.")
+                }
             }
         } finally {
             if (scaled !== source && !scaled.isRecycled) scaled.recycle()
