@@ -2,6 +2,7 @@ package `in`.diganta.aurabutler.ui
 
 import android.Manifest
 import android.app.Activity
+import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -145,7 +146,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import `in`.diganta.aurabutler.screen.ScreenCaptureService
-import `in`.diganta.aurabutler.telephony.AuraPhoneActivity
 import `in`.diganta.aurabutler.ButlerViewModel
 import `in`.diganta.aurabutler.background.WakeWordService
 import `in`.diganta.aurabutler.domain.ActionSafetyPolicy
@@ -297,6 +297,38 @@ internal fun SettingsScreen(
 ) {
     var draft by remember(settings) { mutableStateOf(settings) }
     val context = LocalContext.current
+    var defaultPhoneRoleHeld by remember { mutableStateOf(false) }
+    var phoneRoleStatus by remember { mutableStateOf("") }
+    val phoneRoleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.getSystemService(RoleManager::class.java)
+        } else null
+        defaultPhoneRoleHeld = manager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+        phoneRoleStatus = if (defaultPhoneRoleHeld) {
+            "AURA is selected. Incoming call controls open in the main AURA app."
+        } else {
+            "Default-phone permission was not granted."
+        }
+    }
+    fun requestAurasPhoneRole() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = context.getSystemService(RoleManager::class.java)
+            if (manager?.isRoleAvailable(RoleManager.ROLE_DIALER) == true) {
+                phoneRoleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+            } else {
+                phoneRoleStatus = "This device does not expose Android's default-phone role."
+            }
+        } else {
+            context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+    }
+    LaunchedEffect(context) {
+        defaultPhoneRoleHeld = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+        } else false
+    }
     var showNotificationAppPicker by remember { mutableStateOf(false) }
     val imageSettings = remember(context) { ImageSettings(context) }
     val routingKeyStore = remember(context) { `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context) }
@@ -387,7 +419,7 @@ internal fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -843,6 +875,13 @@ internal fun SettingsScreen(
             )
         }
         item {
+            ApiKeyChecksCard(
+                draft = draft,
+                openAiKey = openAiDraft,
+                onOpenAiKeyChange = { openAiDraft = it.take(260) }
+            )
+        }
+        item {
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
@@ -1218,20 +1257,23 @@ internal fun SettingsScreen(
         item {
             Card {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Native cellular phone", fontWeight = FontWeight.SemiBold)
+                    Text("Incoming calls in AURA", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Manage SIM calls through Android Telecom. AURA requires your explicit default-phone approval. Cellular call audio is not available to ordinary apps, so AI conversations and recording are not offered on SIM calls.",
+                        "Enable AURA as Android's default phone app. Incoming SIM calls will open the live-call controls in this main AURA screen; there is no separate AURA dialler screen. Android does not expose cellular call audio to ordinary apps, so AURA cannot speak to SIM callers or book appointments over that audio path.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { context.startActivity(Intent(context, AuraPhoneActivity::class.java)) },
+                        onClick = ::requestAurasPhoneRole,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Rounded.Call, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Open AURA Native Phone")
+                        Text(if (defaultPhoneRoleHeld) "AURA phone integration enabled" else "Enable in-app incoming-call controls")
+                    }
+                    if (phoneRoleStatus.isNotBlank()) {
+                        Text(phoneRoleStatus, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -1321,13 +1363,6 @@ internal fun SettingsScreen(
                 onFourCastNetKeyChange = { fourCastNetKeyDraft = it.take(260) },
                 fourCastNetUrl = fourCastNetUrlDraft,
                 onFourCastNetUrlChange = { fourCastNetUrlDraft = it.take(320) }
-            )
-        }
-        item {
-            ApiKeyChecksCard(
-                draft = draft,
-                openAiKey = openAiDraft,
-                onOpenAiKeyChange = { openAiDraft = it.take(260) }
             )
         }
         item {
