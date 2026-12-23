@@ -323,10 +323,10 @@ fun CallAssistantScreen(
                         onCheckedChange = { assistantEnabled = it }
                     )
                     Column {
-                        Text("AI Call Assistant", fontWeight = FontWeight.SemiBold)
+                        Text("Missed-call assistant (experimental)", fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (assistantEnabled) "Attempts to answer ringing calls after ${ringDelay}s. Cellular audio access is not guaranteed."
-                            else "Disabled. AURA will not answer calls.",
+                            if (assistantEnabled) "Attempts to answer unanswered calls after ${ringDelay}s. AURA may not be able to hear the caller or hold a live AI conversation."
+                            else "Disabled. Your existing Phone app handles every call normally.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -339,8 +339,7 @@ fun CallAssistantScreen(
                     }
                 }
                 Text(
-                    "SIM call automation depends on Android version, device and carrier restrictions. " +
-                        "AURA cannot guarantee access to cellular call audio or recording. For an AI audio conversation, use AURA VoIP.",
+                    "Your regular Phone app remains the default and rings first. If you answer, AURA steps aside. If AURA answers after the delay, Android may block an ordinary app from capturing the two-way SIM-call audio; therefore AURA cannot promise that it can hear the caller, converse with them, or record the full call. Test this on your phone before relying on it for important calls. AURA never asks to become your default dialer.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
