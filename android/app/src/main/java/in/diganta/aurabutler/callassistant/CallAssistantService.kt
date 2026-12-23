@@ -22,6 +22,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import `in`.diganta.aurabutler.MainActivity
+import `in`.diganta.aurabutler.data.HybridAiProvider
+import `in`.diganta.aurabutler.data.ModelRoutingKeyStore
 import `in`.diganta.aurabutler.model.CallAssistantSettings
 import `in`.diganta.aurabutler.model.CallReport
 import `in`.diganta.aurabutler.model.ButlerSettings
@@ -58,6 +60,8 @@ class CallAssistantService : Service() {
 
     @Volatile private var engine: CallAssistantEngine? = null
     @Volatile private var callAssistantSettings: CallAssistantSettings = CallAssistantConfig.defaultSettings
+    @Volatile private var ownerSettings: ButlerSettings = ButlerSettings()
+    @Volatile private var hybridAiProvider: HybridAiProvider? = null
 
     private val telephonyManager by lazy(LazyThreadSafetyMode.NONE) {
         getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
@@ -125,7 +129,8 @@ class CallAssistantService : Service() {
         engine = CallAssistantEngine(
             context = applicationContext,
             settings = callAssistantSettings,
-            hybridAiProvider = null,
+            hybridAiProvider = hybridAiProvider,
+            ownerSettings = ownerSettings,
             onCallEnded = { report ->
                 mainHandler.post {
                     onAssistantCallEnded(report)
@@ -144,9 +149,13 @@ class CallAssistantService : Service() {
 
     private fun loadSettings() {
         // Read the settings the Settings screen saved. Fall back to defaults if the store cannot be read.
-        callAssistantSettings = runCatching {
-            SecureStore(applicationContext).loadSettings().callAssistant
-        }.getOrDefault(CallAssistantConfig.defaultSettings)
+        ownerSettings = runCatching {
+            SecureStore(applicationContext).loadSettings()
+        }.getOrDefault(ButlerSettings())
+        callAssistantSettings = ownerSettings.callAssistant
+        hybridAiProvider = HybridAiProvider(
+            modelRoutingKeyStore = ModelRoutingKeyStore(applicationContext)
+        )
     }
 
     // ================= Telephony monitoring =================
@@ -159,8 +168,13 @@ class CallAssistantService : Service() {
             this, Manifest.permission.READ_PHONE_STATE
         ) == PackageManager.PERMISSION_GRANTED
 
-        if (!hasAnswerPermission && !hasPhoneState) {
-            Log.w(TAG, "Missing phone permissions; Call Assistant cannot monitor calls")
+        if (!hasPhoneState || !hasAnswerPermission) {
+            Log.w(
+                TAG,
+                "Call Assistant requires READ_PHONE_STATE and ANSWER_PHONE_CALLS; " +
+                    "the user's existing default Phone app remains unchanged."
+            )
+            stopTelephonyMonitoring()
             return
         }
 
