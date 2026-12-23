@@ -221,11 +221,14 @@ class CallAssistantService : Service() {
             this, Manifest.permission.READ_PHONE_STATE
         ) == PackageManager.PERMISSION_GRANTED
 
-        if (!hasPhoneState || !hasAnswerPermission) {
+        if (!hasPhoneState || (callAssistantSettings.enabled && !hasAnswerPermission)) {
             Log.w(
                 TAG,
-                "Call Assistant requires READ_PHONE_STATE and ANSWER_PHONE_CALLS; " +
-                    "the user's existing default Phone app remains unchanged."
+                if (callAssistantSettings.enabled) {
+                    "Incoming auto-answer requires READ_PHONE_STATE and ANSWER_PHONE_CALLS."
+                } else {
+                    "Outbound AI calls require READ_PHONE_STATE. The default Phone app remains unchanged."
+                }
             )
             stopTelephonyMonitoring()
             return
