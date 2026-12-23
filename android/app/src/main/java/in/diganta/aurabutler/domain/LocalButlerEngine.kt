@@ -110,7 +110,7 @@ class LocalButlerEngine(
         parseWhatsApp(request, lower)?.let { return it }
         parseEmail(request, lower)?.let { return it }
         parseMessage(request, lower)?.let { return it }
-        parseCall(request, lower)?.let { return it }
+        parseCall(request, lower, context)?.let { return it }
         parseNavigation(request, lower)?.let { return it }
         parseSystemSetting(request, lower)?.let { return it }
         parseVolume(request, lower)?.let { return it }
@@ -1029,10 +1029,41 @@ class LocalButlerEngine(
             )
     }
 
-    private fun parseCall(request: String, lower: String): Part? {
+    private fun parseCall(request: String, lower: String, context: ConversationContext): Part? {
         if (!lower.startsWith("call ") && !lower.startsWith("dial ")) return null
-        val phone = Regex("""[+()\-\s0-9]{5,25}""").find(request)?.value?.trim()
-            ?: return Part("Please say or type the phone number. I will open the dialer but never place the call myself.")
+        val phoneMatch = Regex("""[+()\\-\\s0-9]{5,25}""").find(request)
+            ?: return Part("Please say or type the phone number. I can open the dialer for you.")
+        val phone = phoneMatch.value.trim()
+        val followUp = request.substring(phoneMatch.range.last + 1)
+            .trim()
+            .replaceFirst(Regex("""(?i)^(?:to|for|about)\\s+"""), "")
+            .take(240)
+        val assistantBooking = lower.containsAny(
+            "appointment", "book", "booking", "schedule", "doctor", "clinic", "meeting",
+            "অ্যাপয়েন্টমেন্ট", "বুক", "ডাক্তার", "मुलाकात", "अपॉइंटमेंट", "बुक", "डॉक्टर"
+        )
+        if (assistantBooking && followUp.isNotBlank()) {
+            val language = when {
+                Regex("[\\u0980-\\u09FF]").containsMatchIn(request) -> "bn"
+                Regex("[\\u0900-\\u097F]").containsMatchIn(request) -> "hi"
+                context.settings.speechLanguage in setOf("bn", "hi", "en") -> context.settings.speechLanguage
+                else -> "en"
+            }
+            val action = ButlerAction(
+                id = UUID.randomUUID().toString(),
+                kind = ActionKind.DIAL_PHONE,
+                title = "Call and arrange appointment",
+                summary = "Place a SIM call to $phone. AURA will attempt to ask: $followUp. The AI audio bridge is best-effort and the call will start only after you approve this action.",
+                risk = ActionRisk.HIGH,
+                payload = mapOf(
+                    "phone" to phone,
+                    "assistantBooking" to "true",
+                    "purpose" to followUp,
+                    "language" to language
+                )
+            )
+            return Part("I prepared an AURA-assisted SIM booking call. Review the number and purpose, then approve the call.", actions = listOf(action))
+        }
         return Part(
             "I prepared the dialer for $phone.",
             actions = listOf(
