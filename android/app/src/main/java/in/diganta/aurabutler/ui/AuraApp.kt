@@ -733,8 +733,14 @@ fun AuraApp(
                     settings = state.settings,
                     onBack = { showCallAssistant = false },
                     onSave = viewModel::saveSettings,
-                    onStopLegacyAssistant = {
+                    onStartAssistant = {
+                        `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.start(context)
+                    },
+                    onStopAssistant = {
                         `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
+                    },
+                    onReportSelected = { reportId ->
+                        viewModel.showMessage("Call report $reportId")
                     }
                 )
             } else {
