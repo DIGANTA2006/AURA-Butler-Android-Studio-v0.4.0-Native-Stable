@@ -52,7 +52,16 @@ object ActionSafetyPolicy {
             ActionKind.DIAL_PHONE -> {
                 val phone = action.payload["phone"].orEmpty()
                 if (phone.matches(Regex("""[+()\-\s0-9]{5,25}"""))) {
-                    SafetyCheck(true, "The Android dialer will open; the call is not placed.", phone)
+                    val assistantBooking = action.payload["assistantBooking"] == "true"
+                    SafetyCheck(
+                        true,
+                        if (assistantBooking) {
+                            "After approval, AURA will place a SIM call and attempt its AI speakerphone assistant. The audio bridge is device-dependent."
+                        } else {
+                            "The Android dialer will open; the call is not placed."
+                        },
+                        phone
+                    )
                 } else {
                     SafetyCheck(false, "The proposed phone number is invalid.")
                 }

@@ -1476,6 +1476,17 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveSettings(settings: ButlerSettings) {
+        saveSettingsInternal(settings, afterPersist = null)
+    }
+
+    fun saveSettingsAndThen(settings: ButlerSettings, afterPersist: () -> Unit) {
+        saveSettingsInternal(settings, afterPersist)
+    }
+
+    private fun saveSettingsInternal(
+        settings: ButlerSettings,
+        afterPersist: (() -> Unit)?
+    ) {
         val normalized = try {
             settings.copy(
             preferredName = settings.preferredName.trim().ifBlank { "Diganta" },
@@ -1554,6 +1565,9 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch(Dispatchers.IO) {
             store.saveSettingsBlocking(normalized)
+            if (afterPersist != null) {
+                withContext(Dispatchers.Main.immediate) { afterPersist() }
+            }
         }
         val imageStorePersistent = `in`.diganta.aurabutler.image.ImageSettings(getApplication()).isPersistentStorageAvailable
         val modelKeyStorePersistent = modelRoutingKeys.isPersistentStorageAvailable

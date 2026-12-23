@@ -642,6 +642,7 @@ internal fun ActionApprovalCard(
                                 ActionKind.CAPTURE_SCREEN -> "Capture"
                                 ActionKind.CLEAR_AURA_CACHE -> "Clean"
                                 ActionKind.COOLING_ASSIST -> "Assist"
+                                ActionKind.DIAL_PHONE -> if (action.payload["assistantBooking"] == "true") "Call" else "Open"
                                 else -> "Continue"
                             }
                         )

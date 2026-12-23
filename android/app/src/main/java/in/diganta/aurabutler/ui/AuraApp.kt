@@ -199,6 +199,7 @@ fun AuraApp(
     var pendingScreenAction by remember { mutableStateOf<ButlerAction?>(null) }
     var pendingScreenPrompt by remember { mutableStateOf("") }
     var pendingScreenMode by remember { mutableStateOf("analyze") }
+    var pendingOutboundCallAction by remember { mutableStateOf<ButlerAction?>(null) }
     var clearAnalyzerDialogVisible by remember { mutableStateOf(false) }
     var showCallAssistant by remember { mutableStateOf(false) }
 
@@ -475,6 +476,26 @@ fun AuraApp(
     }
 
     fun approve(action: ButlerAction) {
+        if (
+            action.kind == ActionKind.DIAL_PHONE &&
+            action.payload["assistantBooking"] == "true"
+        ) {
+            val required = listOf(
+                Manifest.permission.CALL_PHONE,
+                Manifest.permission.READ_PHONE_STATE,
+                Manifest.permission.RECORD_AUDIO
+            )
+            val missing = required.filter { permission ->
+                ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+            }
+            if (missing.isEmpty()) {
+                viewModel.approveAction(action)
+            } else {
+                pendingOutboundCallAction = action
+                outboundCallPermissions.launch(missing.toTypedArray())
+            }
+            return
+        }
         if (action.kind == ActionKind.ANALYZE_IMAGE) {
             pendingImageAction = action
             imagePicker.launch("image/*")
@@ -732,9 +753,39 @@ fun AuraApp(
                 CallAssistantScreen(
                     settings = state.settings,
                     onBack = { showCallAssistant = false },
-                    onSave = viewModel::saveSettings,
-                    onStopLegacyAssistant = {
-                        `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
+                    onSave = { updated ->
+                        viewModel.saveSettingsAndThen(updated) {
+                            if (updated.callAssistant.enabled) {
+                                `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.start(context)
+                            } else {
+                                `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
+                            }
+                        }
+                    },
+                    onStartAssistant = {},
+                    onStopAssistant = {},
+                    onStartOutboundBooking = { details ->
+                        runCatching {
+                            `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.startOutboundBooking(
+                                context = context,
+                                phoneNumber = details.phoneNumber,
+                                purpose = details.purpose,
+                                language = details.language,
+                                preferredDateTime = details.preferredDateTime,
+                                recipientName = details.recipientName
+                            )
+                        }.onSuccess {
+                            viewModel.showMessage(
+                                "AURA is starting the SIM booking call. Audio conversation depends on your phone's call-audio routing."
+                            )
+                        }.onFailure {
+                            viewModel.showMessage(
+                                "AURA could not start the booking call: ${it.message ?: "unknown error"}"
+                            )
+                        }
+                    },
+                    onReportSelected = { reportId ->
+                        viewModel.showMessage("Call report $reportId")
                     }
                 )
             } else {

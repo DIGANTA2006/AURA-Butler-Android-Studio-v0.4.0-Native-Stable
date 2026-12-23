@@ -14,6 +14,7 @@ import android.provider.CalendarContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
+import `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps
 import `in`.diganta.aurabutler.background.ReminderWorker
 import `in`.diganta.aurabutler.device.DeviceHealthManager
 import `in`.diganta.aurabutler.model.ActionKind
@@ -94,8 +95,40 @@ class ActionExecutor(private val context: Context) {
 
                 ActionKind.DIAL_PHONE -> {
                     val phone = action.payload.getValue("phone")
-                    launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phone)}")))
-                    ExecutionResult.Success("Opened the dialer. AURA did not place the call.")
+                    if (action.payload["assistantBooking"] == "true") {
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(
+                                appContext,
+                                android.Manifest.permission.CALL_PHONE
+                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                            androidx.core.content.ContextCompat.checkSelfPermission(
+                                appContext,
+                                android.Manifest.permission.READ_PHONE_STATE
+                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                            androidx.core.content.ContextCompat.checkSelfPermission(
+                                appContext,
+                                android.Manifest.permission.RECORD_AUDIO
+                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) {
+                            ExecutionResult.Failure(
+                                "AURA needs Call phone, Phone state, and Microphone permissions before it can attempt an AI booking call."
+                            )
+                        } else {
+                            CallAssistantServiceOps.startOutboundBooking(
+                                context = appContext,
+                                phoneNumber = phone,
+                                purpose = action.payload["purpose"].orEmpty().ifBlank { "appointment" },
+                                language = action.payload["language"] ?: "en",
+                                preferredDateTime = action.payload["preferredDateTime"],
+                                recipientName = action.payload["recipientName"]
+                            )
+                            ExecutionResult.Success(
+                                "AURA is starting the approved SIM booking call. The speakerphone AI bridge is experimental and may not work on every handset."
+                            )
+                        }
+                    } else {
+                        launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phone)}")))
+                        ExecutionResult.Success("Opened the dialer. AURA did not place the call.")
+                    }
                 }
 
                 ActionKind.MAP_ROUTE -> {

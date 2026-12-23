@@ -24,14 +24,15 @@ object CallAssistantOutboundPromptBuilder {
      */
     fun confirmationText(details: BookingDetails): String {
         return buildString {
-            appendLine("AURA will prepare a booking call in the phone dialer.")
+            appendLine("AURA will place a SIM call using your current Phone app; AURA will not become the default dialer.")
             appendLine("To: ${details.recipientName ?: details.phoneNumber}")
             appendLine("Number: ${details.phoneNumber}")
             appendLine("Purpose: ${details.purpose}")
             details.preferredDateTime?.let { appendLine("Preferred time: $it") }
             appendLine("Language: ${languageName(details.language)}")
             appendLine()
-            appendLine("Open the phone dialer, review the details, and tap Call yourself.")
+            appendLine("AURA will identify itself as an AI assistant and attempt the conversation through the speakerphone/microphone bridge. This may not work on every Android device or carrier.")
+            appendLine("Your carrier's normal call rates may apply. The call starts only after you confirm.")
         }
     }
 
@@ -58,15 +59,17 @@ object CallAssistantOutboundPromptBuilder {
 
     private fun bengaliOpening(details: BookingDetails): String {
         val name = details.recipientName.orEmpty()
-        return "নমস্কার, আমি মালিকের সহকারী। আমি $name এর সাথে ${details.purpose} বিষয়ে একটি অ্যাপয়েন্টমেন্ট বা বুকিং নিশ্চিত করতে কল করছি। দয়া করে একটি সুবিধাজনক তারিখ এবং সময় বলুন।"
+        return "নমস্কার, আমি AURA, একজন AI সহকারী। আমি ${if (name.isBlank()) "ফোনের মালিকের" else name + " এর"} সঙ্গে ${details.purpose} বিষয়ে কথা বলার জন্য কল করেছি। আপনার সুবিধাজনক তারিখ ও সময় কী হতে পারে?"
     }
 
     private fun hindiOpening(details: BookingDetails): String {
         val name = details.recipientName.orEmpty()
-        return "नमस्ते, मैं मालिक का सहायक हूं। मैं $name के साथ ${details.purpose} के लिए एक अपॉइंटमेंट या बुकिंग पुष्टि करने के लिए कॉल कर रहा हूँ। कृपया एक सुविधाजनक तारीख और समय बताएं।"
+        return "नमस्ते, मैं AURA, एक AI सहायक हूँ। मैं ${if (name.isBlank()) "फोन के मालिक" else name} की ओर से ${details.purpose} के बारे में बात करने के लिए कॉल कर रहा हूँ। आपके लिए कौन-सी तारीख और समय सुविधाजनक होगा?"
     }
 
     private fun englishOpening(details: BookingDetails): String {
-        return "Hello, I am Master's assistant. I'm calling to confirm an appointment or booking with ${details.recipientName.orEmpty()} regarding ${details.purpose}. Could you please suggest a convenient date and time?"
+        val recipient = details.recipientName?.takeIf(String::isNotBlank)?.let { "about an appointment with $it" } ?: "about an appointment"
+        val preferred = details.preferredDateTime?.takeIf(String::isNotBlank)?.let { " Preferred time requested: $it." }.orEmpty()
+        return "Hello, I am AURA, an AI assistant calling on behalf of the phone owner. I am calling $recipient regarding ${details.purpose}. Could you please tell me what time is available?$preferred"
     }
 }
