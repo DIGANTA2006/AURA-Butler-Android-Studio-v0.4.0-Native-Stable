@@ -808,6 +808,7 @@ fun AuraApp(
         if (showCallAssistant) {
             CallAssistantScreen(
                 settings = state.settings,
+                onBack = { showCallAssistant = false },
                 onSave = { updated ->
                     viewModel.saveSettings(updated)
                 },
