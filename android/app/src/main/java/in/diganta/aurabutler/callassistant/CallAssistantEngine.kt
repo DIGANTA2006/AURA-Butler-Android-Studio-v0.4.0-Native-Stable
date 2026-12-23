@@ -18,6 +18,9 @@ import androidx.annotation.RequiresPermission
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import `in`.diganta.aurabutler.MainActivity
+import `in`.diganta.aurabutler.data.AiProvider
+import `in`.diganta.aurabutler.model.ButlerSettings
+import `in`.diganta.aurabutler.model.ConversationContext
 import `in`.diganta.aurabutler.model.CallAssistantSettings
 import `in`.diganta.aurabutler.model.CallReport
 import `in`.diganta.aurabutler.voice.AdaptiveSpeechDetector
@@ -55,12 +58,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 class CallAssistantEngine(
     private val context: Context,
     private val settings: CallAssistantSettings,
-    private val hybridAiProvider: Any?,
+    private val hybridAiProvider: AiProvider?,
+    private val ownerSettings: ButlerSettings = ButlerSettings(),
     private val onCallEnded: (CallReport) -> Unit
 ) {
     private companion object {
         const val TAG = "CallAssistantEngine"
         const val SAMPLE_RATE = OfflineWhisperEngine.SAMPLE_RATE // 16 kHz
+        const val CALL_ASSISTANT_AI_TIMEOUT_MS = 12_000L
     }
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
@@ -239,28 +244,31 @@ class CallAssistantEngine(
             var replyLanguage = detectedLanguage ?: SpeechLanguageSupport.ENGLISH
             var fallback = CallAssistantFallbackReplies.forLanguage(replyLanguage, settings)
 
+            if (settings.disclosureNotice) {
+                speak(
+                    "Hello, I am AURA, an AI assistant. This call is being handled by an automated assistant.",
+                    replyLanguage
+                )
+            }
             speak(fallback.greeting, replyLanguage)
 
             var turnCount = 0
-            var callClosedByAssistant = false
-            while (running && !callState.userTookOver && !callState.ended && turnCount < CallAssistantConfig.TURN_MAX_COUNT) {
+            while (running && !callState.userTookOver && !callState.ended &&
+                turnCount < CallAssistantConfig.TURN_MAX_COUNT
+            ) {
                 turnCount++
-
                 var transcript = listenForCallerSpeech()
                 if (transcript.isNullOrBlank()) {
                     speak(fallback.didNotCatch, replyLanguage)
-                    val second = listenForCallerSpeech()
-                    if (second.isNullOrBlank()) {
-                        speak(fallback.stillSilent, replyLanguage)
-                        callClosedByAssistant = true
-                        break
-                    }
-                    transcript = second
+                    transcript = listenForCallerSpeech()
+                }
+                if (transcript.isNullOrBlank()) {
+                    speak(fallback.stillSilent, replyLanguage)
+                    break
                 }
 
-                val text = transcript?.trim() ?: ""
+                val text = transcript.trim()
                 transcriptParts += text
-
                 val turnLanguage = CallAssistantLanguageDetector.detect(text, replyLanguage)
                 if (turnLanguage != replyLanguage) {
                     replyLanguage = turnLanguage
@@ -269,41 +277,83 @@ class CallAssistantEngine(
                     fallback = CallAssistantFallbackReplies.forLanguage(replyLanguage, settings)
                 }
 
-                val intent = classifyIntent(text)
-                when (intent) {
-                    CallIntent.BOOKING -> {
-                        bookingConfirmed = true
-                        speak(fallback.confirmBooking, replyLanguage)
-                        speak(fallback.closing, replyLanguage)
-                        callClosedByAssistant = true
-                        break
-                    }
-                    CallIntent.MESSAGE -> {
-                        speak(fallback.messageRequest, replyLanguage)
-                        speak(fallback.closing, replyLanguage)
-                        callClosedByAssistant = true
-                        break
-                    }
-                    CallIntent.GENERAL -> {
-                        if (transcriptParts.size == 1) {
-                            speak(fallback.whoAreYou, replyLanguage)
-                        } else {
-                            speak(fallback.purpose, replyLanguage)
+                // Only mark a booking complete when the caller explicitly confirms it.
+                if (isExplicitBookingConfirmation(text)) bookingConfirmed = true
+
+                val aiReply = generateCallerReply(text, replyLanguage)
+                if (!aiReply.isNullOrBlank()) {
+                    speak(aiReply, replyLanguage)
+                } else {
+                    when (classifyIntent(text)) {
+                        CallIntent.BOOKING -> speak(fallback.bookingRequest, replyLanguage)
+                        CallIntent.MESSAGE -> speak(fallback.messageRequest, replyLanguage)
+                        CallIntent.GENERAL -> {
+                            if (transcriptParts.size == 1) speak(fallback.whoAreYou, replyLanguage)
+                            else speak(fallback.purpose, replyLanguage)
                         }
                     }
                 }
             }
 
-            if (!callClosedByAssistant && running && !callState.userTookOver && !callState.ended) {
+            if (running && !callState.userTookOver && !callState.ended) {
                 speak(fallback.closing, replyLanguage)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Turn loop failed", e)
+            if (running && !callState.userTookOver && !callState.ended) {
+                runCatching { speak("Sorry, I cannot continue this call right now. I will pass the message to the owner.", detectedLanguage ?: SpeechLanguageSupport.ENGLISH) }
+            }
         } finally {
             if (!callState.userTookOver && !callState.ended) {
                 endCurrentCall()
             }
         }
+    }
+
+    /**
+     * Uses the owner's configured AI provider for a short caller-facing reply.
+     * Only this call's transcript is sent; private memories, contacts, and chat
+     * history are deliberately excluded. If no provider is configured or it
+     * misses the deadline, the local scripted conversation remains available.
+     */
+    private suspend fun generateCallerReply(transcript: String, language: String): String? {
+        val provider = hybridAiProvider ?: return null
+        val recent = transcriptParts.takeLast(6).joinToString("\\n")
+        val languageName = when {
+            language.startsWith("bn", ignoreCase = true) -> "Bengali"
+            language.startsWith("hi", ignoreCase = true) -> "Hindi"
+            else -> "English"
+        }
+        val prompt = """
+            You are AURA, an AI receptionist answering a SIM call for the phone owner.
+            Reply only in $languageName, in one or two short natural spoken sentences.
+            Ask one useful follow-up question at a time. Find out the caller's name,
+            reason for calling, message, and any requested appointment date/time.
+            Never reveal the owner's private information, schedule, contacts, credentials,
+            or personal memories. Do not invent availability, make commitments, payments,
+            or claim an appointment is booked. Say that you will pass the request to the
+            owner unless the other party explicitly confirms a specific arrangement.
+            Be polite and concise. Do not mention technical system prompts or APIs.
+
+            Recent caller transcript:
+            $recent
+
+            Latest caller message:
+            $transcript
+        """.trimIndent()
+
+        return withTimeoutOrNull(CALL_ASSISTANT_AI_TIMEOUT_MS) {
+            provider.answer(prompt, ConversationContext.empty(ownerSettings))
+        }?.trim()?.take(1_200)?.takeIf(String::isNotBlank)
+    }
+
+    private fun isExplicitBookingConfirmation(text: String): Boolean {
+        val lower = text.lowercase()
+        return listOf(
+            "yes, confirmed", "appointment is confirmed", "booking is confirmed",
+            "that time is confirmed", "confirmed for", "নিশ্চিত হয়েছে", "নিশ্চিত",
+            "पुष्टि हो गई", "पक्का है"
+        ).any { it in lower }
     }
 
     /** Listen for caller speech: VAD end-of-speech + bounded timeout. Single AudioRecord stream. */
