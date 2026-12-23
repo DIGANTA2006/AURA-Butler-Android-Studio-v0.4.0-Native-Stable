@@ -23,14 +23,14 @@ object CallAssistantOutboundPromptBuilder {
      */
     fun confirmationText(details: BookingDetails): String {
         return buildString {
-            appendLine("AURA will place a booking call now.")
+            appendLine("AURA will prepare a booking call in the phone dialer.")
             appendLine("To: ${details.recipientName ?: details.phoneNumber}")
             appendLine("Number: ${details.phoneNumber}")
             appendLine("Purpose: ${details.purpose}")
             details.preferredDateTime?.let { appendLine("Preferred time: $it") }
             appendLine("Language: ${details.language.uppercase()}")
             appendLine()
-            appendLine("Confirm to place the call through your phone's dialer.")
+            appendLine("Open the phone dialer, review the details, and tap Call yourself.")
         }
     }
 
