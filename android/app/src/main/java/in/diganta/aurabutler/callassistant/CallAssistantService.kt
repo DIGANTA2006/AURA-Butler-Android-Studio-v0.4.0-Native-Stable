@@ -36,6 +36,20 @@ const val CA_ACTION_TAKE_OVER = "in.diganta.aurabutler.callassistant.TAKE_OVER"
 const val CA_ACTION_END_CALL = "in.diganta.aurabutler.callassistant.END_CALL"
 const val CA_ACTION_PLAY_RECORDING = "in.diganta.aurabutler.callassistant.PLAY_RECORDING"
 const val CA_ACTION_ANSWER_NOW = "in.diganta.aurabutler.callassistant.ANSWER_NOW"
+const val CA_ACTION_START_OUTBOUND_BOOKING = "in.diganta.aurabutler.callassistant.START_OUTBOUND_BOOKING"
+private const val CA_EXTRA_PHONE = "outbound_phone"
+private const val CA_EXTRA_PURPOSE = "outbound_purpose"
+private const val CA_EXTRA_LANGUAGE = "outbound_language"
+private const val CA_EXTRA_DATE_TIME = "outbound_date_time"
+private const val CA_EXTRA_RECIPIENT = "outbound_recipient"
+
+private data class OutboundBookingRequest(
+    val phone: String,
+    val purpose: String,
+    val language: String,
+    val preferredDateTime: String?,
+    val recipientName: String?
+)
 
 /**
  * Foreground microphone service for the Call Assistant.
@@ -62,6 +76,7 @@ class CallAssistantService : Service() {
     @Volatile private var callAssistantSettings: CallAssistantSettings = CallAssistantConfig.defaultSettings
     @Volatile private var ownerSettings: ButlerSettings = ButlerSettings()
     @Volatile private var hybridAiProvider: HybridAiProvider? = null
+    @Volatile private var pendingOutboundBooking: OutboundBookingRequest? = null
 
     private val telephonyManager by lazy(LazyThreadSafetyMode.NONE) {
         getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
@@ -107,6 +122,25 @@ class CallAssistantService : Service() {
             CA_ACTION_TAKE_OVER -> engine?.requestTakeOver()
             CA_ACTION_ANSWER_NOW -> engine?.answerRingingNow()
             CA_ACTION_END_CALL -> engine?.hangUpCall()
+            CA_ACTION_START_OUTBOUND_BOOKING -> {
+                if (engine == null) startAssistant()
+                val phone = intent?.getStringExtra(CA_EXTRA_PHONE).orEmpty()
+                val purpose = intent?.getStringExtra(CA_EXTRA_PURPOSE).orEmpty()
+                val language = intent?.getStringExtra(CA_EXTRA_LANGUAGE) ?: "en"
+                val preferredDateTime = intent?.getStringExtra(CA_EXTRA_DATE_TIME)
+                val recipientName = intent?.getStringExtra(CA_EXTRA_RECIPIENT)
+                if (phone.isNotBlank() && purpose.isNotBlank()) {
+                    pendingOutboundBooking = OutboundBookingRequest(
+                        phone = phone,
+                        purpose = purpose,
+                        language = language,
+                        preferredDateTime = preferredDateTime,
+                        recipientName = recipientName
+                    )
+                } else {
+                    Log.w(TAG, "Outbound booking request was missing a phone number or purpose.")
+                }
+            }
         }
         runCatching {
             ServiceCompat.startForeground(
@@ -116,6 +150,16 @@ class CallAssistantService : Service() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 } else 0
+            )
+        }
+        pendingOutboundBooking?.let { request ->
+            pendingOutboundBooking = null
+            engine?.startOutboundBooking(
+                phoneNumber = request.phone,
+                purpose = request.purpose,
+                language = request.language,
+                preferredDateTime = request.preferredDateTime,
+                recipientName = request.recipientName
             )
         }
         return START_STICKY
@@ -414,6 +458,24 @@ object CallAssistantServiceOps {
         ContextCompat.startForegroundService(
             context, Intent(context, CallAssistantService::class.java).setAction(CA_ACTION_START)
         )
+    }
+
+    fun startOutboundBooking(
+        context: Context,
+        phoneNumber: String,
+        purpose: String,
+        language: String,
+        preferredDateTime: String?,
+        recipientName: String?
+    ) {
+        val intent = Intent(context, CallAssistantService::class.java)
+            .setAction(CA_ACTION_START_OUTBOUND_BOOKING)
+            .putExtra(CA_EXTRA_PHONE, phoneNumber)
+            .putExtra(CA_EXTRA_PURPOSE, purpose)
+            .putExtra(CA_EXTRA_LANGUAGE, language)
+            .putExtra(CA_EXTRA_DATE_TIME, preferredDateTime)
+            .putExtra(CA_EXTRA_RECIPIENT, recipientName)
+        ContextCompat.startForegroundService(context, intent)
     }
 
     fun stop(context: Context) {
