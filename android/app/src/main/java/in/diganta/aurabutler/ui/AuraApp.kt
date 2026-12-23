@@ -199,6 +199,7 @@ fun AuraApp(
     var pendingScreenAction by remember { mutableStateOf<ButlerAction?>(null) }
     var pendingScreenPrompt by remember { mutableStateOf("") }
     var pendingScreenMode by remember { mutableStateOf("analyze") }
+    var pendingOutboundCallAction by remember { mutableStateOf<ButlerAction?>(null) }
     var clearAnalyzerDialogVisible by remember { mutableStateOf(false) }
     var showCallAssistant by remember { mutableStateOf(false) }
 
@@ -475,6 +476,26 @@ fun AuraApp(
     }
 
     fun approve(action: ButlerAction) {
+        if (
+            action.kind == ActionKind.DIAL_PHONE &&
+            action.payload["assistantBooking"] == "true"
+        ) {
+            val required = listOf(
+                Manifest.permission.CALL_PHONE,
+                Manifest.permission.READ_PHONE_STATE,
+                Manifest.permission.RECORD_AUDIO
+            )
+            val missing = required.filter { permission ->
+                ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+            }
+            if (missing.isEmpty()) {
+                viewModel.approveAction(action)
+            } else {
+                pendingOutboundCallAction = action
+                outboundCallPermissions.launch(missing.toTypedArray())
+            }
+            return
+        }
         if (action.kind == ActionKind.ANALYZE_IMAGE) {
             pendingImageAction = action
             imagePicker.launch("image/*")
