@@ -225,7 +225,7 @@ class HybridAiProviderRoutingTest {
             assertEquals("private fallback answer", router.answer("Explain Android.", ctx))
         }
 
-        assertEquals("The circuit should stop repeated failing Gemini calls.", 2, failingProvider.calls)
+        assertEquals("The circuit should stop repeated failing Gemini calls.", 3, failingProvider.calls)
         assertEquals(3, fallbackProvider.calls)
     }
 

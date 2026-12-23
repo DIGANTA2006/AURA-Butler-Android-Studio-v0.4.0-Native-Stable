@@ -18,6 +18,7 @@ import `in`.diganta.aurabutler.model.ActionKind
 import `in`.diganta.aurabutler.model.ActionRisk
 import `in`.diganta.aurabutler.model.ButlerAction
 import `in`.diganta.aurabutler.model.ButlerSettings
+import `in`.diganta.aurabutler.model.CallAssistantSettings
 import `in`.diganta.aurabutler.model.ChatMessage
 import `in`.diganta.aurabutler.model.IntelligenceMode
 import `in`.diganta.aurabutler.model.MemoryItem
@@ -301,7 +302,24 @@ class SecureStore(context: Context) {
             proactiveAgentSchedule = preferences.getString(
                 KEY_PROACTIVE_AGENT_SCHEDULE,
                 defaults.proactiveAgentSchedule
-            ) ?: defaults.proactiveAgentSchedule
+            ) ?: defaults.proactiveAgentSchedule,
+            callAssistant = loadCallAssistantSettings()
+        )
+    }
+
+    private fun loadCallAssistantSettings(): CallAssistantSettings {
+        val defaults = CallAssistantSettings()
+        return CallAssistantSettings(
+            enabled = preferences.getBoolean(KEY_CALL_ASSISTANT_ENABLED, defaults.enabled),
+            ringDelaySeconds = preferences.getInt(KEY_CALL_ASSISTANT_RING_DELAY, defaults.ringDelaySeconds)
+                .coerceIn(CallAssistantSettings.MIN_RING_DELAY_SECONDS, CallAssistantSettings.MAX_RING_DELAY_SECONDS),
+            recordingEnabled = preferences.getBoolean(KEY_CALL_ASSISTANT_RECORDING, defaults.recordingEnabled),
+            disclosureNotice = preferences.getBoolean(KEY_CALL_ASSISTANT_DISCLOSURE, defaults.disclosureNotice),
+            greeting = preferences.getString(KEY_CALL_ASSISTANT_GREETING, defaults.greeting) ?: defaults.greeting,
+            ownerTitle = preferences.getString(KEY_CALL_ASSISTANT_OWNER_TITLE, defaults.ownerTitle) ?: defaults.ownerTitle,
+            languagePriority = preferences.getString(KEY_CALL_ASSISTANT_LANGUAGE_PRIORITY, defaults.languagePriority)
+                ?: defaults.languagePriority,
+            takeOverEnabled = preferences.getBoolean(KEY_CALL_ASSISTANT_TAKE_OVER, defaults.takeOverEnabled)
         )
     }
 
@@ -434,6 +452,20 @@ class SecureStore(context: Context) {
             .putInt(KEY_MAX_REASONING_STEPS, settings.maxReasoningSteps.coerceIn(1, 20))
             .putInt(KEY_MAX_PLAN_STEPS, settings.maxPlanSteps.coerceIn(1, 30))
             .putString(KEY_PROACTIVE_AGENT_SCHEDULE, settings.proactiveAgentSchedule)
+            .putBoolean(KEY_CALL_ASSISTANT_ENABLED, settings.callAssistant.enabled)
+            .putInt(
+                KEY_CALL_ASSISTANT_RING_DELAY,
+                settings.callAssistant.ringDelaySeconds.coerceIn(
+                    CallAssistantSettings.MIN_RING_DELAY_SECONDS,
+                    CallAssistantSettings.MAX_RING_DELAY_SECONDS
+                )
+            )
+            .putBoolean(KEY_CALL_ASSISTANT_RECORDING, settings.callAssistant.recordingEnabled)
+            .putBoolean(KEY_CALL_ASSISTANT_DISCLOSURE, settings.callAssistant.disclosureNotice)
+            .putString(KEY_CALL_ASSISTANT_GREETING, settings.callAssistant.greeting.trim())
+            .putString(KEY_CALL_ASSISTANT_OWNER_TITLE, settings.callAssistant.ownerTitle.trim())
+            .putString(KEY_CALL_ASSISTANT_LANGUAGE_PRIORITY, settings.callAssistant.languagePriority.trim())
+            .putBoolean(KEY_CALL_ASSISTANT_TAKE_OVER, settings.callAssistant.takeOverEnabled)
             .apply()
     }
 
@@ -1006,6 +1038,14 @@ class SecureStore(context: Context) {
         const val KEY_MAX_REASONING_STEPS = "max_reasoning_steps"
         const val KEY_MAX_PLAN_STEPS = "max_plan_steps"
         const val KEY_PROACTIVE_AGENT_SCHEDULE = "proactive_agent_schedule"
+        const val KEY_CALL_ASSISTANT_ENABLED = "call_assistant_enabled"
+        const val KEY_CALL_ASSISTANT_RING_DELAY = "call_assistant_ring_delay_seconds"
+        const val KEY_CALL_ASSISTANT_RECORDING = "call_assistant_recording_enabled"
+        const val KEY_CALL_ASSISTANT_DISCLOSURE = "call_assistant_disclosure_notice"
+        const val KEY_CALL_ASSISTANT_GREETING = "call_assistant_greeting"
+        const val KEY_CALL_ASSISTANT_OWNER_TITLE = "call_assistant_owner_title"
+        const val KEY_CALL_ASSISTANT_LANGUAGE_PRIORITY = "call_assistant_language_priority"
+        const val KEY_CALL_ASSISTANT_TAKE_OVER = "call_assistant_take_over_enabled"
 
         const val LEGACY_LOCAL_ENDPOINT =
             "http://127.0.0.1:11434/v1/chat/completions"

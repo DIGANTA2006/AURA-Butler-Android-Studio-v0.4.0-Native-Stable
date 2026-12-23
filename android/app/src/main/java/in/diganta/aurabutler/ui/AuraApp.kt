@@ -118,6 +118,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import `in`.diganta.aurabutler.ui.CallHistoryScreen
+import `in`.diganta.aurabutler.callassistant.CallAssistantScreen
 import `in`.diganta.aurabutler.ui.glass.GlassSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -199,6 +200,7 @@ fun AuraApp(
     var pendingScreenPrompt by remember { mutableStateOf("") }
     var pendingScreenMode by remember { mutableStateOf("analyze") }
     var clearAnalyzerDialogVisible by remember { mutableStateOf(false) }
+    var showCallAssistant by remember { mutableStateOf(false) }
 
     val microphonePermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -622,6 +624,15 @@ fun AuraApp(
                         clearDialogVisible = true
                     }
                 )
+                NavigationDrawerItem(
+                    label = { Text("Call Assistant") },
+                    icon = { Icon(Icons.Rounded.Call, contentDescription = null) },
+                    selected = showCallAssistant,
+                    onClick = {
+                        drawerScope.launch { drawerState.close() }
+                        showCallAssistant = true
+                    }
+                )
             }
         }
     ) {
@@ -792,6 +803,25 @@ fun AuraApp(
                     }
                 )
             }
+        }
+
+        if (showCallAssistant) {
+            CallAssistantScreen(
+                settings = state.settings,
+                onSave = { updated ->
+                    viewModel.saveSettings(updated)
+                },
+                onStartAssistant = {
+                    `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.start(context)
+                },
+                onStopAssistant = {
+                    `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
+                },
+                onReportSelected = { reportId ->
+                    showCallAssistant = false
+                    viewModel.showMessage("Report $reportId")
+                }
+            )
         }
     }
     }

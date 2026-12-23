@@ -8,6 +8,8 @@ import `in`.diganta.aurabutler.background.WakeWordService
 import `in`.diganta.aurabutler.model.ButlerSettings
 import `in`.diganta.aurabutler.runtime.SecretRedactor
 import java.util.concurrent.Executors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
 /**
@@ -42,24 +44,24 @@ object ImportantMessageSentinel {
         Thread(runnable, "aura-important-message-speaker").apply { isDaemon = true }
     }
 
-    fun maybeSpeak(
+    suspend fun maybeSpeak(
         context: Context,
         item: CapturedNotification,
         settings: ButlerSettings
-    ) {
-        if (!settings.importantMessageVoiceAlerts) return
-        if (item.priority.weight < NotificationPriority.IMPORTANT.weight) return
-        if (!isSpeakableSource(item, settings)) return
+    ) = withContext(Dispatchers.IO) {
+        if (!settings.importantMessageVoiceAlerts) return@withContext
+        if (item.priority.weight < NotificationPriority.IMPORTANT.weight) return@withContext
+        if (!isSpeakableSource(item, settings)) return@withContext
 
         val audioManager = context.getSystemService(AudioManager::class.java)
         if (audioManager.mode != AudioManager.MODE_NORMAL) {
             Log.i(TAG, "Important message kept visual-only because Android audio mode=${audioManager.mode}")
-            return
+            return@withContext
         }
 
         val locked = context.getSystemService(KeyguardManager::class.java).isDeviceLocked
         val speech = buildSpeech(item, settings, locked)
-        if (speech.isBlank()) return
+        if (speech.isBlank()) return@withContext
 
         val now = System.currentTimeMillis()
         val key = buildString {
@@ -77,7 +79,7 @@ object ImportantMessageSentinel {
             val previous = recentlyQueued[key]
             if (previous != null && now - previous < DEDUP_WINDOW_MS) {
                 Log.i(TAG, "Suppressed duplicate important-message speech")
-                return
+                return@withContext
             }
 
             recentlyQueued[key] = now

@@ -1,12 +1,17 @@
 package `in`.diganta.aurabutler.telephony
 
+import android.content.ContentResolver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.net.Uri
 import android.os.Build
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
 import androidx.annotation.RequiresApi
 import `in`.diganta.aurabutler.AuraApplication
 import `in`.diganta.aurabutler.data.SecureStore
@@ -30,7 +35,7 @@ class MissedCallDetector private constructor(context: Context) {
 
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private var settings: ButlerSettings? = null
+    @Volatile private var settings: ButlerSettings? = null
     private var phoneListener: PhoneStateListener? = null
     private var notificationReceiver: BroadcastReceiver? = null
     private var telephonyManager: TelephonyManager? = null
@@ -233,17 +238,88 @@ class MissedCallDetector private constructor(context: Context) {
     }
 
     private fun generateMissedCallSummary(phone: String, record: AuraCallHistoryRecord) {
-        // Generate AI summary for missed call
-        // Could use hybrid AI if available
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                try {
+                    val summary = "Missed call from $phone at ${formatDuration(System.currentTimeMillis() - callStartTime)} ago."
+                    val updated = record.copy(summary = summary)
+                    runCatchingCancellable {
+                        EncryptedCallHistoryStore(appContext).append(updated)
+                    }
+                } catch (_: Exception) {
+                    // Summary generation failure must not break missed-call recording.
+                }
+            }
+        }
     }
 
     private fun showMissedCallNotification(phone: String, time: Long) {
-        // Show notification with "Call back" / "View summary" actions
+        // Notification posting requires POST_NOTIFICATIONS permission (declared in manifest).
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+        }
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                try {
+                    val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        manager.createNotificationChannel(
+                            android.app.NotificationChannel(
+                                "aura_missed_call",
+                                "AURA missed calls",
+                                android.app.NotificationManager.IMPORTANCE_DEFAULT
+                            ).apply {
+                                description = "Missed calls detected by AURA"
+                                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                            }
+                        )
+                    }
+                    val intent = android.content.Intent(appContext, `in`.diganta.aurabutler.MainActivity::class.java).apply {
+                        action = android.content.Intent.ACTION_VIEW
+                        putExtra("aura_open_calls", true)
+                        flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    }
+                    val pending = android.app.PendingIntent.getActivity(
+                        appContext, 9001, intent,
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                    )
+                    manager.notify(
+                        9001,
+                        androidx.core.app.NotificationCompat.Builder(appContext, "aura_missed_call")
+                            .setSmallIcon(android.R.drawable.ic_menu_call)
+                            .setContentTitle("Missed call")
+                            .setContentText(phone)
+                            .setContentIntent(pending)
+                            .setAutoCancel(true)
+                            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
+                            .build()
+                    )
+                } catch (_: Exception) {
+                    // Notification failures are non-fatal.
+                }
+            }
+        }
     }
 
     private fun handleNotificationIntent(intent: Intent?) {
-        // Handle missed call notifications from system dialer
+        val action = intent?.action
+        val number = intent?.getStringExtra(android.telephony.TelephonyManager.EXTRA_INCOMING_NUMBER)
+        when (action) {
+            "android.telecom.ACTION_PHONE_STATE_CHANGED",
+            "android.intent.action.PHONE_STATE" -> {
+                val state = intent?.getIntExtra(android.telephony.TelephonyManager.EXTRA_STATE, -1)
+                when (state) {
+                    android.telephony.TelephonyManager.CALL_STATE_IDLE -> {
+                        // A missed call from the system dialer may surface here.
+                        if (number != null) handleMissedCall(number)
+                    }
+                }
+            }
+        }
     }
+
+
 
     fun shutdown() {
         scope.coroutineContext[Job]?.cancel()
@@ -258,7 +334,24 @@ class MissedCallDetector private constructor(context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    private fun resolveContactName(phone: String?): String? = null
+    private fun resolveContactName(phone: String?): String? {
+        if (phone == null) return null
+        val resolver = appContext.contentResolver
+        val uri = Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(phone))
+        return runCatching {
+            resolver.query(
+                uri,
+                arrayOf(android.provider.ContactsContract.PhoneLookup.DISPLAY_NAME),
+                null,
+                null,
+                null
+            ).use { cursor ->
+                if (cursor != null && cursor.moveToFirst()) {
+                    cursor.getString(cursor.getColumnIndexOrThrow(android.provider.ContactsContract.PhoneLookup.DISPLAY_NAME))
+                } else null
+            }
+        }.getOrNull()
+    }
 
     private fun formatDuration(ms: Long): String {
         val secs = ms / 1000

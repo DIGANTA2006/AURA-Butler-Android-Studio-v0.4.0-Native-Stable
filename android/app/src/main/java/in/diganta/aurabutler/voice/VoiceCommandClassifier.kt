@@ -169,7 +169,7 @@ object VoiceCommandClassifier {
         }
     }
 
-    fun assess(raw: String): Assessment {
+fun assess(raw: String): Assessment {
         val phrase = normalize(raw)
         if (phrase.isBlank()) {
             return Assessment(false, "The transcript is empty.")
@@ -180,18 +180,16 @@ object VoiceCommandClassifier {
         }
 
         val tokens = phrase.split(' ')
-        val lastToken = tokens.last()
+        val lastToken = tokens.lastOrNull()
 
-        if (lastToken in trailingContinuationWords) {
+        if (lastToken != null && lastToken in trailingContinuationWords) {
             return Assessment(false, "The utterance ends with a connector or incomplete object.")
         }
 
+        // Bare query prefixes without an object are still incomplete (e.g. "tell me",
+        // "search for", "open the", "what is" alone).
         if (phrase in incompletePhrases) {
             return Assessment(false, "The utterance matches a known incomplete command prefix.")
-        }
-
-        if (tokens.size == 1 && tokens.first() in commandsRequiringAnObject) {
-            return Assessment(false, "The command verb is missing its required target or parameter.")
         }
 
         return Assessment(true, "No obvious incompleteness was detected.")

@@ -12,6 +12,8 @@ import java.net.URL
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -122,7 +124,7 @@ class GeminiAiProvider : AiProvider {
             ?: throw IOException("Gemini returned an empty answer.")
     }
 
-    private fun executeStreaming(
+    private suspend fun executeStreaming(
         endpoint: String,
         model: String,
         message: String,
@@ -156,10 +158,17 @@ class GeminiAiProvider : AiProvider {
             }
 
             val answer = StringBuilder()
+            var iterationCount = 0L
+            val MAX_STREAM_ITERATIONS = 100_000L
             java.io.BufferedReader(
                 java.io.InputStreamReader(connection.inputStream, java.nio.charset.StandardCharsets.UTF_8)
             ).use { reader ->
                 while (true) {
+                    currentCoroutineContext().ensureActive()
+                    iterationCount++
+                    if (iterationCount > MAX_STREAM_ITERATIONS) {
+                        throw IOException("The Gemini stream exceeded its safe iteration limit.")
+                    }
                     val line = reader.readLine() ?: break
                     if (!line.startsWith("data:")) continue
                     val payload = line.removePrefix("data:").trim()

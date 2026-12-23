@@ -208,7 +208,9 @@ data class ButlerSettings(
     val maxPlanSteps: Int = 12,
     val proactiveAgentSchedule: String = "default", // default, minimal, aggressive
     // Operating mode (v0.20+) — ADR-014
-    val operatingMode: OperatingMode = OperatingMode.AUTOMATIC
+    val operatingMode: OperatingMode = OperatingMode.AUTOMATIC,
+    // Call Assistant settings (v0.21+) — never replaces the default phone app.
+    val callAssistant: CallAssistantSettings = CallAssistantSettings()
 )
 
 data class ButlerReply(

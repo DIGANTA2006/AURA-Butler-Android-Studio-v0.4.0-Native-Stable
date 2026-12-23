@@ -548,7 +548,7 @@ class WakeWordService : Service() {
                 }
 
                 val now = SystemClock.elapsedRealtime()
-                if (rms >= 0.0022f && peak >= 0.012f) {
+                if (rms >= 0.0035f && peak >= 0.012f) {
                     recentSpeechEvidenceUntil = now + WAKE_SPEECH_EVIDENCE_MS
                 }
                 if (now - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
@@ -733,7 +733,7 @@ class WakeWordService : Service() {
                 store.loadSettingsBlocking().wakeWordEnabled
             )
 
-    private suspend fun speakFast(
+private suspend fun speakFast(
         text: String,
         bargeInDepth: Int = 0
     ) {
@@ -743,19 +743,23 @@ class WakeWordService : Service() {
             speechSettings.speechLanguage
         ).take(MAX_SPEECH_CHARS)
 
-        if (clean.isBlank()) return
+        // If sanitizer strips all text, fall back to plain text so TTS always plays
+        // when spokenReplies is enabled, rather than silently dropping replies.
+        val fallbackText = if (clean.isBlank()) text else clean
+
+        if (fallbackText.isBlank()) return
         lastAssistantSpeech = clean
 
         val wakeEnabled = speechSettings.wakeWordEnabled
 
         if (!wakeEnabled || bargeInDepth >= MAX_BARGE_IN_DEPTH) {
-            speakWithoutBargeIn(clean)
+            speakWithoutBargeIn(fallbackText)
             resumePendingSpeechIfAny(bargeInDepth)
             return
         }
 
         val session = fastSpeaker.startSpeech(
-            clean,
+            fallbackText,
             speechSettings.speechLanguage
         )
         if (session == null) {
@@ -988,15 +992,18 @@ class WakeWordService : Service() {
         }
     }
 
-    private fun speakWithoutBargeIn(text: String) {
+private fun speakWithoutBargeIn(text: String) {
         val languageTag = store.loadSettingsBlocking().speechLanguage
         val clean = SpeechTextSanitizer.clean(text, languageTag)
             .take(MAX_SPEECH_CHARS)
 
-        if (clean.isBlank()) return
+        // If sanitizer strips all text, use plain text so TTS always plays when enabled
+        val effectiveText = if (clean.isBlank()) text else clean
 
-        if (!fastSpeaker.speakAndWait(clean, languageTag)) {
-            AuraVoiceRuntime.speaker.speakAndWait(clean)
+        if (effectiveText.isBlank()) return
+
+        if (!fastSpeaker.speakAndWait(effectiveText, languageTag)) {
+            AuraVoiceRuntime.speaker.speakAndWait(effectiveText)
         }
     }
 

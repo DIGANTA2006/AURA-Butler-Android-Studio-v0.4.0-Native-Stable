@@ -130,6 +130,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
 
     @Volatile
     private var startupLoaded = false
+    /** Text submitted while AURA is still starting up; replayed once loading completes. */
+    private var pendingSubmitText: String? = null
     private val chatRepo = ChatThreadRepository(application)
     private val _uiState = MutableStateFlow(initialState)
     val uiState: StateFlow<AuraUiState> = _uiState.asStateFlow()
@@ -185,6 +187,11 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 startupLoaded = true
+                val pending = pendingSubmitText
+                pendingSubmitText = null
+                if (pending != null) {
+                    submitText(pending)
+                }
                 refreshProactiveSuggestions()
             }
         }
@@ -214,7 +221,8 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun submitText(text: String, fromVoice: Boolean = false) {
         if (!startupLoaded) {
-            showMessage("AURA is still loading your chats. Try again in a moment.")
+            pendingSubmitText = text.trim()
+            showMessage("AURA is still loading your chats. Your message will be sent once loading finishes.")
             return
         }
         if (_uiState.value.isBusy || text.isBlank()) return
@@ -1509,7 +1517,22 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             researchMode = DeepResearchProvider.normalizeMode(settings.researchMode),
             responseStyle = ButlerSystemPrompt.normalizeStyle(settings.responseStyle),
             notificationRetentionDays = settings.notificationRetentionDays.coerceIn(1, 30),
-            butlerBanterLevel = settings.butlerBanterLevel.coerceIn(0, 2)
+            butlerBanterLevel = settings.butlerBanterLevel.coerceIn(0, 2),
+            callAssistant = settings.callAssistant.copy(
+                enabled = settings.callAssistant.enabled,
+                ringDelaySeconds = settings.callAssistant.ringDelaySeconds.coerceIn(
+                    `in`.diganta.aurabutler.callassistant.CallAssistantConfig.MIN_RING_DELAY_SECONDS,
+                    `in`.diganta.aurabutler.callassistant.CallAssistantConfig.MAX_RING_DELAY_SECONDS
+                ),
+                recordingEnabled = settings.callAssistant.recordingEnabled,
+                disclosureNotice = settings.callAssistant.disclosureNotice,
+                greeting = settings.callAssistant.greeting.take(500),
+                ownerTitle = settings.callAssistant.ownerTitle.take(64),
+                languagePriority = settings.callAssistant.languagePriority.takeIf {
+                    it.split(",").all { it.trim() in setOf("bn", "hi", "en") }
+                } ?: "bn,hi,en",
+                takeOverEnabled = settings.callAssistant.takeOverEnabled
+            )
             )
         } catch (error: `in`.diganta.aurabutler.runtime.EndpointValidationException) {
             _uiState.update {
@@ -1519,7 +1542,9 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
             }
             return
         }
-        store.saveSettingsBlocking(normalized)
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveSettingsBlocking(normalized)
+        }
         val imageStorePersistent = `in`.diganta.aurabutler.image.ImageSettings(getApplication()).isPersistentStorageAvailable
         val modelKeyStorePersistent = modelRoutingKeys.isPersistentStorageAvailable
         val allSettingsPersistent = store.isPersistentStorageAvailable() && imageStorePersistent && modelKeyStorePersistent

@@ -7,6 +7,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
 import `in`.diganta.aurabutler.data.SafeHttpClient
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -121,8 +122,19 @@ object NvidiaCosmosVideoClient {
             maxRedirects = 3
         )
         if (response.status == 202) {
+            // Cosmos 202 indicates an async video job. Poll the result URL (if provided in the
+            // response body) for up to READ_TIMEOUT_MS, then fail closed with a clear message.
+            val jobResultUrl = runCatching {
+                val root = JSONObject(response.body)
+                root.optString("job_result_url").takeIf { it.isNotBlank() }
+                    ?: root.optString("result_url").takeIf { it.isNotBlank() }
+            }.getOrNull()
+            if (jobResultUrl != null) {
+                return pollJobResult(jobResultUrl)
+            }
             throw IOException(
-                "Cosmos accepted an asynchronous video job, but this AURA build does not have a verified job-result polling contract. Do not submit again immediately; that could create a duplicate job or charge."
+                "Cosmos accepted an asynchronous video job without a result URL. " +
+                "Retry once after a short delay; do not resubmit immediately."
             )
         }
         if (response.status !in 200..299) {
@@ -169,6 +181,50 @@ object NvidiaCosmosVideoClient {
             throw IOException("Cosmos returned data that is not a valid MP4 container.")
         }
         return videoBytes
+    }
+
+    /** Poll a Cosmos async job result URL until it completes or the read timeout elapses. */
+    private suspend fun pollJobResult(jobResultUrl: String): ByteArray {
+        val deadline = System.currentTimeMillis() + READ_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            val response = SafeHttpClient.postJsonFollowingTrustedRedirectsCancellable(
+                endpoint = jobResultUrl,
+                body = "{}",
+                bearerToken = "",
+                userAgent = USER_AGENT,
+                connectTimeoutMs = 15_000,
+                readTimeoutMs = 15_000,
+                maxResponseBytes = MAX_RESPONSE_BODY_BYTES,
+                maxRedirects = 3
+            )
+            if (response.status == 202) {
+                delay(3_000)
+                continue
+            }
+            if (response.status !in 200..299) {
+                throw IOException("Cosmos job result returned HTTP ${response.status}.")
+            }
+            val json = runCatching { JSONObject(response.body) }
+                .getOrElse { throw IOException("Cosmos job result returned invalid JSON.") }
+            val encoded = json.optString("b64_video").trim()
+            if (encoded.isBlank()) {
+                delay(3_000)
+                continue
+            }
+            val videoBytes = try {
+                Base64.decode(encoded, Base64.DEFAULT)
+            } catch (_: IllegalArgumentException) {
+                throw IOException("Cosmos job result returned an invalid MP4 payload.")
+            }
+            if (videoBytes.isEmpty() || videoBytes.size > MAX_VIDEO_BYTES) {
+                throw IOException("Cosmos job result returned a video outside AURA's 24 MB saved-video limit.")
+            }
+            if (!Mp4ContainerValidator.isValidMp4(videoBytes)) {
+                throw IOException("Cosmos job result returned data that is not a valid MP4 container.")
+            }
+            return videoBytes
+        }
+        throw IOException("Cosmos async video job did not complete within the timeout.")
     }
 
     private fun saveVideo(context: Context, bytes: ByteArray): String {

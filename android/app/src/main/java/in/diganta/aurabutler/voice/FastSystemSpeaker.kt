@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -177,6 +179,14 @@ class FastSystemSpeaker(context: Context) : TextToSpeech.OnInitListener {
         }
 
         return finished && session.completedNormally()
+    }
+
+    /** Suspends until TextToSpeech has initialised. Waits off the calling thread, so the main thread can deliver onInit. */
+    suspend fun awaitReady(): Boolean = withContext(Dispatchers.IO) {
+        if (!ready.get()) {
+            runCatching { readyLatch.await(READY_TIMEOUT_SECONDS, TimeUnit.SECONDS) }
+        }
+        ready.get()
     }
 
     fun speakFaster(): AssistantSpeechPreferences.Snapshot =

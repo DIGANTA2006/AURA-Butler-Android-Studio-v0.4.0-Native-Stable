@@ -7,6 +7,12 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import `in`.diganta.aurabutler.data.SecureStore
 import `in`.diganta.aurabutler.maintenance.LinkSafetyMonitor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AuraNotificationListenerService : NotificationListenerService() {
     private val vault by lazy(LazyThreadSafetyMode.NONE) {
@@ -15,20 +21,37 @@ class AuraNotificationListenerService : NotificationListenerService() {
     private val store by lazy(LazyThreadSafetyMode.NONE) {
         SecureStore(applicationContext)
     }
+    private val alertScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         Log.i(TAG, "Notification listener connected")
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        alertScope.coroutineContext.cancel()
+        Log.i(TAG, "Notification listener destroyed; alert scope cancelled")
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val posted = sbn ?: return
         if (posted.packageName == packageName) return
 
-        val settings = store.loadSettingsBlocking()
+        // Defer all disk/binder work to the IO dispatcher so the notification
+        // binder callback returns promptly and cannot ANR the system UI.
+        alertScope.launch {
+            processNotificationPosted(posted)
+        }
+    }
+
+    private suspend fun processNotificationPosted(posted: StatusBarNotification) {
         val notification = posted.notification ?: return
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+
+        // Read settings off the binder/main thread (disk I/O via EncryptedSharedPreferences).
+        val settings = withContext(Dispatchers.IO) { store.loadSettingsBlocking() }
 
         // This opt-in local link check is independent of notification-history capture.
         // It reads only text Android exposes in the posted notification; it never deletes messages.
@@ -173,16 +196,19 @@ class AuraNotificationListenerService : NotificationListenerService() {
                 "Captured app=${appName.take(60)}, channel=$channel, " +
                     "priority=$priority, group=$isGroupConversation"
             )
-            ProactiveAlertManager.maybeAlert(
-                context = applicationContext,
-                item = captured,
-                settings = settings
-            )
-            ImportantMessageSentinel.maybeSpeak(
-                context = applicationContext,
-                item = captured,
-                settings = settings
-            )
+            // Off the binder thread so notification capture never blocks or ANRs.
+            alertScope.launch {
+                ProactiveAlertManager.maybeAlert(
+                    context = applicationContext,
+                    item = captured,
+                    settings = settings
+                )
+                ImportantMessageSentinel.maybeSpeak(
+                    context = applicationContext,
+                    item = captured,
+                    settings = settings
+                )
+            }
         }
     }
 

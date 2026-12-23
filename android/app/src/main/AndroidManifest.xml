@@ -135,6 +135,15 @@
             android:foregroundServiceType="microphone"
             android:stopWithTask="false" />
 
+        <!-- Call Assistant: foreground microphone service for auto-answer and live
+             call handling. Never requests the default-dialer role; the user's
+             normal Phone app is left untouched. -->
+        <service
+            android:name=".callassistant.CallAssistantService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"
+            android:stopWithTask="false" />
+
         <service
             android:name=".analyzer.AuraNotificationListenerService"
             android:exported="false"

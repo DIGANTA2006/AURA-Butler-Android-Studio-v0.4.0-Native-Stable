@@ -103,6 +103,8 @@ class VoiceManager(private val context: Context) {
     fun stop() {
         recording = false
         runCatching { audioRecord?.stop() }
+        runCatching { audioRecord?.release() }
+        audioRecord = null
     }
 
     fun destroy() {

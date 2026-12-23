@@ -696,21 +696,23 @@ class UnifiedAnalyzerEngine(context: Context) {
             ${evidence.packet}
         """.trimIndent()
 
-        val answer = try {
-            privateQwen.answer(prompt, context)
+        var answer: String? = null
+        try {
+            answer = privateQwen.answer(prompt, context)
                 ?.trim()
                 ?.takeIf(String::isNotBlank)
-                ?.also { StudentBudgetGuard.commit(budgetLease) }
         } catch (cancelled: CancellationException) {
-            StudentBudgetGuard.release(budgetLease)
             throw cancelled
         } catch (error: Exception) {
-            StudentBudgetGuard.release(budgetLease)
-            null
-        } ?: run {
-            StudentBudgetGuard.release(budgetLease)
-            return null
+            answer = null
+        } finally {
+            if (answer != null) {
+                StudentBudgetGuard.commit(budgetLease)
+            } else {
+                StudentBudgetGuard.release(budgetLease)
+            }
         }
+        answer ?: return null
 
         return buildString {
             append(answer)

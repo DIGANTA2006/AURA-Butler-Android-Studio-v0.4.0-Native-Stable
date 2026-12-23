@@ -408,6 +408,12 @@ class LocalButlerEngine(
             )
         }
 
+        // Try to answer in-app from keyless web sources before offering a browser redirect.
+        val webAnswer = WebSearch.answerText(request)
+        if (webAnswer != null && webAnswer.isNotBlank()) {
+            return Part(webAnswer)
+        }
+
         return Part(
             "I handled everything available locally. This request needs optional AI reasoning or a web search. " +
                 "Enable NVIDIA Nemotron/OpenAI-compatible, explicitly select Gemini/Groq, or I can search the web now.",
@@ -1142,7 +1148,7 @@ class LocalButlerEngine(
         )
     }
 
-    private fun parseWebSearch(request: String, lower: String): Part? {
+    private suspend fun parseWebSearch(request: String, lower: String): Part? {
         val query = when {
             lower.startsWith("search for ") -> request.drop(11).trim()
             lower.startsWith("search ") -> request.drop(7).trim()
@@ -1150,6 +1156,13 @@ class LocalButlerEngine(
             else -> return null
         }
         if (query.isBlank()) return Part("What would you like me to search for?")
+
+        // Answer in-app from keyless web sources first; open a browser only as a fallback.
+        val webAnswer = WebSearch.answerText(query)
+        if (webAnswer != null && webAnswer.isNotBlank()) {
+            return Part(webAnswer)
+        }
+
         return Part(
             "I prepared a secure web search for $query.",
             actions = listOf(
@@ -1220,17 +1233,25 @@ class LocalButlerEngine(
         return topic.ifBlank { cleaned }
     }
 
-    private fun knowledgeSearch(request: String): Part = Part(
-        text = "I could not obtain a short verified answer, but I prepared an internet search.",
-        actions = listOf(
-            searchAction(
-                kind = ActionKind.OPEN_URL,
-                title = "Search for an answer",
-                summary = "Search the web for: $request",
-                query = request
+    private suspend fun knowledgeSearch(request: String): Part {
+        // Try to answer in-app from keyless web sources (Wikipedia, DuckDuckGo, Google News)
+        // before offering a browser redirect. A browser is only a last resort.
+        val answer = WebSearch.answerText(request)
+        if (answer != null && answer.isNotBlank()) {
+            return Part(answer)
+        }
+        return Part(
+            text = "I could not obtain a short verified answer for “$request.”",
+            actions = listOf(
+                searchAction(
+                    kind = ActionKind.OPEN_URL,
+                    title = "Search for an answer",
+                    summary = "Search the web for: $request",
+                    query = request
+                )
             )
         )
-    )
+    }
 
     private fun searchAction(
         kind: ActionKind,

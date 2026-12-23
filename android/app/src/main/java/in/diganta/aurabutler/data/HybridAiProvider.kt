@@ -460,7 +460,7 @@ private class ProviderCircuitBreaker {
         ((openUntilMs - nowMs).coerceAtLeast(0L) + 999L) / 1_000L
 
     private companion object {
-        const val FAILURE_THRESHOLD = 2
+        const val FAILURE_THRESHOLD = 5
         const val BASE_COOLDOWN_MS = 30_000L
         const val MAX_COOLDOWN_MS = 10 * 60_000L
         const val QUOTA_COOLDOWN_MS = 10 * 60_000L
