@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,7 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -68,7 +70,8 @@ fun CallAssistantScreen(
     onSave: (ButlerSettings) -> Unit,
     onStartAssistant: () -> Unit,
     onStopAssistant: () -> Unit,
-    onReportSelected: (String) -> Unit
+    onReportSelected: (String) -> Unit,
+    onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -222,11 +225,16 @@ fun CallAssistantScreen(
         onDispose { stopAudio() }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
         TopAppBar(
             title = { Text("Call Assistant") },
             navigationIcon = {
-                androidx.compose.material3.IconButton(onClick = { /* handled by parent navigation */ }) {
+                androidx.compose.material3.IconButton(onClick = onBack) {
                     androidx.compose.material3.Text(
                         text = "Back",
                         style = MaterialTheme.typography.bodyMedium
@@ -260,8 +268,8 @@ fun CallAssistantScreen(
                     }
                 }
                 Text(
-                    "AURA answers ringing SIM calls through your normal Phone app (never replaces it), " +
-                        "speaks on speakerphone, records the call locally, and saves a post-call report.",
+                    "SIM call automation depends on Android version, device and carrier restrictions. " +
+                        "AURA cannot guarantee access to cellular call audio or recording. For an AI audio conversation, use AURA VoIP.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -378,7 +386,7 @@ fun CallAssistantScreen(
 
         AuraSection(
             title = "Permissions",
-            description = "Standard permissions only — AURA never becomes your default phone app."
+            description = "AURA requests only the permissions needed for selected call features; it does not replace your default Phone app."
         ) {
             permissionRow(
                 label = "Phone state",
@@ -417,20 +425,33 @@ fun CallAssistantScreen(
         if (showingBookingForm) {
             BookingCallForm(
                 onConfirm = { details ->
-                    Toast.makeText(context, "Booking call prepared: ${details.phoneNumber}", Toast.LENGTH_SHORT).show()
-                    showingBookingForm = false
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Intent.ACTION_DIAL,
+                                Uri.fromParts("tel", details.phoneNumber, null)
+                            )
+                        )
+                    }.onSuccess {
+                        Toast.makeText(context, "Review the number in your dialer and tap Call when ready.", Toast.LENGTH_LONG).show()
+                        showingBookingForm = false
+                    }.onFailure {
+                        Toast.makeText(context, "Could not open the phone dialer: ${it.message}", Toast.LENGTH_LONG).show()
+                    }
                 },
                 onCancel = { showingBookingForm = false }
             )
         } else {
-            Row {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Button(
                     onClick = { showingBookingForm = true },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("Make Booking / Appointment Call")
+                    Text("Prepare booking call")
                 }
-                Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = ::saveDraft) { Text("Save settings") }
             }
         }
@@ -444,8 +465,8 @@ fun CallAssistantScreen(
             if (reports.isEmpty()) {
                 Text("No call reports yet.", style = MaterialTheme.typography.bodySmall)
             } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    items(reports, key = { it.id }) { report ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    reports.forEach { report ->
                         Card(modifier = Modifier.fillMaxWidth().clickable { selectedReport = report }) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -476,7 +497,7 @@ fun CallAssistantScreen(
             }
         }
 
-        Spacer(Modifier.height(96.dp))
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -536,7 +557,7 @@ private fun BookingCallForm(
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Make Booking / Appointment Call", fontWeight = FontWeight.SemiBold)
-            Text("AURA calls the recipient, states your booking request, and records the outcome.", style = MaterialTheme.typography.bodySmall)
+            Text("This prepares the number in your phone dialer. Review the details and tap Call yourself. AURA does not automatically place or speak on a SIM call.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(
                 value = recipientName, onValueChange = { recipientName = it },
                 modifier = Modifier.fillMaxWidth(), label = { Text("Recipient name") }, singleLine = true
@@ -583,7 +604,7 @@ private fun BookingCallForm(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Confirm & Call")
+                    Text("Open phone dialer")
                 }
             }
         }
