@@ -69,6 +69,7 @@ fun CallAssistantScreen(
     onSave: (ButlerSettings) -> Unit,
     onStartAssistant: () -> Unit,
     onStopAssistant: () -> Unit,
+    onStartOutboundBooking: (`in`.diganta.aurabutler.callassistant.CallAssistantOutboundPromptBuilder.BookingDetails) -> Unit,
     onReportSelected: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -80,6 +81,9 @@ fun CallAssistantScreen(
     var reports by remember { mutableStateOf(listOf<CallReportFile>()) }
     var selectedReport by remember { mutableStateOf<CallReportFile?>(null) }
     var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var pendingOutboundBooking by remember {
+        mutableStateOf<`in`.diganta.aurabutler.callassistant.CallAssistantOutboundPromptBuilder.BookingDetails?>(null)
+    }
 
     val callSettings = draft.callAssistant
     var ringDelay by remember { mutableIntStateOf(callSettings.ringDelaySeconds) }
@@ -107,7 +111,13 @@ fun CallAssistantScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         refreshPermissionState()
-        if (!granted) Toast.makeText(context, "Call permission was not granted. AURA will open the dialer for manual calls.", Toast.LENGTH_SHORT).show()
+        val pending = pendingOutboundBooking
+        pendingOutboundBooking = null
+        if (granted && pending != null) {
+            onStartOutboundBooking(pending)
+        } else if (!granted) {
+            Toast.makeText(context, "Phone permission was not granted. AURA did not place the call.", Toast.LENGTH_LONG).show()
+        }
     }
     val answerPhoneLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -445,18 +455,16 @@ fun CallAssistantScreen(
         if (showingBookingForm) {
             BookingCallForm(
                 onConfirm = { details ->
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_DIAL,
-                                Uri.fromParts("tel", details.phoneNumber, null)
-                            )
-                        )
-                    }.onSuccess {
-                        Toast.makeText(context, "Review the number in your dialer and tap Call when ready.", Toast.LENGTH_LONG).show()
+                    if (ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.CALL_PHONE
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        onStartOutboundBooking(details)
                         showingBookingForm = false
-                    }.onFailure {
-                        Toast.makeText(context, "Could not open the phone dialer: ${it.message}", Toast.LENGTH_LONG).show()
+                    } else {
+                        pendingOutboundBooking = details
+                        callPhoneLauncher.launch(Manifest.permission.CALL_PHONE)
                     }
                 },
                 onCancel = { showingBookingForm = false }
