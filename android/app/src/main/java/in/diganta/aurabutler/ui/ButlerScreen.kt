@@ -703,19 +703,39 @@ internal fun Composer(
             }
         )
         Spacer(Modifier.width(8.dp))
-        AuraButton(
+        Button(
             onClick = onSend,
             enabled = input.isNotBlank() && !busy,
-            modifier = Modifier.size(52.dp)
+            modifier = Modifier
+                .width(82.dp)
+                .height(56.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
         ) {
             if (busy) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(19.dp),
                     strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text("Send", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }
