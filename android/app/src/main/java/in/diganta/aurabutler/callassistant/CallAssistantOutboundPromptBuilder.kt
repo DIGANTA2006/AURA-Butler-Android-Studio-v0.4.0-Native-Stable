@@ -1,6 +1,7 @@
 package `in`.diganta.aurabutler.callassistant
 
 import `in`.diganta.aurabutler.model.CallAssistantSettings
+import java.util.Locale
 
 /**
  * Builds the pre-call user confirmation text and the opening booking request
@@ -28,11 +29,20 @@ object CallAssistantOutboundPromptBuilder {
             appendLine("Number: ${details.phoneNumber}")
             appendLine("Purpose: ${details.purpose}")
             details.preferredDateTime?.let { appendLine("Preferred time: $it") }
-            appendLine("Language: ${details.language.uppercase()}")
+            appendLine("Language: ${languageName(details.language)}")
             appendLine()
             appendLine("Open the phone dialer, review the details, and tap Call yourself.")
         }
     }
+
+    private fun languageName(language: String): String =
+        when (language.trim().lowercase(Locale.ROOT).substringBefore('-')) {
+            "bn" -> "BENGALI"
+            "hi" -> "HINDI"
+            "en" -> "ENGLISH"
+            "auto" -> "AUTO"
+            else -> language.trim().uppercase(Locale.ROOT).ifEmpty { "ENGLISH" }
+        }
 
     /**
      * The polite opening request AURA speaks to the callee once they answer,
