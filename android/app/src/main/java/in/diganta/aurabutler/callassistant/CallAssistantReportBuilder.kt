@@ -20,9 +20,10 @@ object CallAssistantReportBuilder {
         languagesDetected: List<String>,
         transcript: String?,
         audioPath: String?,
-        bookingConfirmed: Boolean
+        bookingConfirmed: Boolean,
+        purposeHint: String? = null
     ): CallReport {
-        val purpose = extractPurpose(transcript)
+        val purpose = extractPurpose(transcript) ?: purposeHint?.takeIf(String::isNotBlank)
         val keyDetails = extractKeyDetails(transcript)
         val actionItems = extractActionItems(transcript, bookingConfirmed)
         val durationSeconds = if (connectedAtEpochMs > 0 && endedAtEpochMs > connectedAtEpochMs) {
