@@ -753,13 +753,17 @@ fun AuraApp(
                 CallAssistantScreen(
                     settings = state.settings,
                     onBack = { showCallAssistant = false },
-                    onSave = viewModel::saveSettings,
-                    onStartAssistant = {
-                        `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.start(context)
+                    onSave = { updated ->
+                        viewModel.saveSettingsAndThen(updated) {
+                            if (updated.callAssistant.enabled) {
+                                `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.start(context)
+                            } else {
+                                `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
+                            }
+                        }
                     },
-                    onStopAssistant = {
-                        `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
-                    },
+                    onStartAssistant = {},
+                    onStopAssistant = {},
                     onStartOutboundBooking = { details ->
                         runCatching {
                             `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.startOutboundBooking(
