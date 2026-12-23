@@ -739,6 +739,26 @@ fun AuraApp(
                     onStopAssistant = {
                         `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
                     },
+                    onStartOutboundBooking = { details ->
+                        runCatching {
+                            `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.startOutboundBooking(
+                                context = context,
+                                phoneNumber = details.phoneNumber,
+                                purpose = details.purpose,
+                                language = details.language,
+                                preferredDateTime = details.preferredDateTime,
+                                recipientName = details.recipientName
+                            )
+                        }.onSuccess {
+                            viewModel.showMessage(
+                                "AURA is starting the SIM booking call. Audio conversation depends on your phone's call-audio routing."
+                            )
+                        }.onFailure {
+                            viewModel.showMessage(
+                                "AURA could not start the booking call: ${it.message ?: "unknown error"}"
+                            )
+                        }
+                    },
                     onReportSelected = { reportId ->
                         viewModel.showMessage("Call report $reportId")
                     }
