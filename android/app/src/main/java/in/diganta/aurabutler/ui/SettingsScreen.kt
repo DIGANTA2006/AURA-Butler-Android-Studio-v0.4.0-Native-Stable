@@ -1,7 +1,7 @@
 package `in`.diganta.aurabutler.ui
 
 import android.Manifest
-remove Activity importremove RoleManager importimport android.content.BroadcastReceiver
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
