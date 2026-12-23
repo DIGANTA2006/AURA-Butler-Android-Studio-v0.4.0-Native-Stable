@@ -89,6 +89,15 @@ class CallAssistantService : Service() {
         val action = intent?.action
         when (action) {
             CA_ACTION_START -> startAssistant()
+            null -> {
+                loadSettings()
+                if (callAssistantSettings.enabled) {
+                    startAssistant()
+                } else {
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
+            }
             CA_ACTION_STOP -> {
                 stopAssistant()
                 stopForeground(STOP_FOREGROUND_REMOVE)
