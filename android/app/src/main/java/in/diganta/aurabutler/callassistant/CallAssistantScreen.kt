@@ -95,7 +95,6 @@ fun CallAssistantScreen(
         permissionsGranted = listOf(
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.ANSWER_PHONE_CALLS,
-            Manifest.permission.CALL_PHONE,
             Manifest.permission.RECORD_AUDIO
         ).all { permission ->
             ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -188,6 +187,15 @@ fun CallAssistantScreen(
     LaunchedEffect(Unit) { loadReports() }
 
     fun saveDraft() {
+        if (assistantEnabled && !permissionsGranted) {
+            requestMissingPermissions()
+            Toast.makeText(
+                context,
+                "Grant Phone state, Answer phone calls, and Microphone permissions, then save again.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         val updated = draft.copy(
             callAssistant = callSettings.copy(
                 enabled = assistantEnabled,
