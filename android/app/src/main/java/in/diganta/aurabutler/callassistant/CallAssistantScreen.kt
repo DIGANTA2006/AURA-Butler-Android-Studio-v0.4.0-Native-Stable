@@ -473,7 +473,7 @@ fun CallAssistantScreen(
             )
             permissionRow(
                 label = "Make calls",
-                detail = "Place outbound booking calls via dialer",
+                detail = "Start a SIM booking call with the AURA assistant bridge",
                 granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED,
                 onRequest = { callPhoneLauncher.launch(Manifest.permission.CALL_PHONE) }
             )
