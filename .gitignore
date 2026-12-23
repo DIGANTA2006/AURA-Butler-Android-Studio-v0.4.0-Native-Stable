@@ -66,3 +66,6 @@ AURA-AUTOQA-*/
 *.bak-*
 .aura-backups/
 aura-phase*.ps1
+.callassistant_backups/
+AuraApp_HEAD*.kt
+android/app/release/
