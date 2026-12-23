@@ -22,16 +22,17 @@ import kotlin.concurrent.thread
 /**
  * Single-stream PCM recorder for Call Assistant.
  *
- * One AudioRecord PCM stream is opened per call and tees every frame into two
- * consumers: (1) the VAD/Whisper STT path and (2) the call recording file. This
- * avoids the Android limitation where MediaRecorder and AudioRecord cannot
- * capture from the microphone simultaneously on many devices.
+ * One AudioRecord PCM microphone stream is opened per call and tees available
+ * frames into the VAD/Whisper path and, optionally, a local WAV file.
  *
- * Recording format: WAV (PCM 16-bit mono, 16 kHz) — simple, reliable, playable
- * by MediaPlayer without extra codecs, written to app-scoped external storage.
+ * This is microphone input only, not a cellular call recording. Android may
+ * restrict ordinary-app microphone capture while a voice call is active, and
+ * successful AudioRecord initialization does not prove that caller audio is
+ * present. The app must not claim it has a full two-way call recording or a
+ * dependable live transcript unless the target handset demonstrates that behavior.
  *
- * If recording cannot be initialized on an OEM device, the error is logged and
- * the live STT/TTS conversation + transcript + report continue unaffected.
+ * WAV output is app-scoped and optional. If the microphone is unavailable or
+ * silent, the assistant must handle that as an audio-unavailable condition.
  */
 class CallAssistantRecorder constructor(
     private val context: Context,
