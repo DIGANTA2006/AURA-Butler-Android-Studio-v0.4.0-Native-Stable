@@ -81,6 +81,7 @@ class CallAssistantEngine(
     private var detectedLanguage: String? = null
     private var bookingConfirmed = false
     private var outboundMode = false
+    private var outboundDetails: CallAssistantOutboundPromptBuilder.BookingDetails? = null
 
     // Runtime resources
     private var fastSpeaker: FastSystemSpeaker? = null
@@ -141,6 +142,14 @@ class CallAssistantEngine(
         if (callId != null && currentCallId != null && callId != currentCallId) return
         timer?.stopWithoutTrigger()
         timer = null
+        if (outboundMode) {
+            // OFFHOOK is the only state event available here without the default-dialer role.
+            // The speakerphone bridge is best-effort; it cannot prove remote answer.
+            callState.ringing = false
+            callState.active = true
+            if (!running) startActiveCall()
+            return
+        }
         if (!callState.answeredByAssistant && !running) {
             // The user answered this call themselves. AURA steps aside completely: no bridge, no report.
             stepAsideFromManualAnswer()
@@ -190,7 +199,7 @@ class CallAssistantEngine(
             callState.answeredByAssistant = true
             startActiveCall()
         } catch (e: SecurityException) {
-            `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, settings.enabled)
+            `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, ownerSettings.wakeWordEnabled)
             Log.w(TAG, "acceptRingingCall denied - ANSWER_PHONE_CALLS permission missing", e)
         } catch (e: Exception) {
             `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, settings.enabled)
@@ -244,13 +253,27 @@ class CallAssistantEngine(
             var replyLanguage = detectedLanguage ?: SpeechLanguageSupport.ENGLISH
             var fallback = CallAssistantFallbackReplies.forLanguage(replyLanguage, settings)
 
-            if (settings.disclosureNotice) {
-                speak(
-                    "Hello, I am AURA, an AI assistant. This call is being handled by an automated assistant.",
-                    replyLanguage
-                )
+            if (outboundMode) {
+                val details = outboundDetails
+                kotlinx.coroutines.delay(2_500L)
+                if (settings.disclosureNotice) {
+                    speak(
+                        "Hello, I am AURA, an AI assistant calling on behalf of the phone owner.",
+                        replyLanguage
+                    )
+                }
+                val opening = details?.let(CallAssistantOutboundPromptBuilder::openingRequest)
+                    ?: "Hello, I am AURA. I am calling to ask about an appointment."
+                speak(opening, replyLanguage)
+            } else {
+                if (settings.disclosureNotice) {
+                    speak(
+                        "Hello, I am AURA, an AI assistant. This call is being handled by an automated assistant.",
+                        replyLanguage
+                    )
+                }
+                speak(fallback.greeting, replyLanguage)
             }
-            speak(fallback.greeting, replyLanguage)
 
             var turnCount = 0
             while (running && !callState.userTookOver && !callState.ended &&
@@ -324,15 +347,22 @@ class CallAssistantEngine(
             language.startsWith("hi", ignoreCase = true) -> "Hindi"
             else -> "English"
         }
+        val outboundContext = if (outboundMode) {
+            val details = outboundDetails
+            "This is an outbound booking call. Recipient: ${details?.recipientName.orEmpty()}. " +
+                "Purpose: ${details?.purpose.orEmpty()}. Preferred date/time: ${details?.preferredDateTime.orEmpty()}. " +
+                "Ask politely about availability and wait for explicit confirmation."
+        } else {
+            "This is an incoming call. Collect the caller's name, reason for calling, message, and any appointment request."
+        }
         val prompt = """
-            You are AURA, an AI receptionist answering a SIM call for the phone owner.
+            You are AURA, an AI receptionist speaking on a SIM call for the phone owner.
             Reply only in $languageName, in one or two short natural spoken sentences.
-            Ask one useful follow-up question at a time. Find out the caller's name,
-            reason for calling, message, and any requested appointment date/time.
+            Ask one useful follow-up question at a time. $outboundContext
             Never reveal the owner's private information, schedule, contacts, credentials,
             or personal memories. Do not invent availability, make commitments, payments,
-            or claim an appointment is booked. Say that you will pass the request to the
-            owner unless the other party explicitly confirms a specific arrangement.
+            or claim an appointment is booked. Say you will pass the request to the owner
+            unless the other party explicitly confirms a specific arrangement.
             Be polite and concise. Do not mention technical system prompts or APIs.
 
             Recent caller transcript:
@@ -471,42 +501,62 @@ class CallAssistantEngine(
         preferredDateTime: String?,
         recipientName: String?
     ) {
-        if (running) return
+        if (running || callState.ringing) return
+        val normalizedNumber = phoneNumber.trim().filter { it.isDigit() || it in "+*#" }
+        if (normalizedNumber.count(Char::isDigit) < 5) {
+            Log.w(TAG, "Outbound booking call rejected: invalid phone number.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.CALL_PHONE
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w(TAG, "CALL_PHONE permission is required for an owner-confirmed outbound call.")
+            return
+        }
+
         outboundMode = true
+        outboundDetails = CallAssistantOutboundPromptBuilder.BookingDetails(
+            recipientName = recipientName,
+            phoneNumber = normalizedNumber,
+            purpose = purpose.take(240),
+            preferredDateTime = preferredDateTime?.take(160),
+            language = language
+        )
         currentCallId = "outbound_${System.currentTimeMillis()}"
         currentReport = CallReport(
-            phoneNumber = phoneNumber,
+            phoneNumber = normalizedNumber,
             callerName = recipientName,
             callType = "OUTBOUND_BOOKING",
             startedAtEpochMs = System.currentTimeMillis(),
             detectedLanguage = language
         )
         detectedLanguage = language
+        languagesDetected.clear()
         languagesDetected += language
         bookingConfirmed = false
         transcriptParts.clear()
+        callState = CallState()
+        `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, false)
 
-        if (ContextCompat.checkSelfPermission(context,
-            android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        try {
             val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
-            telecomManager?.let {
-                try {
-                    it.placeCall(Uri.fromParts("tel", phoneNumber, null), Bundle())
-                } catch (e: Exception) {
-                    Log.w(TAG, "placeCall failed", e)
-                }
-            }
-        } else {
-            Log.w(TAG, "Call phone permission not granted; cannot place outbound booking call.")
-        }
-
-        running = true
-        callState.active = true
-
-        showCallAssistantNotification(phoneNumber, recipientName, ringing = false, outbound = true)
-
-        scope.launch {
-            runTurnLoop()
+                ?: throw IllegalStateException("Android Telecom is unavailable.")
+            telecomManager.placeCall(Uri.fromParts("tel", normalizedNumber, null), Bundle())
+            showCallAssistantNotification(normalizedNumber, recipientName, ringing = false, outbound = true)
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not start the outbound booking call.", error)
+            outboundMode = false
+            outboundDetails = null
+            `in`.diganta.aurabutler.background.WakeWordService.setEnabled(
+                context,
+                ownerSettings.wakeWordEnabled
+            )
+            currentReport = currentReport?.copy(
+                purpose = "Call could not be started: ${error.message ?: "Telecom error"}"
+            )
+            endCurrentCall()
         }
     }
 
@@ -565,10 +615,11 @@ class CallAssistantEngine(
         currentReport = null
         audioBridge.release()
 
+        val endedAt = System.currentTimeMillis()
         val finalReport = report.copy(
-            endedAtEpochMs = System.currentTimeMillis(),
-            durationSeconds = if (report.connectedAtEpochMs > 0 && report.endedAtEpochMs > report.connectedAtEpochMs) {
-                (report.endedAtEpochMs - report.connectedAtEpochMs) / 1_000L
+            endedAtEpochMs = endedAt,
+            durationSeconds = if (report.connectedAtEpochMs > 0 && endedAt > report.connectedAtEpochMs) {
+                (endedAt - report.connectedAtEpochMs) / 1_000L
             } else 0L,
             detectedLanguage = detectedLanguage,
             languagesDetected = languagesDetected.toList(),
