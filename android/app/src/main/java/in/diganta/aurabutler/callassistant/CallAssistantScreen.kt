@@ -414,24 +414,28 @@ fun CallAssistantScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        Card {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Opening greeting", fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
-                    value = greeting,
-                    onValueChange = { greeting = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Greeting spoken when AURA answers") },
-                    singleLine = false,
-                    maxLines = 3
-                )
-                OutlinedTextField(
-                    value = ownerTitle,
-                    onValueChange = { ownerTitle = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Owner form of address (e.g. sir)") },
-                    singleLine = true
-                )
+        // The spoken-greeting setting belongs to ASSIST_SPEAK, which is out of scope
+        // for Phase 0. Hide it until ASSIST_SPEAK is requested.
+        if (draft.callAssistant.callMode == "ASSIST_SPEAK") {
+            Card {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Opening greeting", fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = greeting,
+                        onValueChange = { greeting = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Greeting spoken when AURA answers") },
+                        singleLine = false,
+                        maxLines = 3
+                    )
+                    OutlinedTextField(
+                        value = ownerTitle,
+                        onValueChange = { ownerTitle = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Owner form of address (e.g. sir)") },
+                        singleLine = true
+                    )
+                }
             }
         }
 
