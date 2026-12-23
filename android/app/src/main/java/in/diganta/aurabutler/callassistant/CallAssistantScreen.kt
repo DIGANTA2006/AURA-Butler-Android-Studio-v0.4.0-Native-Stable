@@ -119,6 +119,47 @@ fun CallAssistantScreen(
             Toast.makeText(context, "Phone permission was not granted. AURA did not place the call.", Toast.LENGTH_LONG).show()
         }
     }
+    val outboundCallPermissionsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        refreshPermissionState()
+        val pending = pendingOutboundBooking
+        pendingOutboundBooking = null
+        val granted = pending != null &&
+            (results[Manifest.permission.CALL_PHONE] == true ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) &&
+            (results[Manifest.permission.READ_PHONE_STATE] == true ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) &&
+            (results[Manifest.permission.RECORD_AUDIO] == true ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+        if (granted && pending != null) {
+            onStartOutboundBooking(pending)
+        } else if (pending != null) {
+            Toast.makeText(
+                context,
+                "AURA needs Phone, Phone state, and Microphone permissions to attempt an AI booking call. No call was placed.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    fun requestOutboundCallPermissions(details: `in`.diganta.aurabutler.callassistant.CallAssistantOutboundPromptBuilder.BookingDetails) {
+        val required = listOf(
+            Manifest.permission.CALL_PHONE,
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.RECORD_AUDIO
+        )
+        val missing = required.filter { permission ->
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            onStartOutboundBooking(details)
+        } else {
+            pendingOutboundBooking = details
+            outboundCallPermissionsLauncher.launch(missing.toTypedArray())
+        }
+    }
+
     val answerPhoneLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -455,17 +496,8 @@ fun CallAssistantScreen(
         if (showingBookingForm) {
             BookingCallForm(
                 onConfirm = { details ->
-                    if (ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.CALL_PHONE
-                        ) == PackageManager.PERMISSION_GRANTED
-                    ) {
-                        onStartOutboundBooking(details)
-                        showingBookingForm = false
-                    } else {
-                        pendingOutboundBooking = details
-                        callPhoneLauncher.launch(Manifest.permission.CALL_PHONE)
-                    }
+                    requestOutboundCallPermissions(details)
+                    showingBookingForm = false
                 },
                 onCancel = { showingBookingForm = false }
             )
