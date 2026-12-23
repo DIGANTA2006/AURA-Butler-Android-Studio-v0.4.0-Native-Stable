@@ -123,6 +123,7 @@ class CallAssistantEngine(
         outboundMode = false
 
         callState = CallState(ringing = true)
+        callOutcome = null
 
         stateMachine = CallReceiveStateMachine(callId = callId) { transition ->
             Log.i("AuraCall", "call=${transition.callId} from=${transition.from.name} to=${transition.to.name} ts=${transition.timestampMillis}")
