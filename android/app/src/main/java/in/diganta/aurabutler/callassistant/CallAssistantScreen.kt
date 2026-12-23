@@ -53,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import `in`.diganta.aurabutler.MainActivity
@@ -92,37 +91,54 @@ fun CallAssistantScreen(
 
     var permissionsGranted by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        permissionsGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    fun refreshPermissionState() {
+        permissionsGranted = listOf(
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.ANSWER_PHONE_CALLS,
+            Manifest.permission.CALL_PHONE,
+            Manifest.permission.RECORD_AUDIO
+        ).all { permission ->
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        }
     }
+
+    LaunchedEffect(Unit) { refreshPermissionState() }
 
     val callPhoneLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (!granted) Toast.makeText(context, "Call permission is required to place booking calls.", Toast.LENGTH_SHORT).show()
+        refreshPermissionState()
+        if (!granted) Toast.makeText(context, "Call permission was not granted. AURA will open the dialer for manual calls.", Toast.LENGTH_SHORT).show()
     }
     val answerPhoneLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (!granted) Toast.makeText(context, "Answer phone calls permission is required for auto-answer.", Toast.LENGTH_SHORT).show()
+        refreshPermissionState()
+        if (!granted) Toast.makeText(context, "Answer phone calls permission is required for auto-answer attempts.", Toast.LENGTH_SHORT).show()
     }
     val recordAudioLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (!granted) Toast.makeText(context, "Microphone permission is required for call listening and recording.", Toast.LENGTH_SHORT).show()
+        refreshPermissionState()
+        if (!granted) Toast.makeText(context, "Microphone permission was not granted.", Toast.LENGTH_SHORT).show()
     }
     val readPhoneStateLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        refreshPermissionState()
         if (!granted) Toast.makeText(context, "Phone state permission is required to detect ringing calls.", Toast.LENGTH_SHORT).show()
     }
     val contactsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (!granted) Toast.makeText(context, "Contacts permission is required to match caller names.", Toast.LENGTH_SHORT).show()
+        refreshPermissionState()
+        if (!granted) Toast.makeText(context, "Contacts permission was not granted.", Toast.LENGTH_SHORT).show()
+    }
+
+    val allPermissionsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        refreshPermissionState()
     }
 
     fun requestMissingPermissions() {
@@ -133,11 +149,7 @@ fun CallAssistantScreen(
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) missing += Manifest.permission.RECORD_AUDIO
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) missing += Manifest.permission.READ_CONTACTS
         if (missing.isNotEmpty()) {
-            ActivityCompat.requestPermissions(
-                (context as? Activity) ?: return,
-                missing.toTypedArray(),
-                1001
-            )
+            allPermissionsLauncher.launch(missing.toTypedArray())
         }
     }
 
@@ -254,7 +266,7 @@ fun CallAssistantScreen(
                     Column {
                         Text("AI Call Assistant", fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (assistantEnabled) "Auto-answers ringing calls after ${ringDelay}s and speaks on your behalf."
+                            if (assistantEnabled) "Attempts to answer ringing calls after ${ringDelay}s. Cellular audio access is not guaranteed."
                             else "Disabled. AURA will not answer calls.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -302,7 +314,7 @@ fun CallAssistantScreen(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Language priority", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "AURA detects Bengali, Hindi, or English from the caller and replies in the same language.",
+                    "When usable caller audio is available, AURA attempts to detect Bengali, Hindi, or English and reply in that language.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -333,7 +345,7 @@ fun CallAssistantScreen(
                     )
                     Column {
                         Text("Record calls locally", fontWeight = FontWeight.SemiBold)
-                        Text("WAV recording saved to AURA's private app storage and attached to the call report.", style = MaterialTheme.typography.bodySmall)
+                        Text("Records microphone input when available. Android may block cellular call audio; obtain caller consent before recording.", style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.weight(1f))
                     Switch(checked = disclosureNotice, onCheckedChange = { disclosureNotice = it })
@@ -408,7 +420,7 @@ fun CallAssistantScreen(
             )
             permissionRow(
                 label = "Microphone",
-                detail = "Listen to caller and record",
+                detail = "Microphone input; cellular audio is not guaranteed",
                 granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
                 onRequest = { recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO) }
             )
