@@ -255,15 +255,11 @@ class CallAssistantEngine(
 
             if (outboundMode) {
                 val details = outboundDetails
+                // Outbound openingRequest already identifies AURA as an AI assistant.
+                // A short settle delay gives Telecom time to switch to the active call route.
                 kotlinx.coroutines.delay(2_500L)
-                if (settings.disclosureNotice) {
-                    speak(
-                        "Hello, I am AURA, an AI assistant calling on behalf of the phone owner.",
-                        replyLanguage
-                    )
-                }
                 val opening = details?.let(CallAssistantOutboundPromptBuilder::openingRequest)
-                    ?: "Hello, I am AURA. I am calling to ask about an appointment."
+                    ?: "Hello, I am AURA, an AI assistant calling on behalf of the phone owner."
                 speak(opening, replyLanguage)
             } else {
                 if (settings.disclosureNotice) {
