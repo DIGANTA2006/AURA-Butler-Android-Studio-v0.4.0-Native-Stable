@@ -202,7 +202,7 @@ class CallAssistantEngine(
             `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, ownerSettings.wakeWordEnabled)
             Log.w(TAG, "acceptRingingCall denied - ANSWER_PHONE_CALLS permission missing", e)
         } catch (e: Exception) {
-            `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, settings.enabled)
+            `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, ownerSettings.wakeWordEnabled)
             Log.w(TAG, "acceptRingingCall failed", e)
         }
     }
@@ -595,7 +595,7 @@ class CallAssistantEngine(
         recorder = null
         timer?.shutdown()
         timer = null
-        `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, settings.enabled)
+        `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, ownerSettings.wakeWordEnabled)
         endCurrentCall()
     }
 
@@ -609,9 +609,14 @@ class CallAssistantEngine(
         recorder = null
         timer?.shutdown()
         timer = null
-        `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, settings.enabled)
+        `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, ownerSettings.wakeWordEnabled)
 
-        val report = currentReport ?: return
+        val report = currentReport ?: run {
+            outboundMode = false
+            outboundDetails = null
+            return
+        }
+        val requestedPurpose = outboundDetails?.purpose
         currentReport = null
         audioBridge.release()
 
@@ -638,9 +643,12 @@ class CallAssistantEngine(
             languagesDetected = finalReport.languagesDetected,
             transcript = finalReport.transcript,
             audioPath = finalReport.audioPath,
-            bookingConfirmed = finalReport.bookingConfirmed
+            bookingConfirmed = finalReport.bookingConfirmed,
+            purposeHint = requestedPurpose
         )
         saveReport(analysed)
+        outboundMode = false
+        outboundDetails = null
         onCallEnded(analysed)
     }
 
