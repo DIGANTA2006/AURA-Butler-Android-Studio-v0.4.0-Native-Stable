@@ -1,9 +1,7 @@
 package `in`.diganta.aurabutler.ui
 
 import android.Manifest
-import android.app.Activity
-import android.app.role.RoleManager
-import android.content.BroadcastReceiver
+remove Activity importremove RoleManager importimport android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -201,12 +199,6 @@ private fun loadInstalledAppLabels(context: Context): List<Pair<String, String>>
             .sortedBy { it.second.lowercase(Locale.ROOT) }
     }.getOrDefault(emptyList())
 
-private fun isDefaultDialerRoleHeld(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
-    return context.getSystemService(RoleManager::class.java)
-        ?.isRoleHeld(RoleManager.ROLE_DIALER) == true
-}
-
 @Composable
 private fun KeyCheckRow(label: String, key: String, status: String?, onTest: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -310,33 +302,6 @@ internal fun SettingsScreen(
 ) {
     var draft by remember(settings) { mutableStateOf(settings) }
     val context = LocalContext.current
-    var defaultPhoneRoleHeld by remember { mutableStateOf(false) }
-    var phoneRoleStatus by remember { mutableStateOf("") }
-    val phoneRoleLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        defaultPhoneRoleHeld = isDefaultDialerRoleHeld(context)
-        phoneRoleStatus = if (defaultPhoneRoleHeld) {
-            "AURA is selected. Incoming call controls open in the main AURA app."
-        } else {
-            "Default-phone permission was not granted."
-        }
-    }
-    fun requestAurasPhoneRole() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val manager = context.getSystemService(RoleManager::class.java)
-            if (manager?.isRoleAvailable(RoleManager.ROLE_DIALER) == true) {
-                phoneRoleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
-            } else {
-                phoneRoleStatus = "This device does not expose Android's default-phone role."
-            }
-        } else {
-            context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-        }
-    }
-    LaunchedEffect(context) {
-        defaultPhoneRoleHeld = isDefaultDialerRoleHeld(context)
-    }
     var showNotificationAppPicker by remember { mutableStateOf(false) }
     val imageSettings = remember(context) { ImageSettings(context) }
     val routingKeyStore = remember(context) { `in`.diganta.aurabutler.data.ModelRoutingKeyStore(context) }
@@ -1263,26 +1228,23 @@ internal fun SettingsScreen(
         }
         item { SectionTitle("Behaviour", Icons.Rounded.Settings) }
         item {
-            Card {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Incoming calls in AURA", fontWeight = FontWeight.SemiBold)
+                    Text("Your existing Phone app stays the default", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Enable AURA as Android's default phone app. Incoming SIM calls will open the live-call controls in this main AURA screen; there is no separate AURA dialler screen. Android does not expose cellular call audio to ordinary apps, so AURA cannot speak to SIM callers or book appointments over that audio path.",
+                        "AURA does not request Android's default-dialer role. When you enable Call Assistant from the AURA menu, it monitors call state with your permission and can attempt to answer an unanswered call after your chosen delay using ANSWER_PHONE_CALLS. It then tries a speakerphone/microphone conversation bridge; audio quality and availability depend on Android and your Vivo device and must be tested.",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = ::requestAurasPhoneRole,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Rounded.Call, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (defaultPhoneRoleHeld) "AURA phone integration enabled" else "Enable in-app incoming-call controls")
-                    }
-                    if (phoneRoleStatus.isNotBlank()) {
-                        Text(phoneRoleStatus, style = MaterialTheme.typography.bodySmall)
-                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Open the Call Assistant page from the AURA menu to enable it, set the delay and greeting, and review reports. Your normal Phone app continues to ring and handle calls you answer yourself.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }
