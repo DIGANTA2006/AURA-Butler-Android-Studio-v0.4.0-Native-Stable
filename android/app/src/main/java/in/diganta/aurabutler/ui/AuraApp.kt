@@ -718,6 +718,7 @@ fun AuraApp(
                 }
                 }
             }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHost) }
     ) { innerPadding ->
