@@ -318,7 +318,7 @@ class CallAssistantEngine(
      */
     private suspend fun generateCallerReply(transcript: String, language: String): String? {
         val provider = hybridAiProvider ?: return null
-        val recent = transcriptParts.takeLast(6).joinToString("\\n")
+        val recent = transcriptParts.takeLast(6).joinToString("\n")
         val languageName = when {
             language.startsWith("bn", ignoreCase = true) -> "Bengali"
             language.startsWith("hi", ignoreCase = true) -> "Hindi"
@@ -342,9 +342,16 @@ class CallAssistantEngine(
             $transcript
         """.trimIndent()
 
-        return withTimeoutOrNull(CALL_ASSISTANT_AI_TIMEOUT_MS) {
-            provider.answer(prompt, ConversationContext.empty(ownerSettings))
-        }?.trim()?.take(1_200)?.takeIf(String::isNotBlank)
+        return try {
+            withTimeoutOrNull(CALL_ASSISTANT_AI_TIMEOUT_MS) {
+                provider.answer(prompt, ConversationContext.empty(ownerSettings))
+            }?.trim()?.take(1_200)?.takeIf(String::isNotBlank)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Configured AI provider could not answer the live caller; using local fallback.", error)
+            null
+        }
     }
 
     private fun isExplicitBookingConfirmation(text: String): Boolean {
