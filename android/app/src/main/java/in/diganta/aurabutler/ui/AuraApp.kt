@@ -261,6 +261,30 @@ fun AuraApp(
         }
     }
 
+    val outboundCallPermissions = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val action = pendingOutboundCallAction
+        pendingOutboundCallAction = null
+        val allGranted = results.values.all { it } &&
+            action != null &&
+            listOf(
+                Manifest.permission.CALL_PHONE,
+                Manifest.permission.READ_PHONE_STATE,
+                Manifest.permission.RECORD_AUDIO
+            ).all { permission ->
+                ContextCompat.checkSelfPermission(context, permission) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
+        if (allGranted && action != null) {
+            viewModel.approveAction(action)
+        } else {
+            viewModel.showMessage(
+                "Call phone, phone state, and microphone permissions are required for AURA-assisted booking calls."
+            )
+        }
+    }
+
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
