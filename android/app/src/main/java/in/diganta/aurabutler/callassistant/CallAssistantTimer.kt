@@ -12,50 +12,80 @@ class CallAssistantTimer(
     private val ringDelaySeconds: Int,
     private val onTimeout: () -> Unit
 ) {
+    init {
+        require(ringDelaySeconds >= 0) { "ringDelaySeconds must not be negative" }
+    }
+
     enum class State { IDLE, RUNNING, TRIGGERED, CANCELLED }
 
     @Volatile private var state: State = State.IDLE
     private var task: java.util.TimerTask? = null
-    private val timer = java.util.Timer("CallAssistantTimer", true)
+    private var timer = java.util.Timer("CallAssistantTimer", true)
+    private var timerActive = true
+    private var shutdown = false
 
     val currentState: State
         get() = state
 
+    @Synchronized
     fun start() {
+        if (shutdown) return
         cancelLocked()
+        ensureTimerAvailable()
         state = State.RUNNING
         task = object : java.util.TimerTask() {
             override fun run() {
-                if (state == State.RUNNING) {
-                    state = State.TRIGGERED
-                    onTimeout()
-                }
+                fireIfRunning()
             }
         }
         timer.schedule(task, ringDelaySeconds.toLong() * 1_000L)
     }
 
     /** Call when the call is answered by the user or assistant before the timer fires. */
+    @Synchronized
     fun cancel() {
         cancelLocked()
         state = State.CANCELLED
         timer.cancel()
+        timerActive = false
     }
 
     /** Call when the call transitions out of ringing (answered/rejected/disconnected) without a timeout. */
+    @Synchronized
     fun stopWithoutTrigger() {
         cancelLocked()
-        if (state == State.RUNNING) state = State.CANCELLED
+        if (state == State.RUNNING || state == State.IDLE) state = State.CANCELLED
         timer.cancel()
+        timerActive = false
     }
 
+    @Synchronized
     private fun cancelLocked() {
         task?.cancel()
         task = null
     }
 
+    @Synchronized
+    private fun fireIfRunning() {
+        if (state == State.RUNNING) {
+            state = State.TRIGGERED
+            onTimeout()
+        }
+    }
+
+    private fun ensureTimerAvailable() {
+        if (!timerActive) {
+            timer = java.util.Timer("CallAssistantTimer", true)
+            timerActive = true
+        }
+    }
+
+    @Synchronized
     fun shutdown() {
         cancelLocked()
         timer.cancel()
+        timerActive = false
+        shutdown = true
+        state = State.CANCELLED
     }
 }

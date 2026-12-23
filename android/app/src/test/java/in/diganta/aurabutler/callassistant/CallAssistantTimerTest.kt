@@ -20,52 +20,50 @@ class CallAssistantTimerTest {
     }
 
     @Test
-    fun timerFiresAfterDelay() throws Exception {
+    fun timerFiresAfterDelay() {
         var fired = false
         val timer = CallAssistantTimer(1) { fired = true }
         timer.start()
-        // 1 ms delay — should fire almost immediately.
-        TimeUnit.MILLISECONDS.sleep(100)
+        TimeUnit.MILLISECONDS.sleep(1_100)
         assertTrue(fired)
         assertEquals(CallAssistantTimer.State.TRIGGERED, timer.currentState)
         timer.shutdown()
     }
 
     @Test
-    fun cancelBeforeTimeoutPreventsTrigger() throws Exception {
+    fun cancelBeforeTimeoutPreventsTrigger() {
         var fired = false
         val timer = CallAssistantTimer(1) { fired = true }
         timer.start()
         timer.cancel()
         assertEquals(CallAssistantTimer.State.CANCELLED, timer.currentState)
-        // Give ample time past the 1 ms delay to confirm it never fired.
-        TimeUnit.MILLISECONDS.sleep(200)
+        TimeUnit.MILLISECONDS.sleep(1_100)
         assertFalse(fired)
         timer.shutdown()
     }
 
     @Test
-    fun stopWithoutTriggerLeavesCancelledWhenRunning() throws Exception {
+    fun stopWithoutTriggerLeavesCancelledWhenRunning() {
         var fired = false
         val timer = CallAssistantTimer(1) { fired = true }
         timer.start()
         timer.stopWithoutTrigger()
         assertEquals(CallAssistantTimer.State.CANCELLED, timer.currentState)
-        TimeUnit.MILLISECONDS.sleep(200)
+        TimeUnit.MILLISECONDS.sleep(1_100)
         assertFalse(fired)
         timer.shutdown()
     }
 
     @Test
-    fun reusingTimerAfterCancelStartsFresh() throws Exception {
+    fun reusingTimerAfterCancelStartsFresh() {
         var fires = 0
         val timer = CallAssistantTimer(1) { fires++ }
         timer.start()
-        TimeUnit.MILLISECONDS.sleep(150)
+        TimeUnit.MILLISECONDS.sleep(1_100)
         assertEquals(1, fires)
         timer.cancel()
         timer.start()
-        TimeUnit.MILLISECONDS.sleep(150)
+        TimeUnit.MILLISECONDS.sleep(1_100)
         assertEquals(2, fires)
         timer.shutdown()
     }
