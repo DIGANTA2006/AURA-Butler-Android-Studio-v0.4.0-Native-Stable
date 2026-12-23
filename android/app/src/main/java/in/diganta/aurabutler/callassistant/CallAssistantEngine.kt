@@ -41,19 +41,19 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The Call Assistant conversation engine.
+ * Experimental Call Assistant conversation engine.
  *
- * Runs the half-duplex two-way call loop over the speakerphone bridge:
- *   TTS speak -> onDone + ~300 ms acoustic settle -> STT listen (VAD EOS +
- *   bounded timeout) -> HybridAiProvider (or graceful fallback scripted replies)
- *   -> TTS -> repeat.
+ * It attempts a half-duplex loop through speakerphone TTS and an ordinary
+ * AudioRecord microphone stream. Android does not expose cellular downlink/
+ * uplink PCM to ordinary apps; during an active voice call, microphone capture
+ * may also be blocked by the platform or OEM. Consequently the loop can fail to
+ * hear the caller even when Telecom accepts the call. It must not be described
+ * as reliable two-way SIM-call AI without device-specific proof.
  *
- * One shared AudioRecord PCM stream feeds STT; call recording is teed inside the
- * recorder so MediaRecorder and AudioRecord are never open simultaneously.
- *
- * Graceful degradation: if HybridAiProvider is offline/unconfigured/timed out,
- * polite scripted replies in the caller's language still collect who is calling,
- * the purpose/message, booking details, and save the full report + recording.
+ * When usable microphone audio is available, the engine runs bounded VAD/Whisper
+ * transcription and a configured HybridAiProvider, then speaks a short answer.
+ * Otherwise it can only use scripted prompts or report that it could not hear.
+ * This is not a replacement for the separate owner-hosted VoIP audio path.
  */
 class CallAssistantEngine(
     private val context: Context,
