@@ -1,6 +1,5 @@
 package `in`.diganta.aurabutler.callassistant
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Icon
 import `in`.diganta.aurabutler.model.ButlerSettings
-import `in`.diganta.aurabutler.telephony.AuraPhoneActivity
 import `in`.diganta.aurabutler.telephony.AuraVoipCard
 
 /**
@@ -82,16 +80,21 @@ fun CallAssistantScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "AI conversations use AURA VoIP",
+                    "AURA works alongside your existing Phone app",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Android does not provide ordinary apps with the two-way audio stream of a cellular SIM call. AURA therefore cannot reliably listen to, speak into, or record a SIM call. Automatic SIM answering and the old simulated AI call loop are disabled.",
+                    "AURA will not request Android's default-phone role and will not replace your current Phone app. Your existing Phone app remains responsible for the normal incoming-call screen, call audio and SIM call controls.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    "For an AI voice conversation, configure the owner-hosted AURA VoIP endpoint below. It uses your own server and does not dial normal telephone numbers.",
+                    "Important limitation: Android does not give ordinary third-party apps the two-way audio stream of a cellular call. AURA can monitor call state and, where Android permits, request call actions, but it cannot reliably listen to the caller or speak into a SIM call as an AI assistant. The old simulated SIM-call conversation has therefore been disabled rather than presented as working.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "AURA VoIP below is a separate AI conversation with your own server. It does not dial a normal SIM/landline number.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -99,23 +102,6 @@ fun CallAssistantScreen(
         }
 
         AuraVoipCard(context)
-
-        OutlinedButton(
-            onClick = {
-                runCatching {
-                    context.startActivity(Intent(context, AuraPhoneActivity::class.java))
-                }.onFailure {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Could not open AURA Native Phone: ${it.message ?: "unknown error"}",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Open SIM calls and call history")
-        }
 
         Spacer(Modifier.height(12.dp))
     }
