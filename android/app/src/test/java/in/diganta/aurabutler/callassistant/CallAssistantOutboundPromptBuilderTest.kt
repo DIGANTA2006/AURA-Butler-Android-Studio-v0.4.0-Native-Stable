@@ -18,7 +18,9 @@ class CallAssistantOutboundPromptBuilderTest {
         assertTrue(text.contains("doctor appointment"))
         assertTrue(text.contains("tomorrow 10am"))
         assertTrue(text.contains("BENGALI"))
-        assertTrue(text.contains("Open the phone dialer"))
+        assertTrue(text.contains("current Phone app"))
+        assertTrue(text.contains("not become the default dialer"))
+        assertTrue(text.contains("speakerphone/microphone bridge"))
     }
 
     @Test fun openingRequestIsLanguageSpecific() {
