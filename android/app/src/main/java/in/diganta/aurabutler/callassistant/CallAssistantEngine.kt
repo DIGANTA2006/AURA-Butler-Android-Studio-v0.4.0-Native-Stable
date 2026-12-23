@@ -382,10 +382,18 @@ class CallAssistantEngine(
 
     private fun isExplicitBookingConfirmation(text: String): Boolean {
         val lower = text.lowercase()
+        val explicitDenials = listOf(
+            "not confirmed", "not yet confirmed", "not booked", "not finalized",
+            "cannot confirm", "can't confirm", "isn't confirmed", "is not confirmed",
+            "নিশ্চিত নয়", "এখনও নিশ্চিত নয়", "বুক হয়নি",
+            "पुष्टि नहीं", "अभी पुष्टि नहीं", "बुक नहीं हुई"
+        )
+        if (explicitDenials.any { it in lower }) return false
         return listOf(
             "yes, confirmed", "appointment is confirmed", "booking is confirmed",
-            "that time is confirmed", "confirmed for", "নিশ্চিত হয়েছে", "নিশ্চিত",
-            "पुष्टि हो गई", "पक्का है"
+            "that time is confirmed", "confirmed for", "নিশ্চিত হয়েছে",
+            "অ্যাপয়েন্টমেন্ট নিশ্চিত", "পাকা হয়েছে", "पुष्टि हो गई", "पक्का है",
+            "अपॉइंटमेंट पक्का"
         ).any { it in lower }
     }
 
