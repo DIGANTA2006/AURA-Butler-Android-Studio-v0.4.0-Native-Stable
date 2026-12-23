@@ -87,7 +87,10 @@ class CallAssistantEngine(
     private var fastSpeaker: FastSystemSpeaker? = null
     private var recorder: CallAssistantRecorder? = null
     private var timer: CallAssistantTimer? = null
+    private var connectWatchdog: CallAssistantTimer? = null
     private var currentCallId: String? = null
+    private var stateMachine: CallReceiveStateMachine? = null
+    private var callOutcome: String? = null
 
     @Volatile private var running = false
     // PCM frames from the call's single audio stream. Collected only while the caller is being listened to.
@@ -110,7 +113,7 @@ class CallAssistantEngine(
         currentReport = CallReport(
             phoneNumber = phoneNumber,
             callerName = contactName,
-            callType = "INCOMING_AUTO_ANSWERED",
+            callType = "INCOMING_RINGING",
             startedAtEpochMs = System.currentTimeMillis()
         )
         transcriptParts.clear()
@@ -121,19 +124,33 @@ class CallAssistantEngine(
 
         callState = CallState(ringing = true)
 
-        showCallAssistantNotification(phoneNumber, contactName, ringing = true)
-
-        timer = CallAssistantTimer(settings.ringDelaySeconds.coerceIn(
-            CallAssistantConfig.MIN_RING_DELAY_SECONDS,
-            CallAssistantConfig.MAX_RING_DELAY_SECONDS
-        )) {
-            mainHandler.post { onAutoAnswerTimeout() }
+        stateMachine = CallReceiveStateMachine(callId = callId) { transition ->
+            Log.i("AuraCall", "call=${transition.callId} from=${transition.from.name} to=${transition.to.name} ts=${transition.timestampMillis}")
         }
-        timer?.start()
+
+        when (settings.callMode) {
+            "AUTO_ANSWER_SILENT" -> {
+                timer = CallAssistantTimer(settings.ringDelaySeconds.coerceIn(
+                    CallAssistantConfig.MIN_RING_DELAY_SECONDS,
+                    CallAssistantConfig.MAX_RING_DELAY_SECONDS
+                )) {
+                    mainHandler.post { onAutoAnswerTimeout() }
+                }
+                timer?.start()
+                showCallAssistantNotification(phoneNumber, contactName, ringing = true)
+            }
+            else -> {
+                // NOTIFY_ONLY (default): never answer, never speak. Post a notification
+                // with the number and time, then wait for the call to end.
+                showCallAssistantNotification(phoneNumber, contactName, ringing = true)
+            }
+        }
     }
 
     private fun onAutoAnswerTimeout() {
-        if (!running && !callState.userTookOver && !callState.ended && callState.ringing) {
+        if (callState.ringing && !callState.ended && !callState.userTookOver) {
+            stateMachine?.onAcceptRequested()
+            callOutcome = "ANSWER_REQUESTED"
             answerNow()
         }
     }
@@ -142,6 +159,7 @@ class CallAssistantEngine(
         if (callId != null && currentCallId != null && callId != currentCallId) return
         timer?.stopWithoutTrigger()
         timer = null
+
         if (outboundMode) {
             // OFFHOOK is the only state event available here without the default-dialer role.
             // The speakerphone bridge is best-effort; it cannot prove remote answer.
@@ -150,14 +168,36 @@ class CallAssistantEngine(
             if (!running) startActiveCall()
             return
         }
-        if (!callState.answeredByAssistant && !running) {
-            // The user answered this call themselves. AURA steps aside completely: no bridge, no report.
-            stepAsideFromManualAnswer()
-            return
+
+        when (settings.callMode) {
+            "NOTIFY_ONLY" -> {
+                // NOTIFY_ONLY never answers. OFFHOOK means the user (or the system)
+                // answered the call themselves; AURA steps aside completely.
+                callState.ringing = false
+                callState.ended = true
+                stepAsideFromManualAnswer()
+            }
+            "AUTO_ANSWER_SILENT" -> {
+                stateMachine?.onOffhook()
+                when (stateMachine?.currentState) {
+                    CallReceiveState.CONNECTED -> {
+                        callState.ringing = false
+                        callState.active = true
+                        callOutcome = "CONNECTED"
+                        startConnectWatchdog()
+                        if (!running) startActiveCallSilent()
+                    }
+                    CallReceiveState.MANUAL_ANSWER -> {
+                        callState.ringing = false
+                        callState.ended = true
+                        callOutcome = "MANUAL_ANSWER"
+                        stepAsideFromManualAnswer()
+                    }
+                    else -> Unit // still ANSWER_REQUESTED: wait for the connect watchdog
+                }
+            }
+            else -> Unit
         }
-        callState.ringing = false
-        callState.active = true
-        if (!running) startActiveCall()
     }
 
     /** Notification "Answer now": AURA answers a call it is still waiting on. */
@@ -184,6 +224,10 @@ class CallAssistantEngine(
         callState.ended = true
         timer?.stopWithoutTrigger()
         timer = null
+        connectWatchdog?.shutdown()
+        connectWatchdog = null
+        stateMachine?.onCallEnded()
+        callOutcome = stateMachine?.currentState?.name
         endCurrentCall()
     }
 
@@ -191,19 +235,28 @@ class CallAssistantEngine(
         val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
         if (telecomManager == null) {
             Log.w(TAG, "TelecomManager unavailable; cannot auto-answer")
+            stateMachine?.onAcceptSecurityException()
+            callOutcome = "ANSWER_FAILED"
+            endCurrentCall()
             return
         }
         try {
             `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, false)
             telecomManager.acceptRingingCall()
-            callState.answeredByAssistant = true
-            startActiveCall()
         } catch (e: SecurityException) {
             `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, ownerSettings.wakeWordEnabled)
             Log.w(TAG, "acceptRingingCall denied - ANSWER_PHONE_CALLS permission missing", e)
+            stateMachine?.onAcceptSecurityException()
+            callOutcome = "ANSWER_FAILED"
+            endCurrentCall()
+            return
         } catch (e: Exception) {
             `in`.diganta.aurabutler.background.WakeWordService.setEnabled(context, ownerSettings.wakeWordEnabled)
             Log.w(TAG, "acceptRingingCall failed", e)
+            stateMachine?.onAcceptSecurityException()
+            callOutcome = "ANSWER_FAILED"
+            endCurrentCall()
+            return
         }
     }
 
@@ -246,6 +299,57 @@ class CallAssistantEngine(
         scope.launch {
             runTurnLoop()
         }
+    }
+
+    /** Start a 4-second watchdog: if OFFHOOK never arrives, fail the call. */
+    private fun startConnectWatchdog() {
+        connectWatchdog?.shutdown()
+        connectWatchdog = CallAssistantTimer(
+            ringDelaySeconds = (CallAssistantConfig.CONNECT_TIMEOUT_MS / 1000).coerceAtLeast(1),
+            onTimeout = {
+                mainHandler.post {
+                    stateMachine?.onConnectTimeout()
+                    callOutcome = "ANSWER_FAILED"
+                    endCurrentCall()
+                }
+            }
+        )
+        connectWatchdog?.start()
+    }
+
+    /**
+     * Start an active AUTO_ANSWER_SILENT call without the audio bridge, without speech,
+     * and without the turn loop. The recorder starts only if recording is enabled in settings.
+     */
+    private fun startActiveCallSilent() {
+        if (running) return
+        running = true
+        callState.active = true
+
+        currentReport?.let { report ->
+            currentReport = report.copy(connectedAtEpochMs = System.currentTimeMillis())
+        }
+
+        val recordingFile = if (settings.recordingEnabled) {
+            File(
+                context.getExternalFilesDir(null) ?: context.cacheDir,
+                "AURA_call_${System.currentTimeMillis()}.wav"
+            )
+        } else null
+        recorder = CallAssistantRecorder(context, SAMPLE_RATE) { _ ->
+            // Silent mode: no listening, no turn loop.
+        }
+        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
+            == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            recorder?.start(recordingFile)
+        } else {
+            Log.w(TAG, "Record audio permission not granted; silent call without recording.")
+        }
+        currentReport?.let { report ->
+            currentReport = report.copy(audioPath = recordingFile?.absolutePath)
+        }
+
+        showCallAssistantNotification(currentReport?.phoneNumber, currentReport?.callerName, ringing = false)
     }
 
     private suspend fun runTurnLoop() {
@@ -636,10 +740,17 @@ class CallAssistantEngine(
             bookingConfirmed = bookingConfirmed
         )
 
+        val callTypeLabel = when (callOutcome) {
+            "CONNECTED" -> "INCOMING_AUTO_ANSWERED"
+            "ANSWER_FAILED" -> "INCOMING_ANSWER_FAILED"
+            "MANUAL_ANSWER" -> "INCOMING_MANUAL_ANSWER"
+            "ENDED_UNANSWERED", "RINGING" -> "INCOMING_UNANSWERED"
+            else -> finalReport.callType
+        }
         val analysed = CallAssistantReportBuilder.build(
             phoneNumber = finalReport.phoneNumber,
             contactName = finalReport.callerName,
-            callType = finalReport.callType,
+            callType = callTypeLabel,
             startedAtEpochMs = finalReport.startedAtEpochMs,
             connectedAtEpochMs = finalReport.connectedAtEpochMs,
             endedAtEpochMs = finalReport.endedAtEpochMs,

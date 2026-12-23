@@ -6,6 +6,7 @@ package `in`.diganta.aurabutler.model
  */
 data class CallAssistantSettings(
     val enabled: Boolean = false,
+    val callMode: String = "NOTIFY_ONLY",
     val ringDelaySeconds: Int = 27,
     val recordingEnabled: Boolean = false,
     val disclosureNotice: Boolean = true,

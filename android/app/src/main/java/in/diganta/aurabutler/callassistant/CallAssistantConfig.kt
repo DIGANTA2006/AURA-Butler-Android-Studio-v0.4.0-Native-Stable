@@ -18,6 +18,7 @@ object CallAssistantConfig {
     const val LISTEN_EOS_SILENCE_MS = 900
     const val TURN_MAX_SECONDS = 45
     const val TURN_MAX_COUNT = 8
+    const val CONNECT_TIMEOUT_MS = 4000
 
     const val CALL_REPORT_NOTIFICATION_ID = 3201
     const val CALL_ASSISTANT_FOREGROUND_ID = 3202
