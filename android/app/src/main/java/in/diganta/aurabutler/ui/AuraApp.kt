@@ -641,7 +641,8 @@ fun AuraApp(
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            TopAppBar(
+            if (!showCallAssistant) {
+                TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
                 ),
@@ -677,10 +678,12 @@ fun AuraApp(
                         Icon(Icons.Rounded.Menu, contentDescription = "Open menu")
                     }
                 }
-            )
+                )
+            }
         },
         bottomBar = {
-            GlassSurface(
+            if (!showCallAssistant) {
+                GlassSurface(
                 modifier = Modifier.tilt3D(maxDegrees = 4f),
                 shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
             ) {
@@ -713,6 +716,7 @@ fun AuraApp(
                         alwaysShowLabel = configuration.screenWidthDp >= 440
                     )
                 }
+                }
             }
             }
         },
@@ -724,7 +728,17 @@ fun AuraApp(
                 .padding(innerPadding)
                 .imePadding()
         ) {
-            when (state.selectedTab) {
+            if (showCallAssistant) {
+                CallAssistantScreen(
+                    settings = state.settings,
+                    onBack = { showCallAssistant = false },
+                    onSave = viewModel::saveSettings,
+                    onStopLegacyAssistant = {
+                        `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
+                    }
+                )
+            } else {
+                when (state.selectedTab) {
                 AppTab.BUTLER -> ButlerScreen(
                     state = state,
                     onInput = viewModel::setInput,
@@ -803,26 +817,10 @@ fun AuraApp(
                     }
                 )
             }
+            }
         }
 
-        if (showCallAssistant) {
-            CallAssistantScreen(
-                settings = state.settings,
-                onSave = { updated ->
-                    viewModel.saveSettings(updated)
-                },
-                onStartAssistant = {
-                    `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.start(context)
-                },
-                onStopAssistant = {
-                    `in`.diganta.aurabutler.callassistant.CallAssistantServiceOps.stop(context)
-                },
-                onReportSelected = { reportId ->
-                    showCallAssistant = false
-                    viewModel.showMessage("Report $reportId")
-                }
-            )
-        }
+
     }
     }
     }

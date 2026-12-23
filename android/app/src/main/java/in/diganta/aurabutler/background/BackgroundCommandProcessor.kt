@@ -187,7 +187,12 @@ class BackgroundCommandProcessor(private val context: Context) {
 
         return BackgroundCommandResult(
             speech = styledSpeechText,
-            shouldSpeak = settings.spokenReplies
+            // A voice-triggered action must never fail silently. Preserve the global
+            // spoken-replies preference for ordinary answers, but always acknowledge
+            // completed/blocked actions and requests that need owner approval.
+            shouldSpeak = settings.spokenReplies ||
+                directMessages.isNotEmpty() ||
+                reply.pendingActions.isNotEmpty()
         )
     }
 

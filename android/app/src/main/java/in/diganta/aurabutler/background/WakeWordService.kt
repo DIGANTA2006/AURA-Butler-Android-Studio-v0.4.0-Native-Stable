@@ -427,13 +427,19 @@ class WakeWordService : Service() {
 
                     if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
                         updateRecoveryNotice(
-                            "Wake listening paused after repeated errors: " +
+                            "Wake listener encountered repeated errors: " +
                                 (error.message?.take(120) ?: "voice runtime error") +
-                                ". Open AURA and switch wake listening off and on."
+                                ". AURA will retry automatically. Check AURA Health if this continues."
                         )
-                        updateNotification("Wake listener paused • open AURA to restart")
-                        markServiceState(false, "error")
-                        running = false
+                        updateNotification("Wake listener recovering • retrying automatically")
+                        markServiceState(true, "recovering")
+                        consecutiveFailures = 0
+                        // Release the partial wake lock during the longer recovery
+                        // pause. Keep the foreground service alive and retry without
+                        // requiring the owner to reopen the app.
+                        releaseWakeLock()
+                        delay(FATAL_RECOVERY_DELAY_MS)
+                        if (store.loadSettingsBlocking().wakeWordEnabled) acquireWakeLock()
                     } else {
                         updateNotification("Wake listener recovering…")
                         markServiceState(true, "recovering")
@@ -1393,6 +1399,7 @@ private fun speakWithoutBargeIn(text: String) {
         private const val WAKE_SPEECH_EVIDENCE_MS = 700L
         private const val MAX_CONSECUTIVE_FAILURES = 5
         private const val RETRY_DELAY_MS = 1_200L
+        private const val FATAL_RECOVERY_DELAY_MS = 30_000L
         private const val MAX_SPEECH_CHARS = 1_500
         private const val MAX_BARGE_IN_DEPTH = 6
         private const val MAX_PENDING_SPEECH_CONTINUATIONS = 6

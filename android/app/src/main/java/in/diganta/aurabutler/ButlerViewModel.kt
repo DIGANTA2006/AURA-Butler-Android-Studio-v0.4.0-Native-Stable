@@ -240,14 +240,20 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                 transientMessage = null
             )
         }
-        store.saveMessagesBlocking(withUser)
-
         viewModelScope.launch {
             try {
+                // Encrypted persistence and semantic-memory projection can touch disk.
+                // Keep both off Main so the composer and streaming indicator stay responsive.
+                withContext(Dispatchers.IO) {
+                    store.saveMessagesBlocking(withUser)
+                }
+                val projectedMemories = withContext(Dispatchers.IO) {
+                    chatRepo.projectMemory(before.activeThreadId)
+                }
                 val requestContext = ConversationContext(
                     recentMessages = before.messages.takeLast(16),
                     deepThink = before.deepThink,
-                    memories = before.memories + chatRepo.projectMemory(before.activeThreadId),
+                    memories = before.memories + projectedMemories,
                     settings = before.settings
                 )
                 val planCommand = parsePlanningCommand(text.trim())
@@ -409,11 +415,13 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         speechSequence = current.speechSequence + 1
                     )
                 }
-                store.saveMessagesBlocking(_uiState.value.messages)
-                store.saveMemoriesBlocking(_uiState.value.memories)
-                store.saveRemindersBlocking(_uiState.value.reminders)
-                store.saveHistoryBlocking(_uiState.value.actionHistory)
-                store.savePendingActionsBlocking(_uiState.value.pendingActions)
+                withContext(Dispatchers.IO) {
+                    store.saveMessagesBlocking(_uiState.value.messages)
+                    store.saveMemoriesBlocking(_uiState.value.memories)
+                    store.saveRemindersBlocking(_uiState.value.reminders)
+                    store.saveHistoryBlocking(_uiState.value.actionHistory)
+                    store.savePendingActionsBlocking(_uiState.value.pendingActions)
+                }
                 refreshProactiveSuggestions()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -429,7 +437,9 @@ class ButlerViewModel(application: Application) : AndroidViewModel(application) 
                         streamingPreview = ""
                     )
                 }
-                store.saveMessagesBlocking(_uiState.value.messages)
+                withContext(Dispatchers.IO) {
+                    store.saveMessagesBlocking(_uiState.value.messages)
+                }
             }
         }
     }
