@@ -7,11 +7,16 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 
 /**
- * Routes call audio to speakerphone for the two-way bridge and restores the
- * previous audio state on hangup / take-over. Never touches the default dialer.
+ * Best-effort speakerphone routing for AURA speech during a cellular call.
  *
- * Half-duplex discipline: the caller (CallAssistantEngine) must not feed PCM to
- * STT while AURA is speaking. onDone + acoustic settle happens in the engine.
+ * This does not expose Telecom's downlink/uplink PCM and does not guarantee that
+ * an ordinary app can capture microphone input while a carrier call is active.
+ * Android's call-audio privacy policy can block or silence the recorder used by
+ * CallAssistantEngine. This bridge must therefore be treated as experimental,
+ * not as a reliable two-way cellular audio API. It never changes the default dialer.
+ *
+ * Half-duplex sequencing prevents AURA from trying to run STT during its own
+ * TTS playback when microphone input is available.
  */
 class CallAssistantAudioBridge(
     private val context: Context,
