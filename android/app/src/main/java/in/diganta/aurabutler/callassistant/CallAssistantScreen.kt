@@ -585,7 +585,7 @@ private fun BookingCallForm(
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Make Booking / Appointment Call", fontWeight = FontWeight.SemiBold)
-            Text("This prepares the number in your phone dialer. Review the details and tap Call yourself. AURA does not automatically place or speak on a SIM call.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("AURA will place this SIM call using your existing Phone app and attempt the conversation through speakerphone and microphone. Android, Vivo, or carrier audio routing may prevent the AI bridge from hearing or speaking reliably. AURA will identify itself as an AI assistant and will not claim the appointment is confirmed unless the other person clearly confirms it. Your carrier may charge its normal call rate.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(
                 value = recipientName, onValueChange = { recipientName = it },
                 modifier = Modifier.fillMaxWidth(), label = { Text("Recipient name") }, singleLine = true
@@ -632,7 +632,7 @@ private fun BookingCallForm(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Open phone dialer")
+                    Text("Start SIM call with AURA")
                 }
             }
         }
